@@ -4,9 +4,9 @@ import { initDB } from "./db/index.js";
 import { BOT_TOKEN, OWNER_ID } from "./config.js";
 import { startWrapCronScheduler } from "./handlers/wrap.js";
 
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 7860;
 const MODE = process.env.BOT_MODE || "polling"; // "polling" or "webhook"
-const KEEP_ALIVE_URL = process.env.RENDER_EXTERNAL_URL || process.env.APP_URL;
+const KEEP_ALIVE_URL = process.env.RENDER_EXTERNAL_URL || process.env.SPACE_HOST || process.env.APP_URL;
 
 async function startServer() {
   console.log("=========================================");
