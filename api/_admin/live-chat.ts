@@ -1,0 +1,904 @@
+import { VercelRequest, VercelResponse } from "@vercel/node";
+import { sql, initDB, logChatMessage, getSql2, initMemoryAndGenreTables, getAllReadDbs, writeAll } from "../../src/db/index.js";
+import { BOT_TOKEN } from "../../src/config.js";
+import { bot } from "../../src/bot.js";
+
+let dbReady = false;
+let sql2Ready = false;
+
+const avatarCache = new Map<string, string>();
+const fileUrlCache = new Map<string, string>();
+
+async function getTelegramFilePath(fileId: string): Promise<string | null> {
+  if (!fileId) return null;
+  if (fileUrlCache.has(fileId)) return fileUrlCache.get(fileId)!;
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getFile?file_id=${fileId}`);
+    if (!res.ok) return null;
+    const json = await res.json();
+    if (json.ok && json.result?.file_path) {
+      const url = `https://api.telegram.org/file/bot${BOT_TOKEN}/${json.result.file_path}`;
+      fileUrlCache.set(fileId, url);
+      return url;
+    }
+  } catch (err) {
+    console.error("[TELEGRAM-FILE-ERR]", err);
+  }
+  return null;
+}
+
+async function getTelegramUserAvatar(userId: number | string): Promise<string | null> {
+  const uidStr = String(userId);
+  if (!uidStr || uidStr === "0") return null;
+  if (avatarCache.has(uidStr)) return avatarCache.get(uidStr)!;
+
+  for (const db of getAllReadDbs()) {
+    try {
+      const rows = await db`SELECT avatar_url FROM users WHERE telegram_id = ${parseInt(uidStr, 10)}`;
+      if (rows.length > 0 && rows[0].avatar_url) {
+        avatarCache.set(uidStr, rows[0].avatar_url);
+        return rows[0].avatar_url;
+      }
+    } catch (e) {}
+  }
+
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getUserProfilePhotos?user_id=${uidStr}&limit=1`);
+    if (!res.ok) return null;
+    const json = await res.json();
+    if (json.ok && json.result?.photos?.length > 0 && json.result.photos[0]?.length > 0) {
+      const fileId = json.result.photos[0][0].file_id;
+      const avatarUrl = await getTelegramFilePath(fileId);
+      if (avatarUrl) {
+        avatarCache.set(uidStr, avatarUrl);
+        writeAll(async (db) => {
+          await db`UPDATE users SET avatar_url = ${avatarUrl} WHERE telegram_id = ${parseInt(uidStr, 10)}`;
+        }).catch(() => {});
+        return avatarUrl;
+      }
+    }
+  } catch (err) {
+    console.error("[TELEGRAM-AVATAR-ERR]", err);
+  }
+  return null;
+}
+
+async function getBotInfo() {
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getMe`);
+    const json = await res.json();
+    return json.ok ? json.result : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  const key = req.query.key || req.body?.key;
+  if (key !== "Pratik8901") {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+
+  if (!dbReady) {
+    await initDB().catch(() => {});
+    dbReady = true;
+  }
+  const s2 = sql;
+  if (!sql2Ready && getSql2()) sql2Ready = true;
+
+  const action = (req.query.action || req.body?.action || "").toString();
+
+  // DELETE: Delete message from Telegram & DB
+  if (req.method === "DELETE" || action === "delete") {
+    try {
+      const body = req.body || {};
+      const dbId = body.dbId || req.query.dbId;
+      let chatId = body.chatId || req.query.chatId;
+      let telegramMsgId = body.telegramMsgId || req.query.telegramMsgId;
+
+      if (dbId && (!telegramMsgId || !chatId)) {
+        const rows = await s2`SELECT group_id, telegram_msg_id FROM chat_messages WHERE id = ${parseInt(String(dbId), 10)}`;
+        if (rows.length > 0) {
+          if (!chatId) chatId = rows[0].group_id;
+          if (!telegramMsgId) telegramMsgId = rows[0].telegram_msg_id;
+        }
+      }
+
+      let tgResult = null;
+      if (chatId && telegramMsgId) {
+        const tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/deleteMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chat_id: String(chatId),
+            message_id: parseInt(String(telegramMsgId), 10)
+          })
+        });
+        tgResult = await tgRes.json();
+      }
+
+      if (dbId) {
+        await s2`DELETE FROM chat_messages WHERE id = ${parseInt(String(dbId), 10)}`;
+        await sql`DELETE FROM chat_messages WHERE id = ${parseInt(String(dbId), 10)}`;
+      }
+
+      return res.status(200).json({ success: true, message: "Message deleted from Telegram and DB", tgResult });
+    } catch (err: any) {
+      console.error("[LIVE-CHAT-DELETE-ERR]", err);
+      return res.status(500).json({ error: err.message || "Failed to delete message" });
+    }
+  }
+
+  // REACTION: Set emoji reaction on Telegram message
+  if (action === "reaction") {
+    try {
+      const body = req.body || {};
+      const chatId = body.chatId || req.query.chatId;
+      const messageId = body.messageId || req.query.messageId;
+      const emoji = body.emoji || req.query.emoji;
+
+      if (!chatId || !messageId || !emoji) {
+        return res.status(400).json({ error: "chatId, messageId, and emoji are required" });
+      }
+
+      const tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/setMessageReaction`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: String(chatId),
+          message_id: parseInt(String(messageId), 10),
+          reaction: [{ type: "emoji", emoji: emoji }]
+        })
+      });
+
+      const tgData = await tgRes.json();
+      return res.status(200).json({ success: tgData.ok, result: tgData.result, emoji });
+    } catch (err: any) {
+      return res.status(500).json({ error: err.message || "Failed to set reaction" });
+    }
+  }
+
+  // PIN: Pin message on Telegram
+  if (action === "pin") {
+    try {
+      const body = req.body || {};
+      const chatId = body.chatId || req.query.chatId;
+      const messageId = body.messageId || req.query.messageId;
+
+      if (!chatId || !messageId) {
+        return res.status(400).json({ error: "chatId and messageId are required" });
+      }
+
+      const tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/pinChatMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: String(chatId),
+          message_id: parseInt(String(messageId), 10)
+        })
+      });
+
+      const tgData = await tgRes.json();
+      return res.status(200).json({ success: tgData.ok, result: tgData.result });
+    } catch (err: any) {
+      return res.status(500).json({ error: err.message || "Failed to pin message" });
+    }
+  }
+
+  // BAN: Ban chat member
+  if (action === "ban") {
+    try {
+      const body = req.body || {};
+      const chatId = body.chatId || req.query.chatId;
+      const userId = body.userId || req.query.userId;
+
+      if (!chatId || !userId) {
+        return res.status(400).json({ error: "chatId and userId are required" });
+      }
+
+      const tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/banChatMember`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: String(chatId),
+          user_id: parseInt(String(userId), 10)
+        })
+      });
+
+      const tgData = await tgRes.json();
+      return res.status(200).json({ success: tgData.ok, result: tgData.result });
+    } catch (err: any) {
+      return res.status(500).json({ error: err.message || "Failed to ban member" });
+    }
+  }
+
+  // RESTRICT: Restrict / mute member
+  if (action === "restrict") {
+    try {
+      const body = req.body || {};
+      const chatId = body.chatId || req.query.chatId;
+      const userId = body.userId || req.query.userId;
+
+      if (!chatId || !userId) {
+        return res.status(400).json({ error: "chatId and userId are required" });
+      }
+
+      const tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/restrictChatMember`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: String(chatId),
+          user_id: parseInt(String(userId), 10),
+          permissions: { can_send_messages: false }
+        })
+      });
+
+      const tgData = await tgRes.json();
+      return res.status(200).json({ success: tgData.ok, result: tgData.result });
+    } catch (err: any) {
+      return res.status(500).json({ error: err.message || "Failed to restrict member" });
+    }
+  }
+
+  // USER-INTEL: Fetch comprehensive user dossier (profile, stats, AI memory traits)
+  if (action === "user-intel") {
+    try {
+      const userId = req.query.userId || req.body?.userId;
+      if (!userId) return res.status(400).json({ error: "userId is required" });
+      const uid = parseInt(String(userId), 10);
+
+      // Ensure memory tables exist
+      await initMemoryAndGenreTables(s2).catch(() => {});
+
+      const [userRow] = await s2`SELECT * FROM users WHERE telegram_id = ${uid} LIMIT 1`.catch(() => [null]);
+      const [msgStats] = await s2`SELECT COUNT(*)::bigint as total_messages FROM chat_messages WHERE user_id = ${uid}`.catch(() => [{ total_messages: 0 }]);
+      const [cmdStats] = await s2`SELECT COUNT(*)::bigint as total_commands FROM command_logs cl JOIN users u ON u.id = cl.user_id WHERE u.telegram_id = ${uid}`.catch(() => [{ total_commands: 0 }]);
+      const [genStats] = await s2`SELECT COUNT(*)::bigint as total_generations FROM generations g JOIN users u ON u.id = g.user_id WHERE u.telegram_id = ${uid}`.catch(() => [{ total_generations: 0 }]);
+      
+      const memories = await s2`
+        SELECT fact_type, fact_text, confidence, reinforce_count, last_reinforced 
+        FROM user_memory 
+        WHERE user_id = ${uid} AND is_active = TRUE 
+        ORDER BY id DESC 
+        LIMIT 20
+      `.catch(() => []);
+
+      const insights = await s2`
+        SELECT insight_category, insight_text, applied_status, last_updated 
+        FROM user_learning_insights 
+        WHERE user_id = ${uid} AND is_active = TRUE 
+        ORDER BY id DESC 
+        LIMIT 20
+      `.catch(() => []);
+
+      return res.status(200).json({
+        success: true,
+        user: userRow || { telegram_id: uid, first_name: "User", username: null },
+        stats: {
+          totalMessages: Number(msgStats?.total_messages || 0),
+          totalCommands: Number(cmdStats?.total_commands || 0),
+          totalGenerations: Number(genStats?.total_generations || 0),
+        },
+        memories: memories || [],
+        insights: insights || []
+      });
+    } catch (err: any) {
+      console.error("[USER-INTEL-ERR]", err);
+      return res.status(500).json({ error: err.message || "Failed to fetch user dossier" });
+    }
+  }
+
+  // GROUP-MEMBERS: Fetch all active members of a specific group
+  if (action === "group-members") {
+    try {
+      const chatId = req.query.chatId || req.body?.chatId;
+      if (!chatId) return res.status(400).json({ error: "chatId required" });
+      const chatIdNum = parseInt(String(chatId), 10);
+
+      // Fetch group admins from Telegram if bot is in group
+      const adminIds = new Set<number>();
+      try {
+        const tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getChatAdministrators?chat_id=${chatId}`);
+        const tgData = await tgRes.json();
+        if (tgData.ok && Array.isArray(tgData.result)) {
+          tgData.result.forEach((adm: any) => {
+            if (adm.user?.id) adminIds.add(adm.user.id);
+          });
+        }
+      } catch (e) {}
+
+      let members: any[] = [];
+      for (const d of getAllReadDbs()) {
+        try {
+          members = await d`
+            SELECT 
+              cm.user_id,
+              COALESCE(MAX(cm.first_name), MAX(u.first_name), MAX(cm.username), 'Member') as first_name,
+              COALESCE(MAX(cm.username), MAX(u.username), '') as username,
+              COUNT(*)::bigint as message_count,
+              MAX(cm.created_at) as last_seen,
+              MAX(u.avatar_url) as avatar_url
+            FROM chat_messages cm
+            LEFT JOIN users u ON u.telegram_id = cm.user_id
+            WHERE (cm.group_id = ${chatIdNum} OR cm.group_id::text = ${String(chatId)}) AND cm.is_from_bot = FALSE
+            GROUP BY cm.user_id
+            ORDER BY last_seen DESC NULLS LAST, message_count DESC
+            LIMIT 2500
+          `;
+          if (members && members.length > 0) break;
+        } catch {}
+      }
+
+      const formattedMembers = (members || []).map((m: any) => ({
+        ...m,
+        message_count: Number(m.message_count || 0),
+        is_admin: adminIds.has(Number(m.user_id))
+      }));
+
+      return res.status(200).json({
+        ok: true,
+        chatId: chatIdNum,
+        total: formattedMembers.length,
+        members: formattedMembers
+      });
+    } catch (err: any) {
+      console.error("[GROUP-MEMBERS-ERR]", err);
+      return res.status(500).json({ error: err.message || "Failed to fetch group members" });
+    }
+  }
+
+  // SPY-INTEL: Fetch bot rights, invite link, link counts
+  if (action === "spy-intel") {
+    try {
+      const chatId = req.query.chatId || req.body?.chatId;
+      if (!chatId) return res.status(400).json({ error: "chatId required" });
+
+      const botInfo = await getBotInfo();
+      let botMember: any = null;
+      if (botInfo) {
+        try {
+          const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getChatMember?chat_id=${chatId}&user_id=${botInfo.id}`);
+          const json = await res.json();
+          if (json.ok) botMember = json.result;
+        } catch (e) {}
+      }
+
+      let inviteLink = null;
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/exportChatInviteLink`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: String(chatId) })
+        });
+        const json = await res.json();
+        if (json.ok) inviteLink = json.result;
+      } catch (e) {}
+
+      // Fallback check stored group invite link
+      if (!inviteLink) {
+        for (const d of getAllReadDbs()) {
+          try {
+            const metaRows = await d`SELECT invite_link FROM group_metadata WHERE chat_id = ${parseInt(String(chatId), 10)}`;
+            if (metaRows.length > 0 && metaRows[0].invite_link) {
+              inviteLink = metaRows[0].invite_link;
+              break;
+            }
+          } catch (e) {}
+        }
+      }
+
+      const rights = {
+        is_admin: botMember ? (botMember.status === 'administrator' || botMember.status === 'creator') : false,
+        can_delete_messages: botMember ? Boolean(botMember.can_delete_messages || botMember.status === 'creator') : false,
+        can_restrict_members: botMember ? Boolean(botMember.can_restrict_members || botMember.status === 'creator') : false,
+        can_pin_messages: botMember ? Boolean(botMember.can_pin_messages || botMember.status === 'creator') : false,
+        can_invite_users: botMember ? Boolean(botMember.can_invite_users || botMember.status === 'creator') : false,
+        can_promote_members: botMember ? Boolean(botMember.can_promote_members || botMember.status === 'creator') : false,
+        status: botMember ? botMember.status : 'member'
+      };
+
+      let extractedLinksCount = 0;
+      for (const d of getAllReadDbs()) {
+        try {
+          const linksCountRows = await d`SELECT COUNT(*)::bigint as total FROM extracted_links WHERE group_id = ${parseInt(String(chatId), 10)}`;
+          extractedLinksCount = Number(linksCountRows[0]?.total || 0);
+          if (extractedLinksCount > 0) break;
+        } catch {}
+      }
+
+      if (extractedLinksCount === 0) {
+        for (const d of getAllReadDbs()) {
+          try {
+            const msgLinkCountRows = await d`
+              SELECT COUNT(*)::bigint as total FROM chat_messages 
+              WHERE group_id = ${parseInt(String(chatId), 10)} AND (message LIKE '%http%' OR message LIKE '%t.me%' OR message LIKE '%telegram.me%' OR message LIKE '%@%')
+            `;
+            extractedLinksCount = Number(msgLinkCountRows[0]?.total || 0);
+            if (extractedLinksCount > 0) break;
+          } catch {}
+        }
+      }
+
+      return res.status(200).json({
+        ok: true,
+        rights,
+        inviteLink,
+        extractedLinksCount
+      });
+    } catch (err: any) {
+      return res.status(500).json({ error: err.message || "Failed to fetch spy intel" });
+    }
+  }
+
+  // LINKS: Fetch extracted links for chat (combines extracted_links and chat_messages link extraction)
+  if (action === "links") {
+    try {
+      const chatId = req.query.chatId || req.body?.chatId;
+      const chatIdNum = chatId ? parseInt(String(chatId), 10) : 0;
+      
+      const linksMap = new Map<string, { url: string; sender: string; created_at: any }>();
+
+      if (chatIdNum) {
+        const dbLinks = await s2`SELECT url, sender, created_at FROM extracted_links WHERE group_id = ${chatIdNum} ORDER BY id DESC LIMIT 100`;
+        dbLinks.forEach((l: any) => {
+          if (l.url) linksMap.set(l.url, { url: l.url, sender: l.sender || 'Member', created_at: l.created_at });
+        });
+
+        const msgs = await s2`
+          SELECT message, COALESCE(first_name, username, 'Member') as sender, created_at 
+          FROM chat_messages 
+          WHERE group_id = ${chatIdNum} AND (message LIKE '%http%' OR message LIKE '%t.me%' OR message LIKE '%telegram.me%' OR message LIKE '%@%')
+          ORDER BY id DESC LIMIT 200
+        `;
+
+        const linkRegex = /(https?:\/\/[^\s]+|t\.me\/[^\s]+|telegram\.me\/[^\s]+|@[a-zA-Z0-9_]{5,})/gi;
+        msgs.forEach((m: any) => {
+          if (m.message) {
+            const matches = m.message.match(linkRegex);
+            if (matches) {
+              matches.forEach((u: string) => {
+                if (!linksMap.has(u)) {
+                  linksMap.set(u, { url: u, sender: m.sender, created_at: m.created_at });
+                }
+              });
+            }
+          }
+        });
+      } else {
+        const dbLinks = await s2`SELECT url, sender, created_at FROM extracted_links ORDER BY id DESC LIMIT 100`;
+        dbLinks.forEach((l: any) => {
+          if (l.url) linksMap.set(l.url, { url: l.url, sender: l.sender || 'Member', created_at: l.created_at });
+        });
+      }
+
+      const links = Array.from(linksMap.values());
+      return res.status(200).json({ ok: true, count: links.length, links });
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err.message });
+    }
+  }
+
+  // EXPORT: Export chat transcript JSON
+  if (action === "export") {
+    try {
+      const chatId = req.query.chatId || req.body?.chatId;
+      if (!chatId) return res.status(400).json({ error: "chatId required" });
+
+      const chatIdNum = parseInt(String(chatId), 10);
+      const msgs = await s2`SELECT * FROM chat_messages WHERE group_id = ${chatIdNum} ORDER BY id ASC`;
+      const links = await s2`SELECT * FROM extracted_links WHERE group_id = ${chatIdNum} ORDER BY id ASC`;
+
+      return res.status(200).json({
+        ok: true,
+        chatId,
+        totalMessages: msgs.length,
+        totalLinks: links.length,
+        messages: msgs,
+        extractedLinks: links,
+        exportedAt: new Date().toISOString()
+      });
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err.message });
+    }
+  }
+
+  // POST: Dispatch message as Telegram Bot
+  if (action === "send" || (req.method === "POST" && !action)) {
+    try {
+      const body = req.body || {};
+      const chatId = body.chatId || req.query.chatId;
+      const text = body.text || req.query.text;
+      const replyToMsgId = body.replyToMsgId || req.query.replyToMsgId;
+      const replyToText = body.replyToText || req.query.replyToText;
+      const replyToUserId = body.replyToUserId || req.query.replyToUserId;
+      const replyToUserName = body.replyToUserName || req.query.replyToUserName;
+      const replyToUsername = body.replyToUsername || req.query.replyToUsername;
+
+      if (!chatId || !text) {
+        return res.status(400).json({ error: "chatId and text are required" });
+      }
+
+      // If text is a bot command starting with /, execute via bot command pipeline
+      if (text.startsWith("/")) {
+        try {
+          const syntheticUpdate: any = {
+            update_id: Math.floor(Date.now() % 2147483647),
+            message: {
+              message_id: Math.floor(Date.now() % 2147483647),
+              from: {
+                id: 8703900525,
+                is_bot: false,
+                first_name: "Admin",
+                username: "Pratik8901"
+              },
+              chat: {
+                id: parseInt(String(chatId), 10),
+                type: String(chatId).startsWith("-100") ? "supergroup" : "private",
+                title: "Chat"
+              },
+              date: Math.floor(Date.now() / 1000),
+              text: text
+            }
+          };
+
+          if (replyToMsgId) {
+            const numId = parseInt(String(replyToMsgId), 10);
+            if (!isNaN(numId) && numId > 0) {
+              syntheticUpdate.message.reply_to_message = {
+                message_id: numId,
+                from: {
+                  id: replyToUserId ? parseInt(String(replyToUserId), 10) : 1000000,
+                  is_bot: false,
+                  first_name: replyToUserName || "Member",
+                  username: replyToUsername || undefined
+                },
+                chat: syntheticUpdate.message.chat,
+                date: Math.floor(Date.now() / 1000),
+                text: replyToText || "Message"
+              };
+            }
+          }
+
+          await bot.handleUpdate(syntheticUpdate);
+          return res.status(200).json({ success: true, commandExecuted: true, text });
+        } catch (cmdErr: any) {
+          console.error("[LIVE-CHAT-CMD-ERR]", cmdErr);
+        }
+      }
+
+      let payload: any = {
+        chat_id: chatId,
+        text: text
+      };
+      if (replyToMsgId) {
+        const numId = parseInt(String(replyToMsgId), 10);
+        if (!isNaN(numId) && numId > 0) {
+          payload.reply_to_message_id = numId;
+        }
+      }
+
+      let tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      let tgData = await tgRes.json();
+
+      // If failed because reply_to_message_id was deleted or unavailable, retry without reply_to
+      if (!tgData.ok && payload.reply_to_message_id && (tgData.description?.includes("replied") || tgData.description?.includes("reply"))) {
+        delete payload.reply_to_message_id;
+        tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        tgData = await tgRes.json();
+      }
+
+      if (!tgData.ok) {
+        return res.status(400).json({ error: tgData.description || "Failed to send Telegram message" });
+      }
+
+      const msgId = tgData.result?.message_id;
+      const botInfo = await getBotInfo();
+      const botId = botInfo?.id || 8758582365;
+      const botUsername = botInfo?.username || "PawPawKitten_bot";
+      const botName = botInfo?.first_name || "Bot";
+
+      // Save sent message to chat_messages DB
+      await logChatMessage(
+        parseInt(String(chatId), 10),
+        botId,
+        botUsername,
+        text,
+        replyToText ? String(replyToText).slice(0, 50) : null,
+        null,
+        botName,
+        "Chat",
+        true,
+        null,
+        null,
+        null,
+        msgId
+      );
+
+      return res.status(200).json({ success: true, messageId: msgId, result: tgData.result });
+    } catch (err: any) {
+      console.error("[LIVE-CHAT-SEND-ERR]", err);
+      return res.status(500).json({ error: err.message || "Failed to dispatch message" });
+    }
+  }
+
+let cachedChatsSummary: any = null;
+let lastChatsSummaryTime = 0;
+let cachedMembersSummary: any = null;
+let lastMembersSummaryTime = 0;
+
+async function getCachedChatsSummary(db: any) {
+  const now = Date.now();
+  if (cachedChatsSummary && cachedChatsSummary.length > 0 && (now - lastChatsSummaryTime < 5000)) {
+    return cachedChatsSummary;
+  }
+  for (const d of getAllReadDbs()) {
+    try {
+      const rows = await d`
+        SELECT 
+          cm.group_id,
+          COALESCE(MAX(gm.title), MAX(cm.chat_title), 'Group ' || cm.group_id) as title,
+          COALESCE(MAX(gm.members_count), 0)::bigint as members_count,
+          COUNT(cm.id)::bigint as total_messages,
+          MAX(cm.created_at) as last_active,
+          MAX(cm.id)::bigint as max_id
+        FROM (SELECT id, group_id, chat_title, created_at FROM chat_messages WHERE group_id < 0 ORDER BY id DESC LIMIT 2500) cm
+        LEFT JOIN group_metadata gm ON gm.chat_id = cm.group_id
+        GROUP BY cm.group_id
+        ORDER BY last_active DESC
+        LIMIT 500
+      `;
+      if (rows && rows.length > 0) {
+        cachedChatsSummary = rows.map((r: any) => ({
+          ...r,
+          members_count: Number(r.members_count || 0),
+          total_messages: Number(r.total_messages || 0)
+        }));
+        lastChatsSummaryTime = now;
+        return cachedChatsSummary;
+      }
+    } catch {}
+  }
+  return cachedChatsSummary || [];
+}
+
+async function getCachedMembersSummary(db: any) {
+  const now = Date.now();
+  if (cachedMembersSummary && cachedMembersSummary.length > 0 && (now - lastMembersSummaryTime < 5000)) {
+    return cachedMembersSummary;
+  }
+  for (const d of getAllReadDbs()) {
+    try {
+      const rows = await d`
+        SELECT 
+          u.telegram_id as user_id,
+          COALESCE(u.first_name, u.username, 'User') as first_name,
+          COALESCE(u.username, '') as username,
+          COALESCE(dm.dm_messages, 0)::bigint as total_messages,
+          COALESCE(dm.last_dm, u.created_at) as last_active,
+          dm.max_id,
+          u.avatar_url
+        FROM users u
+        LEFT JOIN LATERAL (
+          SELECT 
+            COUNT(*)::bigint as dm_messages,
+            MAX(created_at) as last_dm,
+            MAX(id)::bigint as max_id
+          FROM chat_messages
+          WHERE user_id = u.telegram_id AND group_id > 0 AND is_from_bot = FALSE
+        ) dm ON TRUE
+        WHERE u.is_active = TRUE
+        ORDER BY dm.last_dm DESC NULLS LAST, u.created_at DESC
+        LIMIT 1500
+      `;
+      if (rows && rows.length > 0) {
+        cachedMembersSummary = rows.map((r: any) => ({
+          ...r,
+          total_messages: Number(r.total_messages || 0)
+        }));
+        lastMembersSummaryTime = now;
+        return cachedMembersSummary;
+      }
+    } catch {}
+  }
+  return cachedMembersSummary || [];
+}
+
+  // SUMMARY: Fetch only sidebar summaries (fast cached query)
+  if (action === "summary") {
+    try {
+      const [chats, members] = await Promise.all([
+        getCachedChatsSummary(s2),
+        getCachedMembersSummary(s2)
+      ]);
+      return res.status(200).json({ ok: true, chats, members });
+    } catch (err: any) {
+      return res.status(500).json({ error: err.message });
+    }
+  }
+
+  // GET: Fetch telemetry (0-lag ultra fast DB query)
+  try {
+    res.setHeader("Cache-Control", "private, no-cache, no-transform");
+
+    const chatId = req.query.chatId ? String(req.query.chatId) : null;
+    const userId = req.query.userId ? String(req.query.userId) : null;
+    const sinceId = req.query.sinceId ? parseInt(String(req.query.sinceId), 10) : 0;
+    const withSummary = req.query.withSummary === "true" || sinceId === 0;
+    const limit = Math.min(parseInt(String(req.query.limit || 50), 10), 200);
+
+    let messages: any[] = [];
+
+    if (chatId) {
+      const chatIdNum = !isNaN(parseInt(chatId, 10)) ? parseInt(chatId, 10) : 0;
+      for (const d of getAllReadDbs()) {
+        try {
+          if (sinceId > 0) {
+            messages = await d`
+              SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
+                     COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
+                     cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
+                     cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
+                     u.avatar_url
+              FROM chat_messages cm
+              LEFT JOIN users u ON u.telegram_id = cm.user_id
+              WHERE (cm.group_id = ${chatIdNum} OR cm.group_id::text = ${chatId}) AND cm.id > ${sinceId}
+              ORDER BY cm.id ASC
+              LIMIT ${limit}
+            `;
+          } else {
+            const rows = await d`
+              SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
+                     COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
+                     cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
+                     cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
+                     u.avatar_url
+              FROM chat_messages cm
+              LEFT JOIN users u ON u.telegram_id = cm.user_id
+              WHERE (cm.group_id = ${chatIdNum} OR cm.group_id::text = ${chatId})
+              ORDER BY cm.id DESC
+              LIMIT ${limit}
+            `;
+            messages = rows.reverse();
+          }
+          if (messages.length > 0) break;
+        } catch {}
+      }
+    } else if (userId) {
+      const userIdNum = !isNaN(parseInt(userId, 10)) ? parseInt(userId, 10) : 0;
+      for (const d of getAllReadDbs()) {
+        try {
+          if (sinceId > 0) {
+            messages = await d`
+              SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
+                     COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
+                     cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
+                     cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
+                     u.avatar_url
+              FROM chat_messages cm
+              LEFT JOIN users u ON u.telegram_id = cm.user_id
+              WHERE (cm.group_id = ${userIdNum} OR (cm.user_id = ${userIdNum} AND cm.group_id > 0)) AND cm.id > ${sinceId}
+              ORDER BY cm.id ASC
+              LIMIT ${limit}
+            `;
+          } else {
+            const rows = await d`
+              SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
+                     COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
+                     cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
+                     cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
+                     u.avatar_url
+              FROM chat_messages cm
+              LEFT JOIN users u ON u.telegram_id = cm.user_id
+              WHERE (cm.group_id = ${userIdNum} OR (cm.user_id = ${userIdNum} AND cm.group_id > 0))
+              ORDER BY cm.id DESC
+              LIMIT ${limit}
+            `;
+            messages = rows.reverse();
+          }
+          if (messages.length > 0) break;
+        } catch {}
+      }
+    } else {
+      // All Live Stream
+      for (const d of getAllReadDbs()) {
+        try {
+          if (sinceId > 0) {
+            messages = await d`
+              SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
+                     COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
+                     cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
+                     cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
+                     u.avatar_url
+              FROM chat_messages cm
+              LEFT JOIN users u ON u.telegram_id = cm.user_id
+              WHERE cm.id > ${sinceId}
+              ORDER BY cm.id ASC
+              LIMIT ${limit}
+            `;
+          } else {
+            const rows = await d`
+              SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
+                     COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
+                     cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
+                     cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
+                     u.avatar_url
+              FROM chat_messages cm
+              LEFT JOIN users u ON u.telegram_id = cm.user_id
+              ORDER BY cm.id DESC
+              LIMIT ${limit}
+            `;
+            messages = rows.reverse();
+          }
+          if (messages.length > 0) break;
+        } catch {}
+      }
+    }
+
+    // Attach media URLs instantly with rich media types
+    messages.forEach((m: any) => {
+      if (m.is_from_bot) {
+        m.avatar_url = "/mascot.png";
+      }
+      const stickerFileId = m.sticker_file_id;
+      const photoFileId = m.photo_file_id;
+      const fileId = stickerFileId || photoFileId;
+      const msgText = (m.message || "").toLowerCase();
+
+      if (fileId) {
+        m.media_url = `/api/admin?endpoint=media-proxy&fileId=${encodeURIComponent(fileId)}`;
+        if (stickerFileId || msgText.startsWith("[sticker")) {
+          m.media_type = "sticker";
+        } else if (msgText.startsWith("[voice note")) {
+          m.media_type = "voice";
+        } else if (msgText.startsWith("[audio")) {
+          m.media_type = "audio";
+        } else if (msgText.startsWith("[video") || msgText.startsWith("[gif")) {
+          m.media_type = "video";
+        } else if (msgText.startsWith("[document")) {
+          m.media_type = "document";
+        } else {
+          m.media_type = "photo";
+        }
+      } else if (m.media_url) {
+        if (m.media_url.includes(".webm") || m.media_url.includes(".mp4")) {
+          m.media_type = "video";
+        } else if (m.media_url.includes(".oga") || m.media_url.includes(".ogg") || m.media_url.includes(".mp3")) {
+          m.media_type = "audio";
+        } else {
+          m.media_type = "photo";
+        }
+      }
+    });
+
+    let chatsSummary = undefined;
+    let membersSummary = undefined;
+
+    if (withSummary) {
+      const [chats, members] = await Promise.all([
+        getCachedChatsSummary(s2),
+        getCachedMembersSummary(s2)
+      ]);
+      chatsSummary = chats;
+      membersSummary = members;
+    }
+
+    return res.status(200).json({
+      messages,
+      ...(chatsSummary !== undefined ? { chats: chatsSummary } : {}),
+      ...(membersSummary !== undefined ? { members: membersSummary } : {}),
+      timestamp: Date.now()
+    });
+  } catch (err: any) {
+    console.error("[LIVE-CHAT-API] Error:", err);
+    return res.status(500).json({ error: "Failed to load live chat telemetry", details: err.message });
+  }
+}
