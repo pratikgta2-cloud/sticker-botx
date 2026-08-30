@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx src/bot.ts",
-    "start": "tsx src/bot.ts",
+    "start": "tsx src/server.ts",
+    "start:bot": "tsx src/bot.ts",
     "start:render": "tsx src/server.ts",
     "start:server": "tsx src/server.ts",
     "migrate": "tsx src/db/migrate.ts",
