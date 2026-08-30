@@ -1,3 +1,13 @@
+---
+title: Paw Paw Sticker Bot
+emoji: 🐱
+colorFrom: purple
+colorTo: pink
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # 🐱 Paw Paw Bot (@PawPawKitten_bot)
 
 Welcome to **Paw Paw Bot**! A feature-rich, high-performance Telegram bot built using **grammY** and **TypeScript** (running on Node.js/tsx). It provides AI image generation, custom WebP stickers, meme generators, AI-powered interactive group entertainment features (commentary, roasts, vibe checks, rap battles), psycho profiles, fake chat stickers, and an automatic Instagram Reel downloader.
