@@ -1,0 +1,150 @@
+========================================
+STICKER BOT - CURRENT FEATURES
+========================================
+
+BOT NAME: @PawPawKitten_bot
+STATUS: WORKING
+
+========================================
+WHAT THE BOT DOES NOW
+ANIMATED STICKER ENGINE (/ani)
+   - Reply to ANY photo, static sticker, video sticker, GIF or video
+   - Type what you want in plain English or Hinglish, that is what you get:
+       /ani spin fast with fire around it
+       /ani jelly wobble slowly
+       /ani ghumao ulta, halftone, dhamaka
+       /ani shake with text "OP" bottom neon
+   - One-word director styles: sigma, rage, vaporwave, cursed, celebration,
+     meme-zoom, anime-powerup, boss-entry, love, money, sleepy, jelly,
+     sad-rain, cinematic-reveal, glitch-corrupt  (see /anistyles)
+   - No reply? The bot generates the base image first, then animates it
+   - 17 motions, 8 mesh warps, 14 colour looks, 11 backgrounds, 8 effects,
+     23 particle types, 8 text animations
+   - Output is just the sticker: a real Telegram video sticker
+     (VP9 WebM, transparent, under 256 KB) with nothing attached to it
+   - Results are cached, so repeats are instant and cost nothing
+   - Everything runs locally on sharp + node-canvas + ffmpeg. Zero paid APIs.
+   - Note: Lottie (.tgs) animated stickers are not supported (vector format
+     needs a renderer that will not run free on serverless)
+
+
+========================================
+
+1. GENERATE AI IMAGES
+   - User types simple prompt like "car" or "girl in red dress"
+   - Bot sends prompt to Groq AI (Llama 3.3 70B model)
+   - Groq expands it into detailed description
+   - Detailed prompt goes to Pollinations AI (FLUX model)
+   - High quality image generated and sent to user
+
+2. CONVERT IMAGE TO STICKER
+   - User types /gen1 after generating image
+   - Bot downloads last generated image
+   - Converts to Telegram sticker format (WebP)
+   - Resizes to 512x512 pixels
+   - Sends as sticker
+
+3. LIVE CHAT COMMENTARY
+   - User types /commentary in group
+   - Bot fetches last 10-15 messages from chat
+   - Sends to Cerebras AI (Gemma 4 31B model)
+   - Returns funny IPL-style sarcastic commentary
+   - Works in groups only
+
+4. ON/OFF CONTROL
+   - User can enable/disable bot with buttons
+   - Bot respects user preference
+
+========================================
+WORKING FLOW
+========================================
+
+IMAGE GENERATION: /gen car
+
+Step 1: Bot receives "car"
+Step 2: Groq AI expands it to:
+        "A sleek red sports car with aerodynamic curves 
+         parked on a neon-lit Tokyo street at night..."
+Step 3: Pollinations AI generates image
+Step 4: Bot sends image to user
+
+STICKER CONVERSION: /gen1
+
+Step 1: Bot gets last generated image URL
+Step 2: Downloads image
+Step 3: Converts to WebP sticker format
+Step 4: Sends sticker to user
+
+COMMENTARY: /commentary
+
+Step 1: Bot fetches last 10-15 messages
+Step 2: Sends to Cerebras AI
+Step 3: Returns funny commentary
+Step 4: Sends to group
+
+========================================
+APIs WORKING RIGHT NOW
+========================================
+
+1. GROQ API
+   - What: AI prompt enhancement
+   - Model: Llama 3.3 70B Versatile
+   - Cost: Free
+   - Status: WORKING
+
+2. CEREBRAS API
+   - What: Chat commentary generation
+   - Model: Gemma 4 31B
+   - Cost: Free
+   - Status: WORKING
+
+3. POLLINATIONS API
+   - What: Image generation
+   - Model: FLUX
+   - Cost: Free (no key needed)
+   - Status: WORKING
+
+4. NEON DATABASE
+   - What: Store user data and images
+   - Type: PostgreSQL
+   - Status: WORKING
+
+========================================
+COMMANDS
+========================================
+
+/start
+- Shows welcome message with all features
+- ON/OFF buttons
+
+/gen <prompt>
+- Generate image from prompt
+- Example: /gen a red sports car
+
+/gen1
+- Convert last image to sticker
+
+/commentary
+- Get funny IPL-style chat commentary
+- Works in groups only
+
+========================================
+FILES IN BOT
+========================================
+
+src/bot.ts - Main bot file
+src/config.ts - Settings and API keys
+src/db/index.ts - Database connection
+src/handlers/start.ts - Start command
+src/handlers/gen.ts - Image generation
+src/handlers/gen1.ts - Sticker conversion
+src/handlers/commentary.ts - Commentary feature
+src/services/image-gen.ts - Pollinations API
+src/services/prompt-enhancer.ts - Groq API
+src/services/sticker.ts - Image to sticker
+src/services/commentary.ts - Cerebras API
+src/utils/keyboard.ts - Inline keyboards
+
+========================================
+END
+========================================

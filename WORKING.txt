@@ -1,0 +1,99 @@
+========================================
+OPENROUTER FREE MODELS TEST
+========================================
+
+Date: 9/7/2026, 6:45 PM
+Total Free: 23
+Working: 5
+Failed: 18
+
+========================================
+WORKING FREE MODELS (5)
+========================================
+
+1. nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free
+2. nvidia/nemotron-3-super-120b-a12b:free
+3. nvidia/nemotron-3-nano-30b-a3b:free
+4. nvidia/nemotron-nano-12b-v2-vl:free
+5. openai/gpt-oss-120b:free
+
+========================================
+FAILED FREE MODELS (18)
+========================================
+
+1. tencent/hy3:free
+2. poolside/laguna-xs-2.1:free
+3. cohere/north-mini-code:free
+4. nvidia/nemotron-3.5-content-safety:free
+5. nvidia/nemotron-3-ultra-550b-a55b:free
+6. poolside/laguna-m.1:free
+7. google/gemma-4-26b-a4b-it:free
+8. google/gemma-4-31b-it:free
+9. liquid/lfm-2.5-1.2b-thinking:free
+10. liquid/lfm-2.5-1.2b-instruct:free
+11. nvidia/nemotron-nano-9b-v2:free
+12. openai/gpt-oss-20b:free
+13. qwen/qwen3-next-80b-a3b-instruct:free
+14. qwen/qwen3-coder:free
+15. cognitivecomputations/dolphin-mistral-24b-venice-edition:free
+16. meta-llama/llama-3.3-70b-instruct:free
+17. meta-llama/llama-3.2-3b-instruct:free
+18. nousresearch/hermes-3-llama-3.1-405b:free
+
+========================================
+BEST FREE MODELS FOR BOT (All Providers):
+========================================
+
+GROQ (8 working):
+1. llama-3.3-70b-versatile (FASTEST)
+2. qwen/qwen3-32b
+3. llama-3.1-8b-instant
+4. allam-2-7b
+5. qwen/qwen3.6-27b
+6. openai/gpt-oss-20b
+7. openai/gpt-oss-120b
+8. meta-llama/llama-4-scout-17b-16e-instruct
+
+MISTRAL (12 working):
+1. mistral-small-latest
+2. mistral-medium-latest
+3. mistral-large-latest
+4. open-mistral-nemo
+5. mistral-tiny-latest
+6. ministral-3b-latest
+7. ministral-8b-latest
+8. ministral-14b-latest
+9. codestral-latest
+10. devstral-latest
+11. magistral-small-latest
+12. magistral-medium-latest
+
+CEREBRAS (2 working):
+1. gpt-oss-120b
+2. zai-glm-4.7
+
+OPENROUTER FREE (5 working):
+1. nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free
+2. nvidia/nemotron-3-super-120b-a12b:free
+3. nvidia/nemotron-3-nano-30b-a3b:free
+4. nvidia/nemotron-nano-12b-v2-vl:free
+5. openai/gpt-oss-120b:free
+
+POLLINATIONS (2 working):
+1. FLUX (Image Generation)
+2. Text Model
+
+NVIDIA NIM (1 working but slow):
+1. black-forest-labs/flux.1-dev (Image Gen, timeout issues)
+
+TOTAL WORKING: 30 MODELS
+
+========================================
+NVIDIA NIM STATUS:
+========================================
+Key: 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
+Endpoint: https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-dev
+Status: Key valid but response very slow (timeout)
+Use: Image generation backup only
+
+========================================

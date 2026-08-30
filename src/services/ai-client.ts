@@ -1,0 +1,328 @@
+import {
+  GROQ_API_KEY, GROQ_API_KEY_BACKUP, GROQ_API_KEY_BACKUP2, GROQ_API_KEY_BACKUP3,
+  MISTRAL_API_KEY, CEREBRAS_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY,
+  CLOUDFLARE_API_KEY, CLOUDFLARE_ACCOUNT_ID,
+} from "../config.js";
+
+export interface AIProvider {
+  name: string;
+  url: string;
+  key: string;
+  model: string;
+}
+
+export const PROVIDERS = {
+  groq: (model = "llama-3.3-70b-versatile"): AIProvider => ({
+    name: "Groq",
+    url: "https://api.groq.com/openai/v1/chat/completions",
+    key: GROQ_API_KEY || "",
+    model,
+  }),
+  mistral: (model = "mistral-small-latest"): AIProvider => ({
+    name: "Mistral",
+    url: "https://api.mistral.ai/v1/chat/completions",
+    key: MISTRAL_API_KEY || "",
+    model,
+  }),
+  cerebras: (model = "llama-3.3-70b"): AIProvider => ({
+    name: "Cerebras",
+    url: "https://api.cerebras.ai/v1/chat/completions",
+    key: CEREBRAS_API_KEY || "",
+    model,
+  }),
+  gemini: (model = "gemini-2.0-flash"): AIProvider => ({
+    name: "Gemini",
+    url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    key: GEMINI_API_KEY || "",
+    model,
+  }),
+  openrouter: (model = "mistralai/mistral-7b-instruct:free"): AIProvider => ({
+    name: "OpenRouter",
+    url: "https://openrouter.ai/api/v1/chat/completions",
+    key: OPENROUTER_API_KEY || "",
+    model,
+  }),
+  cloudflare: (model = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"): AIProvider => ({
+    name: "Cloudflare",
+    url: `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`,
+    key: CLOUDFLARE_API_KEY || "",
+    model,
+  }),
+  pollinations: (model = "openai"): AIProvider => ({
+    name: "Pollinations",
+    url: "https://text.pollinations.ai/openai",
+    key: "none",
+    model,
+  }),
+};
+
+export const VISION_PROVIDERS: AIProvider[] = [
+  PROVIDERS.gemini("gemini-2.0-flash"),
+  PROVIDERS.mistral("pixtral-12b-2409"),
+  PROVIDERS.groq("llama-3.2-11b-vision-preview"),
+  PROVIDERS.mistral("pixtral-large-latest"),
+  PROVIDERS.gemini("gemini-1.5-flash"),
+  PROVIDERS.pollinations("openai"),
+];
+
+export type ChatMessage = { role: string; content: string | any[] };
+
+const REQUEST_TIMEOUT_MS = 7000;
+
+async function callGemini(
+  provider: AIProvider,
+  messages: ChatMessage[],
+  temperature: number,
+  maxTokens: number,
+  signal?: AbortSignal
+): Promise<string> {
+  const systemMsgs = messages.filter(m => m.role === "system");
+  const userMsgs = messages.filter(m => m.role !== "system");
+
+  const contents = userMsgs.map(m => {
+    const parts: any[] = [];
+    if (typeof m.content === "string") {
+      parts.push({ text: m.content });
+    } else if (Array.isArray(m.content)) {
+      for (const part of m.content) {
+        if (part.type === "text") {
+          parts.push({ text: part.text });
+        } else if (part.type === "image_url") {
+          const url = part.image_url?.url || "";
+          if (url.startsWith("data:")) {
+            const match = url.match(/^data:(.+);base64,(.+)$/);
+            if (match) {
+              parts.push({ inlineData: { mimeType: match[1], data: match[2] } });
+            }
+          } else {
+            parts.push({ fileData: { mimeType: "image/jpeg", fileUri: url } });
+          }
+        }
+      }
+    }
+    return { role: m.role === "assistant" ? "model" : "user", parts };
+  });
+
+  const systemInstruction = systemMsgs.length > 0
+    ? { parts: [{ text: typeof systemMsgs[0].content === "string" ? systemMsgs[0].content : "" }] }
+    : undefined;
+
+  const body: any = {
+    contents,
+    generationConfig: {
+      temperature,
+      maxOutputTokens: maxTokens,
+    },
+  };
+  if (systemInstruction) body.systemInstruction = systemInstruction;
+
+  const res = await fetch(`${provider.url}?key=${provider.key}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Gemini API error: ${res.status} - ${err}`);
+  }
+
+  const data = await res.json();
+  const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!text) throw new Error("Gemini returned empty response");
+  return text.trim();
+}
+
+async function callOpenAICompatible(
+  provider: AIProvider,
+  messages: ChatMessage[],
+  temperature: number,
+  maxTokens: number,
+  signal?: AbortSignal
+): Promise<string> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (provider.key) {
+    headers["Authorization"] = `Bearer ${provider.key}`;
+  }
+
+  const res = await fetch(provider.url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      model: provider.model,
+      messages,
+      temperature,
+      max_tokens: maxTokens,
+    }),
+    signal,
+  });
+
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`${provider.name} API error: ${res.status} - ${err}`);
+  }
+
+  const data = await res.json();
+  const content = data.choices?.[0]?.message?.content;
+  if (!content) throw new Error(`${provider.name} returned empty response`);
+  return content.trim();
+}
+
+export async function callAI(
+  provider: AIProvider,
+  messages: ChatMessage[],
+  options: { temperature?: number; maxTokens?: number } = {},
+  signal?: AbortSignal
+): Promise<string> {
+  const { temperature = 0.8, maxTokens = 200 } = options;
+
+  if (provider.name === "Gemini") {
+    if (!provider.key) throw new Error("Gemini API key is missing");
+    return callGemini(provider, messages, temperature, maxTokens, signal);
+  }
+
+  if (provider.name === "Groq") {
+    const groqKeys = [
+      GROQ_API_KEY, GROQ_API_KEY_BACKUP, GROQ_API_KEY_BACKUP2, GROQ_API_KEY_BACKUP3
+    ].filter(k => k && k.trim() !== "");
+
+    if (groqKeys.length > 0) {
+      for (let i = 0; i < groqKeys.length; i++) {
+        const activeKey = groqKeys[i];
+        try {
+          const res = await fetch(provider.url, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${activeKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model: provider.model,
+              messages,
+              temperature,
+              max_tokens: maxTokens,
+            }),
+            signal,
+          });
+
+          if (res.ok) {
+            const data = await res.json();
+            const content = data.choices?.[0]?.message?.content;
+            if (content) return content.trim();
+          }
+        } catch (err: any) {
+          console.warn(`[AI-CLIENT] Groq key index ${i} failed: ${err.message}. Retrying next key.`);
+        }
+      }
+    }
+
+    // Fallback chain: Gemini → Cloudflare → Cerebras → Mistral
+    const fallbacks = [];
+    if (GEMINI_API_KEY) fallbacks.push(() => callGemini(PROVIDERS.gemini(), messages, temperature, maxTokens, signal));
+    if (CLOUDFLARE_API_KEY) fallbacks.push(() => callOpenAICompatible(PROVIDERS.cloudflare(), messages, temperature, maxTokens, signal));
+    if (CEREBRAS_API_KEY) fallbacks.push(() => callOpenAICompatible(PROVIDERS.cerebras(), messages, temperature, maxTokens, signal));
+    if (MISTRAL_API_KEY) fallbacks.push(() => callOpenAICompatible(PROVIDERS.mistral(), messages, temperature, maxTokens, signal));
+
+    for (const fb of fallbacks) {
+      try {
+        const result = await fb();
+        if (result) return result;
+      } catch {}
+    }
+
+    throw new Error("All Groq fallback providers failed.");
+  }
+
+  if (!provider.key && provider.name !== "Pollinations") {
+    throw new Error(`API key missing for provider ${provider.name}`);
+  }
+
+  return callOpenAICompatible(provider, messages, temperature, maxTokens, signal);
+}
+
+/**
+ * RACE MODE — Fire configured providers simultaneously, first success wins.
+ */
+export async function callAIRace(
+  providers: AIProvider[],
+  messages: ChatMessage[],
+  options: { temperature?: number; maxTokens?: number } = {},
+  label = "AI"
+): Promise<string> {
+  const validProviders = providers.filter((p) => (p.key && p.key.trim() !== "") || p.name === "Pollinations");
+
+  // If no provided race models have active keys, fallback to Gemini
+  if (validProviders.length === 0 && GEMINI_API_KEY) {
+    validProviders.push(PROVIDERS.gemini());
+  }
+
+  if (validProviders.length === 0) {
+    // If still empty, return simple default reply
+    return "";
+  }
+
+  const controllers = validProviders.map(() => new AbortController());
+  const timeouts = controllers.map((ctrl) =>
+    setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS)
+  );
+
+  console.log(`[${label}] Racing ${validProviders.map((p) => p.name).join(" vs ")}...`);
+
+  try {
+    const result = await Promise.any(
+      validProviders.map(async (provider, i) => {
+        try {
+          const result = await callAI(provider, messages, options, controllers[i].signal);
+          console.log(`[${label}] 🏆 ${provider.name} won the race`);
+          return result;
+        } catch (err: any) {
+          if (err.name !== "AbortError") {
+            console.error(`[${label}] ${provider.name} failed:`, err.message);
+          }
+          throw err;
+        }
+      })
+    );
+
+    controllers.forEach((ctrl) => ctrl.abort());
+    return result;
+  } catch (err) {
+    throw new Error(`[${label}] All race providers failed. Try again later.`);
+  } finally {
+    timeouts.forEach((t) => clearTimeout(t));
+  }
+}
+
+/**
+ * Sequential fallback — tries each provider in order.
+ */
+export async function callAIWithFallback(
+  providers: AIProvider[],
+  messages: ChatMessage[],
+  options: { temperature?: number; maxTokens?: number } = {},
+  label = "AI",
+  timeoutMs = REQUEST_TIMEOUT_MS
+): Promise<string> {
+  const validProviders = providers.filter((p) => (p.key && p.key.trim() !== "") || p.name === "Pollinations");
+
+  for (let i = 0; i < validProviders.length; i++) {
+    const provider = validProviders[i];
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      console.log(`[${label}] Trying ${provider.name} (${provider.model})...`);
+      const result = await callAI(provider, messages, options, controller.signal);
+      console.log(`[${label}] ✅ ${provider.name} (${provider.model}) succeeded`);
+      return result;
+    } catch (err: any) {
+      console.error(`[${label}] ${provider.name} (${provider.model}) failed:`, err.message);
+      continue;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  throw new Error(`[${label}] All AI providers failed. Try again later.`);
+}

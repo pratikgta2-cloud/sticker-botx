@@ -1,0 +1,43 @@
+import dotenv from "dotenv";
+import { fileURLToPath } from "url";
+import { dirname, join } from "path";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: join(__dirname, "..", ".env") });
+dotenv.config({ path: join(__dirname, "..", ".env.local"), override: true });
+
+export const BOT_TOKEN = (process.env.BOT_TOKEN || "").trim();
+export const DATABASE_URL = (process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_URL_NON_POOLING || "postgresql://pratik:jQ7lqw_txLEvozse7WEivw@chief-loach-32861.j77.aws-ap-south-1.cockroachlabs.cloud:26257/defaultdb?sslmode=verify-full").trim();
+export const DATABASE_URL_2 = (process.env.DATABASE_URL_2 || "postgresql://postgres.wzzkhoonadvmrnucmpfr:Pratik%408310@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres").trim();
+export const ARCHIVE_DATABASE_URL = (process.env.ARCHIVE_DATABASE_URL || "postgresql://neondb_owner:npg_XaO0zni4tWMV@ep-lively-cell-axlb1vw5-pooler.c-4.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require").trim();
+
+export const GROQ_API_KEY = (process.env.GROQ_API_KEY || "").trim();
+export const GROQ_API_KEY_BACKUP = (process.env.GROQ_API_KEY_BACKUP || "").trim();
+export const GROQ_API_KEY_BACKUP2 = (process.env.GROQ_API_KEY_BACKUP2 || "").trim();
+export const GROQ_API_KEY_BACKUP3 = (process.env.GROQ_API_KEY_BACKUP3 || "").trim();
+export const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
+
+export const NVIDIA_NIM_API_KEY = (process.env.NVIDIA_NIM_API_KEY || "").trim();
+export const NVIDIA_NIM_URL = "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-dev";
+export const CEREBRAS_API_KEY = (process.env.CEREBRAS_API_KEY || "").trim();
+export const MISTRAL_API_KEY = (process.env.MISTRAL_API_KEY || "").trim();
+export const POLLINATIONS_IMAGE = (process.env.POLLINATIONS_IMAGE || "https://image.pollinations.ai/prompt").trim();
+export const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || "").trim();
+export const HF_API_KEY = (process.env.HF_API_KEY || "").trim();
+export const OPENROUTER_API_KEY = (process.env.OPENROUTER_API_KEY || "").trim();
+export const CLOUDFLARE_API_KEY = (process.env.CLOUDFLARE_API_KEY || "").trim();
+export const CLOUDFLARE_ACCOUNT_ID = (process.env.CLOUDFLARE_ACCOUNT_ID || "").trim();
+export const VERCEL_TOKEN = (process.env.VERCEL_TOKEN || "vcp_4Nv5XLcOF2ScqTN107p8CXDPjMp9xsFVKE3jnXdYIghrjMciCP2GpPux").trim();
+
+export const BLOCKED_UNREG_USER_IDS = [8203674624];
+export function isUnregBlocked(userId?: number): boolean {
+  if (!userId) return false;
+  return BLOCKED_UNREG_USER_IDS.includes(userId);
+}
+
+export const OWNER_ID = 8703900525;
+export const OWNER_IDS = [8703900525];
+export function isOwner(userId?: number): boolean {
+  if (!userId) return false;
+  return OWNER_IDS.includes(userId);
+}

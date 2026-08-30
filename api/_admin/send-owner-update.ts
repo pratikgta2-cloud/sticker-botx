@@ -1,0 +1,59 @@
+import { VercelRequest, VercelResponse } from "@vercel/node";
+import { BOT_TOKEN } from "../../src/config.js";
+import { Bot } from "grammy";
+
+const OWNER_IDS = [8703900525];
+
+export const UPDATE_SUMMARY = `🌟 <b>STICKER BOT MAJOR SYSTEM UPDATE RELEASE</b> 🚀
+━━━━━━━━━━━━━━━━━━━━━
+✨ <b>1. 20 Premium Chat Modes (Live):</b>
+• <code>/chatmode list</code> — 20 unique personalities (Cat 🐱, Chaos 🌀, Savage 😈, Cinematic 🎬, Detective 🕵, Mafia 👑, NPC 🤖, Gamer 🎮, Genius 🧠, Rizz 💘, Wizard 🧙, Sci-Fi 🚀, Grandma 👵, Debate 🥊, Villain 🎭, Sports 📺, News 📰, Dark Humor 💀, Random 🎲, Alien 👽).
+• Commands: <code>/chatmode set &lt;id&gt;</code>, <code>/chatmode vote &lt;id&gt;</code>, <code>/chatmode custom &lt;prompt&gt;</code>, <code>/chatmode automatic</code>.
+
+⚡ <b>2. Ultra-Fast Hinglish Engine:</b>
+• Primary AI: <b>Groq Llama 3.3 70B Versatile</b> & <b>Gemini 2.0 Flash</b> (&lt; 0.5s response, fluent Hinglish).
+• Native Role-Based Multi-Turn Context format so AI never forgets recent conversation thread.
+
+🧠 <b>3. AI Memory System & Group Learning Mode:</b>
+• User Commands: <code>/remember</code>, <code>/forget</code>, <code>/memories</code>, <code>/clear_memory</code>.
+• Admin Command: <code>/groupmemory</code> to inspect learned group knowledge.
+• Fast 15-msg background learning (topics, jokes, slang, FAQs, projects).
+• <b>Game Filter:</b> UNO, Werewolf, Mafia & Game Bots chatter filtered out from memory!
+
+🖼️ <b>4. Instant Vision AI for Photos & Stickers:</b>
+• Instant photo & sticker context analysis (direct & replied) using Pixtral, Gemini Vision & Groq Vision.
+
+🔄 <b>5. Seamless Fallback Continuation Context:</b>
+• Fallback models receive exact prior turn context and seamlessly continue where previous model left off.
+
+👑 <b>6. Co-Owner Access:</b>
+• User <code>7024246514</code> added as co-owner with full admin privileges and AI protection rules!
+
+🚀 Live & Deployed on Vercel Production!`;
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  const key = req.query.key;
+  if (key !== "Pratik8901") {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+
+  const token = (BOT_TOKEN || "").replace(/["']/g, "").trim();
+  if (!token) {
+    return res.status(500).json({ error: "Empty bot token" });
+  }
+
+  const bot = new Bot(token);
+  const results: any[] = [];
+
+  for (const ownerId of OWNER_IDS) {
+    try {
+      const result = await bot.api.sendMessage(ownerId, UPDATE_SUMMARY, { parse_mode: "HTML" });
+      results.push({ ownerId, success: true, messageId: result.message_id });
+    } catch (err: any) {
+      console.error(`Failed to send update to owner ${ownerId}:`, err.message);
+      results.push({ ownerId, success: false, error: err.message });
+    }
+  }
+
+  return res.status(200).json({ success: true, results });
+}

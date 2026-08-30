@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.vercel/
+.code-review-graph/
+graphify-out/
+*.log
+paw-paw-bot-*.zip
+.env
+.env.local
+.env.production

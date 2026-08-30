@@ -1,0 +1,35 @@
+{
+  "version": 2,
+  "regions": ["iad1"],
+  "functions": {
+    "api/**/*.ts": {
+      "includeFiles": "src/assets/**",
+      "maxDuration": 60,
+      "memory": 1024
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/admin?endpoint=consolidate-style",
+      "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/admin?endpoint=auto-wrap",
+      "schedule": "29 18 * * *"
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/admin",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/live-chat",
+      "destination": "/live-chat.html"
+    },
+    {
+      "source": "/api/admin/:endpoint*",
+      "destination": "/api/admin.ts?endpoint=:endpoint*"
+    }
+  ]
+}

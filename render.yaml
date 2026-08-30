@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: paw-paw-sticker-bot
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm install
+    startCommand: npm run start:render
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: BOT_MODE
+        value: polling
+      - key: BOT_TOKEN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_2
+        sync: false
+      - key: ARCHIVE_DATABASE_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_API_KEY_BACKUP
+        sync: false
+      - key: CEREBRAS_API_KEY
+        sync: false
+      - key: NVIDIA_NIM_API_KEY
+        sync: false
+      - key: MISTRAL_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: POLLINATIONS_IMAGE
+        value: https://image.pollinations.ai/prompt
+      - key: CLOUDFLARE_API_KEY
+        sync: false
+      - key: CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: FISH_AUDIO_API_KEY
+        sync: false
+      - key: TOKENPAPA_API_KEY
+        sync: false
+      - key: MIMO_API_KEY
+        sync: false
