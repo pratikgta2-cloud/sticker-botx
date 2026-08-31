@@ -13,7 +13,7 @@ import { commentaryHandler } from "./handlers/commentary.js";
 import { judgeHandler } from "./handlers/judge.js";
 import { pepeHandler } from "./handlers/pepe.js";
 import { memeHandler } from "./handlers/meme.js";
-import { mmfHandler, mmsHandler, mmfsHandler, memeWizardCallbackHandler } from "./handlers/meme-maker.js";
+import { mmgHandler, mmsHandler, mmgsHandler, mmfHandler, mmfsHandler, memeWizardCallbackHandler, handleMemeTextReply } from "./handlers/meme-maker.js";
 import { gptHandler } from "./handlers/gpt.js";
 import { roastHandler } from "./handlers/roast.js";
 import { clearHandler } from "./handlers/clear.js";
@@ -727,7 +727,7 @@ bot.use(async (ctx, next) => {
 // ═══════════════════════════════════════
 //  Auto-Delete Bot Messages in Groups
 // ═══════════════════════════════════════
-const ADMIN_COMMANDS = ["admin", "broadcast", "write", "check", "mmfs"];
+const ADMIN_COMMANDS = ["admin", "broadcast", "write", "check", "mmgs", "mmfs", "mmg"];
 
 bot.use(async (ctx, next) => {
   const isGroup = ctx.chat?.type === "group" || ctx.chat?.type === "supergroup";
@@ -1097,10 +1097,10 @@ bot.command("help", async (ctx) => {
     `  • <code>/rmbg [model]</code> — Remove background from photo/sticker (AI backgroundremover)\n` +
     `  • <code>/wanted [name]</code> — Wild West Wanted bounty poster\n` +
     `  • <code>/ss &lt;url&gt;</code> — Live website screenshot & preview (mobile, fullpage, dark)\n\n` +
-    `🎭 <b>MEME MAKER</b>\n` +
-    `  • <code>/mmf &lt;text&gt;</code> — Top meme text on photo\n` +
+    `🎭 <b>MEME MAKER STUDIO 2.0</b>\n` +
+    `  • <code>/mmgs &lt;text&gt;</code> — Interactive Meme Studio 2.0 (layouts, styles, fonts, buttons)\n` +
+    `  • <code>/mmg &lt;text&gt;</code> — Top & bottom meme text on photo/sticker\n` +
     `  • <code>/mms &lt;text&gt;</code> — Bottom meme text on photo\n` +
-    `  • <code>/mmfs</code> — Interactive sticker meme editor with buttons\n` +
     `  • <code>/meme</code> — AI generated meme punchlines from chat\n\n` +
     `🗣️ <b>AI CHAT & NEURAL BRAIN</b>\n` +
     `  • <code>/gpt &lt;msg&gt;</code> — Chat with Paw Paw thinking brain\n` +
@@ -1276,9 +1276,9 @@ bot.command("clearrules", clearRulesHandler);
 // ═══════════════════════════════════════
 //  COMMANDS — Meme
 // ═══════════════════════════════════════
-bot.command("mmf", mmfHandler);
+bot.command(["mmg", "mmf"], mmgHandler);
 bot.command("mms", mmsHandler);
-bot.command("mmfs", mmfsHandler);
+bot.command(["mmgs", "mmfs"], mmgsHandler);
 bot.command("meme", memeHandler);
 
 // ═══════════════════════════════════════
@@ -2183,6 +2183,8 @@ bot.on("inline_query", async (ctx) => {
 // ═══════════════════════════════════════
 bot.use(async (ctx, next) => {
   if (ctx.message?.text) {
+    const memeHandled = await handleMemeTextReply(ctx);
+    if (memeHandled) return;
     const handled = await handleNumKeyReply(ctx);
     if (handled) return;
   }

@@ -712,9 +712,70 @@ export async function kangHandler(ctx: Context) {
   }
 }
 
+
 // ══════════════════════════════════════════════════════════════════════════
-//  KANG SETTINGS COMMAND HANDLERS
+//  DIRECT PACK ADDITION HELPER (FOR MMGS STUDIO & OTHER HANDLERS)
 // ══════════════════════════════════════════════════════════════════════════
+
+export async function addMemeStickerToPack(
+  ctx: Context,
+  userId: number,
+  stickerBuffer: Buffer,
+  isVideo: boolean,
+  emoji: string = "🎭"
+): Promise<{ ok: boolean; packName?: string; packUrl?: string; count?: number; error?: string }> {
+  try {
+    const botInfo = ctx.me || (await ctx.api.getMe());
+    const botUsername = (botInfo.username || "").replace(/[^a-zA-Z0-9_]/g, "");
+    if (!botUsername) throw new Error("Bot username resolve nahi ho paya!");
+
+    const firstName = (ctx.from?.first_name || "User").replace(/[^a-zA-Z0-9]/g, "") || "User";
+    const prefix = getPackPrefix(userId, firstName);
+    const format: "static" | "video" = isVideo ? "video" : "static";
+
+    const userSettings = await getUserKangSettings(userId);
+    let targetPack = userSettings.default_pack_name;
+    let targetTitle = userSettings.default_pack_title;
+
+    if (!targetPack) {
+      targetPack = getStdPackName(prefix, botUsername, format);
+      targetTitle = `@${botUsername} | ${ctx.from?.first_name || "User"}`;
+    }
+
+    const stickerInput = new InputFile(
+      stickerBuffer,
+      isVideo ? "sticker.webm" : "sticker.webp"
+    );
+
+    const inputSticker = {
+      sticker: stickerInput,
+      emoji_list: [emoji || "🎭"],
+      format: format,
+    };
+
+    const result = await findOrCreateKangPack(
+      ctx,
+      userId,
+      targetPack,
+      targetTitle || `@${botUsername} | ${firstName}`,
+      inputSticker,
+      prefix,
+      botUsername,
+      userSettings.auto_switch
+    );
+
+    return {
+      ok: true,
+      packName: result.packName,
+      packUrl: `https://t.me/addstickers/${result.packName}`,
+      count: result.count,
+    };
+  } catch (err: any) {
+    console.error("[addMemeStickerToPack] Error:", err);
+    return { ok: false, error: err.message || String(err) };
+  }
+}
+
 
 export async function kangSettingsCommandHandler(ctx: Context) {
   const userId = ctx.from?.id;

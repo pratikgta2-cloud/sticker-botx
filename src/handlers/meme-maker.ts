@@ -3,30 +3,44 @@ import { execFile } from "child_process";
 import fs from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
-import { createMeme, createMemeOverlay, MemeOptions, MemeStyle } from "../services/meme-maker.js";
+import {
+  createMeme,
+  createMemeOverlay,
+  MemeOptions,
+  MemeStyle,
+  MemeLayout,
+  MemePosition,
+  MemeFontSize,
+  MemeCase,
+} from "../services/meme-maker.js";
 import { resolveFfmpegPath } from "../services/anim-encode.js";
 import { FxFilterType } from "../services/image-fx.js";
 import { generateMemeText } from "../services/meme.js";
 import { getChatHistory } from "../services/chat-history.js";
 import { imageToSticker } from "../services/sticker.js";
 import { saveDbMemeSession, getDbMemeSession, deleteDbMemeSession } from "../db/index.js";
+import { addMemeStickerToPack } from "./kang.js";
+import { callAIRace, PROVIDERS } from "../services/ai-client.js";
 
-const MEME_ADVANCED_HELP = `🎭 <b>MEME MAKER GUIDE</b>
-━━━━━━━━━━━━━━━━━━━━━
+const MEME_ADVANCED_HELP = `🎭 <b>MEME MAKER STUDIO 2.0</b> 🎛️
+━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Kisi photo/sticker pe reply karke use karo:
-• <code>/mmf top text</code>
-• <code>/mmf top | bottom</code>
-• <code>/mms bottom text</code>
-• <code>/mmfs text</code> — Sticker + Interactive button editor
+• <code>/mmgs text</code> — Interactive Studio with live buttons
+• <code>/mmg top | bottom</code> — Quick top & bottom meme
+• <code>/mms bottom text</code> — Bottom caption meme
 
-<b>Flags (optional):</b>
-• <code>-style &lt;style&gt;</code> — classic, neon, gradient, rainbow, shadow, extrude, comic
-• <code>-font &lt;font&gt;</code> — Bangers, Lobster, Modak, Pacifico, Anton...
-• <code>-color &lt;hex/name&gt;</code> — red, cyan, gold, yellow, FF0000...
+<b>Available Flags (optional):</b>
+• <code>-layout &lt;type&gt;</code> — classic, header, subtitle, speech, tweet
+• <code>-style &lt;style&gt;</code> — classic, neon, cyberpunk, firestorm, toxic, goldglitz, retro, gradient, rainbow, shadow, extrude, comic, highlighter
+• <code>-font &lt;font&gt;</code> — Anton, Bangers, RozhaOne, Kalam, Modak, Baloo2, Pacifico...
+• <code>-color &lt;hex/name&gt;</code> — yellow, cyan, gold, red, lime, pink, #FF0055...
 • <code>-fx &lt;filter&gt;</code> — glitch, neon, gold, cyber, fire, ice, vintage, pixelate, lightning
+• <code>-pos &lt;pos&gt;</code> — top, center, bottom, both
+• <code>-size &lt;s|m|l|xl&gt;</code> — Font size
+• <code>-case &lt;upper|lower|title|sponge&gt;</code> — Text case
 
 <b>Example:</b>
-<code>/mmfs Aaj sabko party | Meri taraf se -style neon -fx cyber</code>`;
+<code>/mmgs Bhai ye kya dekh liya | Meri aankhein -layout header -style neon</code>`;
 
 const STYLE_ALIASES: Record<string, MemeStyle> = {
   classic: "classic",
@@ -34,12 +48,85 @@ const STYLE_ALIASES: Record<string, MemeStyle> = {
   default: "classic",
   neon: "neon",
   glow: "neon",
+  cyberpunk: "cyberpunk",
+  cyber: "cyberpunk",
+  firestorm: "firestorm",
+  fire: "firestorm",
+  flame: "firestorm",
+  toxic: "toxic",
+  sludge: "toxic",
+  goldglitz: "goldglitz",
+  gold: "goldglitz",
+  retro: "retro",
+  synthwave: "retro",
+  "80s": "retro",
+  highlighter: "highlighter",
+  highlight: "highlighter",
   gradient: "gradient",
   rainbow: "rainbow",
   shadow: "shadow",
   extrude: "extrude",
   "3d": "extrude",
   comic: "comic",
+};
+
+const LAYOUT_ALIASES: Record<string, MemeLayout> = {
+  classic: "classic",
+  normal: "classic",
+  header: "header",
+  head: "header",
+  box: "header",
+  banner: "header",
+  subtitle: "subtitle",
+  sub: "subtitle",
+  anime: "subtitle",
+  movie: "subtitle",
+  speech: "speech",
+  bubble: "speech",
+  comic: "speech",
+  tweet: "tweet",
+  twitter: "tweet",
+  x: "tweet",
+};
+
+const POS_ALIASES: Record<string, MemePosition> = {
+  top: "top",
+  t: "top",
+  up: "top",
+  center: "center",
+  mid: "center",
+  middle: "center",
+  c: "center",
+  bottom: "bottom",
+  bot: "bottom",
+  b: "bottom",
+  down: "bottom",
+  both: "both",
+};
+
+const SIZE_ALIASES: Record<string, MemeFontSize> = {
+  s: "s",
+  small: "s",
+  m: "m",
+  medium: "m",
+  l: "l",
+  large: "l",
+  xl: "xl",
+  giant: "xl",
+  huge: "xl",
+};
+
+const CASE_ALIASES: Record<string, MemeCase> = {
+  upper: "upper",
+  caps: "upper",
+  uppercase: "upper",
+  lower: "lower",
+  lowercase: "lower",
+  title: "title",
+  titlecase: "title",
+  sponge: "sponge",
+  spongebob: "sponge",
+  mock: "sponge",
 };
 
 const FX_ALIASES: Record<string, FxFilterType> = {
@@ -73,7 +160,6 @@ const NAMED_COLORS: Record<string, string> = {
   black: "#18181B",
 };
 
-
 export interface ParsedMeme {
   text: string;
   options: MemeOptions;
@@ -96,27 +182,31 @@ export function parseMemeFlags(input: string): ParsedMeme {
     if (token.startsWith("-") && token.length > 1) {
       const flag = lower.slice(1);
       const value = (tokens[i + 1] || "").trim();
+      const valLower = value.toLowerCase();
 
       if (flag === "style" || flag === "s") {
-        const st = STYLE_ALIASES[value.toLowerCase()];
-        if (st) {
-          options.style = st;
-          i++;
-        }
-      } else if (flag === "fx" || flag === "f") {
-        const fx = FX_ALIASES[value.toLowerCase()];
-        if (fx) {
-          options.filter = fx;
-          i++;
-        }
+        const st = STYLE_ALIASES[valLower];
+        if (st) { options.style = st; i++; }
+      } else if (flag === "layout" || flag === "l") {
+        const lay = LAYOUT_ALIASES[valLower];
+        if (lay) { options.layout = lay; i++; }
+      } else if (flag === "pos" || flag === "p" || flag === "position") {
+        const p = POS_ALIASES[valLower];
+        if (p) { options.position = p; i++; }
+      } else if (flag === "size" || flag === "z") {
+        const sz = SIZE_ALIASES[valLower];
+        if (sz) { options.fontSize = sz; i++; }
+      } else if (flag === "case") {
+        const cs = CASE_ALIASES[valLower];
+        if (cs) { options.textCase = cs; i++; }
+      } else if (flag === "fx" || flag === "filter" || flag === "f") {
+        const fx = FX_ALIASES[valLower];
+        if (fx) { options.filter = fx; i++; }
       } else if (flag === "font") {
-        if (value) {
-          options.font = value;
-          i++;
-        }
+        if (value) { options.font = value; i++; }
       } else if (flag === "color" || flag === "c") {
         const hex = value.replace(/^#/, "");
-        const named = NAMED_COLORS[value.toLowerCase()];
+        const named = NAMED_COLORS[valLower];
         if (/^[0-9a-fA-F]{6}$/.test(hex)) {
           options.color = `#${hex}`;
           i++;
@@ -236,7 +326,7 @@ async function overlayOnVideoSticker(
           "-t", "3",
           outPath,
         ]);
-      } catch (err) {
+      } catch {
         continue;
       }
       if (!fs.existsSync(outPath)) continue;
@@ -318,7 +408,46 @@ async function getAIMemeText(ctx: Context): Promise<{ top: string; bottom: strin
   }
 }
 
-export async function runMemeMaker(ctx: Context, cmd: "mmf" | "mms" | "mmfs", openWizard: boolean) {
+async function generateSpicyAICaptions(chatId: number): Promise<{ roast: string; desi: string; genz: string }> {
+  try {
+    const history = getChatHistory(chatId, 12);
+    const context = history.map((m) => `${m.name}: ${m.text}`).join("\n") || "Meme chat room";
+
+    const prompt = `You are a legendary meme creator for Telegram. Generate 3 distinct funny meme captions based on this vibe:
+Context:\n${context}\n\nRespond ONLY with 3 lines in this EXACT format:
+ROAST: <savage roast punchline, 4-6 words>
+DESI: <famous Bollywood/desi meme dialogue or twist, 4-6 words>
+GENZ: <brainrot / sarcastic Gen-Z caption, 4-6 words>`;
+
+    const raw = await callAIRace(
+      [PROVIDERS.groq(), PROVIDERS.cerebras(), PROVIDERS.mistral()],
+      [{ role: "user", content: prompt }],
+      { temperature: 0.9, maxTokens: 120 },
+      "MemeAI"
+    );
+
+    let roast = "Bhai ne sab kuch barbaad kar diya | GG";
+    let desi = "Yeh scheme tere liye nahi hai | Samjhe?";
+    let genz = "Bro really thought he cooked | Caught in 4K";
+
+    const lines = raw.split("\n").map((l) => l.trim());
+    for (const l of lines) {
+      if (l.toUpperCase().startsWith("ROAST:")) roast = l.replace(/^ROAST:\s*/i, "").trim();
+      else if (l.toUpperCase().startsWith("DESI:")) desi = l.replace(/^DESI:\s*/i, "").trim();
+      else if (l.toUpperCase().startsWith("GENZ:")) genz = l.replace(/^GENZ:\s*/i, "").trim();
+    }
+
+    return { roast, desi, genz };
+  } catch {
+    return {
+      roast: "Aukaat se bahar baat mat karo | Samjhe?",
+      desi: "Zor zor se bolke scheme bata de | Babu Bhaiya",
+      genz: "Bro thinks he is the main character | Real",
+    };
+  }
+}
+
+export async function runMemeMaker(ctx: Context, cmd: "mmg" | "mms" | "mmgs" | "mmf" | "mmfs", openWizard: boolean) {
   const raw = ctx.message?.text?.replace(/^\/\w+\s*/, "") || "";
   const { text, options, showHelp } = parseMemeFlags(raw);
 
@@ -350,15 +479,22 @@ export async function runMemeMaker(ctx: Context, cmd: "mmf" | "mms" | "mmfs", op
         return ctx.reply("🪄 Lottie (.tgs) animated stickers unsupported. Static photo ya video sticker pe use karein!");
       }
       return ctx.reply(
-        `🎭 <b>MEME MAKER</b> 💬\n` +
+        `🎭 <b>MEME MAKER STUDIO 2.0</b> 💬\n` +
         `Kisi photo/sticker ko reply karein:\n` +
-        `• <code>/${cmd} &lt;text&gt;</code>\n` +
-        `• <code>/${cmd} top | bottom</code>`,
+        `• <code>/mmgs &lt;text&gt;</code> — Interactive button studio\n` +
+        `• <code>/mmg top | bottom</code> — Instant meme\n` +
+        `• <code>/mms bottom text</code>`,
         { parse_mode: "HTML" }
       );
     }
 
-    // If no text provided, use AI
+    // Attach user profile info for tweet card
+    if (ctx.from) {
+      options.authorName = ctx.from.first_name || "User";
+      options.authorUsername = ctx.from.username || "user";
+    }
+
+    // If no text provided, generate AI text
     if (!topText && !bottomText) {
       const aiText = await getAIMemeText(ctx);
       if (aiText) {
@@ -384,7 +520,7 @@ export async function runMemeMaker(ctx: Context, cmd: "mmf" | "mms" | "mmfs", op
 
     await ctx.api.deleteMessage(ctx.chat!.id, statusMsg.message_id).catch(() => {});
 
-    // Wizard panel ONLY for /mmfs
+    // Wizard panel ONLY for /mmgs (and legacy /mmfs)
     if (openWizard && ctx.from?.id) {
       await openMemeWizard(ctx, {
         chatId: ctx.chat!.id,
@@ -402,23 +538,32 @@ export async function runMemeMaker(ctx: Context, cmd: "mmf" | "mms" | "mmfs", op
   }
 }
 
-export async function mmfHandler(ctx: Context) {
-  await runMemeMaker(ctx, "mmf", false);
+export async function mmgHandler(ctx: Context) {
+  await runMemeMaker(ctx, "mmg", false);
 }
 
 export async function mmsHandler(ctx: Context) {
   await runMemeMaker(ctx, "mms", false);
 }
 
-export async function mmfsHandler(ctx: Context) {
-  await runMemeMaker(ctx, "mmfs", true);
+export async function mmgsHandler(ctx: Context) {
+  await runMemeMaker(ctx, "mmgs", true);
 }
 
-// ═══════════════════════════════════════
-//  MEME EDITOR WIZARD (inline tweaking)
-// ═══════════════════════════════════════
+// Backward compatibility aliases
+export async function mmfHandler(ctx: Context) {
+  await runMemeMaker(ctx, "mmg", false);
+}
 
-interface MemeSession {
+export async function mmfsHandler(ctx: Context) {
+  await runMemeMaker(ctx, "mmgs", true);
+}
+
+// ══════════════════════════════════════════════════════════════
+//  MEME EDITOR WIZARD 2.0 (LIVE INLINE TWEAKING)
+// ══════════════════════════════════════════════════════════════
+
+export interface MemeSession {
   chatId: number;
   stickerMsgId: number;
   controlMsgId?: number;
@@ -427,26 +572,50 @@ interface MemeSession {
   top: string;
   bottom: string;
   options: MemeOptions;
+  lastStickerBuffer?: Buffer;
 }
 
 const memeSessions = new Map<number, MemeSession>();
 
+// Waiting for text edit state
+const waitingMemeText = new Map<number, { chatId: number; promptMsgId: number }>();
+
 const CURATED_FONTS = [
-  "Bangers",
   "Anton",
+  "Bangers",
   "Lobster",
   "Pacifico",
   "Modak",
-  "LilitaOne",
-  "PressStart2P",
-  "RampartOne",
+  "Kalam",
+  "RozhaOne",
+  "Baloo2",
   "Righteous",
-  "Sigmar",
-  "Rowdies",
+  "LilitaOne",
+  "BebasNeue",
+  "LuckiestGuy",
+  "PressStart2P",
+  "RubikGlitch",
+  "PermanentMarker",
   "Shrikhand",
 ];
 
-const WIZARD_STYLES: MemeStyle[] = ["classic", "neon", "gradient", "rainbow", "shadow", "extrude", "comic"];
+const WIZARD_LAYOUTS: MemeLayout[] = ["classic", "header", "subtitle", "speech", "tweet"];
+
+const WIZARD_STYLES: MemeStyle[] = [
+  "classic",
+  "neon",
+  "cyberpunk",
+  "firestorm",
+  "toxic",
+  "goldglitz",
+  "retro",
+  "gradient",
+  "rainbow",
+  "shadow",
+  "extrude",
+  "comic",
+  "highlighter",
+];
 
 const WIZARD_FILTERS: FxFilterType[] = [
   "glitch",
@@ -475,14 +644,28 @@ const COLOR_EMOJIS: Record<string, string> = {
   black: "⚫ Black",
 };
 
-const STYLE_NAMES: Record<string, string> = {
+const LAYOUT_NAMES: Record<MemeLayout, string> = {
+  classic: "🅰️ Classic",
+  header: "📦 Header Box",
+  subtitle: "🎬 Subtitle",
+  speech: "💬 Speech Bubble",
+  tweet: "🐦 Tweet Card",
+};
+
+const STYLE_NAMES: Record<MemeStyle, string> = {
   classic: "🅰️ Classic",
   neon: "💡 Neon Glow",
+  cyberpunk: "🌆 Cyberpunk",
+  firestorm: "🔥 Firestorm",
+  toxic: "🧪 Toxic Green",
+  goldglitz: "🏆 Gold Glitz",
+  retro: "📼 Retro 80s",
   gradient: "🌅 Gradient",
   rainbow: "🌈 Rainbow",
   shadow: "👥 Shadow",
   extrude: "🧊 3D Extrude",
   comic: "💥 Comic Pop",
+  highlighter: "🖍️ Highlight",
 };
 
 const FILTER_NAMES: Record<string, string> = {
@@ -500,26 +683,33 @@ const FILTER_NAMES: Record<string, string> = {
 
 function mainKeyboard(): InlineKeyboard {
   return new InlineKeyboard()
+    .text("📐 Layout", "memew:layouts")
     .text("🎨 Style", "memew:styles")
     .text("✨ Filter", "memew:filters")
     .row()
     .text("🌈 Color", "memew:colors")
     .text("🔤 Font", "memew:fonts")
+    .text("📍 Position", "memew:pos")
     .row()
-    .text("🔄 Randomize", "memew:regen")
+    .text("🔍 Size", "memew:size")
+    .text("🔠 Case", "memew:case")
+    .text("✏️ Edit Text", "memew:edit_text")
+    .row()
+    .text("🎲 AI Caption", "memew:ai")
+    .text("➕ Add to Pack", "memew:kang")
     .text("✅ Done", "memew:done");
 }
 
-function fontKeyboard(curFont?: string): InlineKeyboard {
+function layoutKeyboard(curLayout?: MemeLayout): InlineKeyboard {
   const kb = new InlineKeyboard();
-  const active = curFont || "Anton";
-  CURATED_FONTS.forEach((f, i) => {
-    if (i > 0 && i % 3 === 0) kb.row();
-    const isAct = f.toLowerCase() === active.toLowerCase();
-    const label = `${f}${isAct ? " ✅" : ""}`;
-    kb.text(label, `memew:font:${f}`);
+  const active = curLayout || "classic";
+  WIZARD_LAYOUTS.forEach((l, i) => {
+    if (i > 0 && i % 2 === 0) kb.row();
+    const isAct = l === active;
+    const label = `${LAYOUT_NAMES[l]}${isAct ? " ✅" : ""}`;
+    kb.text(label, `memew:layout:${l}`);
   });
-  kb.row().text("🎲 Random", "memew:font:__random__").text("⬅️ Back", "memew:main");
+  kb.row().text("⬅️ Back to Studio", "memew:main");
   return kb;
 }
 
@@ -532,7 +722,20 @@ function styleKeyboard(curStyle?: MemeStyle): InlineKeyboard {
     const label = `${STYLE_NAMES[s] || s}${isAct ? " ✅" : ""}`;
     kb.text(label, `memew:style:${s}`);
   });
-  kb.row().text("⬅️ Back to Menu", "memew:main");
+  kb.row().text("⬅️ Back to Studio", "memew:main");
+  return kb;
+}
+
+function fontKeyboard(curFont?: string): InlineKeyboard {
+  const kb = new InlineKeyboard();
+  const active = curFont || "Anton";
+  CURATED_FONTS.forEach((f, i) => {
+    if (i > 0 && i % 3 === 0) kb.row();
+    const isAct = f.toLowerCase() === active.toLowerCase();
+    const label = `${f}${isAct ? " ✅" : ""}`;
+    kb.text(label, `memew:font:${f}`);
+  });
+  kb.row().text("🎲 Random Font", "memew:font:__random__").text("⬅️ Back", "memew:main");
   return kb;
 }
 
@@ -547,7 +750,7 @@ function colorKeyboard(curColor?: string): InlineKeyboard {
     const label = `${COLOR_EMOJIS[c] || c}${isAct ? " ✅" : ""}`;
     kb.text(label, `memew:color:${c}`);
   });
-  kb.row().text("⬅️ Back to Menu", "memew:main");
+  kb.row().text("⬅️ Back to Studio", "memew:main");
   return kb;
 }
 
@@ -561,23 +764,101 @@ function filterKeyboard(curFilter?: FxFilterType | "none"): InlineKeyboard {
     const label = `${FILTER_NAMES[f] || f}${isAct ? " ✅" : ""}`;
     kb.text(label, `memew:filter:${f}`);
   });
-  kb.row().text("⬅️ Back to Menu", "memew:main");
+  kb.row().text("⬅️ Back to Studio", "memew:main");
   return kb;
 }
 
+function positionKeyboard(curPos?: MemePosition): InlineKeyboard {
+  const kb = new InlineKeyboard();
+  const active = curPos || "both";
+  const positions: { id: MemePosition; label: string }[] = [
+    { id: "top", label: "⬆️ Top Only" },
+    { id: "center", label: "⏺️ Center" },
+    { id: "bottom", label: "⬇️ Bottom Only" },
+    { id: "both", label: "↕️ Top & Bottom" },
+  ];
+  positions.forEach((p, i) => {
+    if (i > 0 && i % 2 === 0) kb.row();
+    const isAct = p.id === active;
+    kb.text(`${p.label}${isAct ? " ✅" : ""}`, `memew:pos:${p.id}`);
+  });
+  kb.row().text("⬅️ Back to Studio", "memew:main");
+  return kb;
+}
+
+function sizeKeyboard(curSize?: MemeFontSize): InlineKeyboard {
+  const kb = new InlineKeyboard();
+  const active = curSize || "m";
+  const sizes: { id: MemeFontSize; label: string }[] = [
+    { id: "s", label: "🔤 S (Small)" },
+    { id: "m", label: "🔤 M (Default)" },
+    { id: "l", label: "🔤 L (Large)" },
+    { id: "xl", label: "🔤 XL (Giant)" },
+  ];
+  sizes.forEach((s, i) => {
+    if (i > 0 && i % 2 === 0) kb.row();
+    const isAct = s.id === active;
+    kb.text(`${s.label}${isAct ? " ✅" : ""}`, `memew:size:${s.id}`);
+  });
+  kb.row().text("⬅️ Back to Studio", "memew:main");
+  return kb;
+}
+
+function caseKeyboard(curCase?: MemeCase): InlineKeyboard {
+  const kb = new InlineKeyboard();
+  const active = curCase || "upper";
+  const cases: { id: MemeCase; label: string }[] = [
+    { id: "upper", label: "🔠 ALL CAPS" },
+    { id: "title", label: "🔤 Title Case" },
+    { id: "lower", label: "🔡 lowercase" },
+    { id: "sponge", label: "🤪 sPoNgEbOb" },
+  ];
+  cases.forEach((c, i) => {
+    if (i > 0 && i % 2 === 0) kb.row();
+    const isAct = c.id === active;
+    kb.text(`${c.label}${isAct ? " ✅" : ""}`, `memew:case:${c.id}`);
+  });
+  kb.row().text("⬅️ Back to Studio", "memew:main");
+  return kb;
+}
+
+function aiCaptionKeyboard(captions: { roast: string; desi: string; genz: string }): InlineKeyboard {
+  return new InlineKeyboard()
+    .text(`🌶️ ${captions.roast.slice(0, 26)}...`, "memew:setai:roast")
+    .row()
+    .text(`🎭 ${captions.desi.slice(0, 26)}...`, "memew:setai:desi")
+    .row()
+    .text(`🧠 ${captions.genz.slice(0, 26)}...`, "memew:setai:genz")
+    .row()
+    .text("🎲 Re-roll AI Captions", "memew:ai")
+    .text("⬅️ Back", "memew:main");
+}
+
+const cachedAICaptions = new Map<number, { roast: string; desi: string; genz: string }>();
+
 function panelText(session: MemeSession): string {
   const o = session.options;
+  const layoutDisplay = LAYOUT_NAMES[o.layout || "classic"] || "Classic";
   const styleDisplay = STYLE_NAMES[o.style || "classic"] || "Classic";
   const filterDisplay = o.filter ? (FILTER_NAMES[o.filter] || o.filter) : "None";
   const colorKey = Object.keys(NAMED_COLORS).find(k => NAMED_COLORS[k].toLowerCase() === (o.color || "#ffffff").toLowerCase());
   const colorDisplay = colorKey ? COLOR_EMOJIS[colorKey] : (o.color || "⚪ White");
   const fontDisplay = o.font || "Anton";
+  const posDisplay = o.position ? o.position.toUpperCase() : "BOTH";
+  const sizeDisplay = (o.fontSize || "m").toUpperCase();
+  const caseDisplay = (o.textCase || "upper").toUpperCase();
+
+  const previewText = [session.top, session.bottom].filter(Boolean).join(" | ") || "(No text)";
 
   return (
-    `🎭 <b>Meme Studio</b> 🎛️\n` +
-    `🎨 <b>Style:</b> ${styleDisplay} | 🌈 <b>Color:</b> ${colorDisplay}\n` +
-    `✨ <b>Filter:</b> ${filterDisplay} | 🔤 <b>Font:</b> <code>${fontDisplay}</code>\n` +
-    `<i>Tap buttons below to customize:</i>`
+    `🎭 <b>Meme Maker Studio 2.0</b> 🎛️\n` +
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+    `💬 <i>"${previewText}"</i>\n\n` +
+    `📐 <b>Layout:</b> ${layoutDisplay} | 🎨 <b>Style:</b> ${styleDisplay}\n` +
+    `🌈 <b>Color:</b> ${colorDisplay} | 🔤 <b>Font:</b> <code>${fontDisplay}</code>\n` +
+    `📍 <b>Pos:</b> ${posDisplay} | 🔍 <b>Size:</b> ${sizeDisplay} | 🔠 <b>Case:</b> ${caseDisplay}\n` +
+    `✨ <b>Filter:</b> ${filterDisplay}\n\n` +
+    `<i>Tap any button below to customize in real-time:</i>`
   );
 }
 
@@ -599,6 +880,8 @@ async function renderSticker(ctx: Context, session: MemeSession): Promise<void> 
     session.bottom,
     session.options
   );
+  session.lastStickerBuffer = result.buffer;
+
   const sent = await ctx.api.sendSticker(
     session.chatId,
     new InputFile(result.buffer, result.isVideo ? "sticker.webm" : "sticker.webp")
@@ -609,6 +892,65 @@ async function renderSticker(ctx: Context, session: MemeSession): Promise<void> 
     } catch {}
   }
   session.stickerMsgId = sent.message_id;
+}
+
+export async function handleMemeTextReply(ctx: Context): Promise<boolean> {
+  const userId = ctx.from?.id;
+  const text = ctx.message?.text?.trim();
+  if (!userId || !text) return false;
+
+  const waiting = waitingMemeText.get(userId);
+  if (!waiting) return false;
+
+  // Consume the state
+  waitingMemeText.delete(userId);
+
+  let session = memeSessions.get(userId);
+  if (!session) {
+    const dbSession = await getDbMemeSession(userId);
+    if (dbSession) {
+      session = dbSession as any;
+      memeSessions.set(userId, session!);
+    }
+  }
+
+  if (!session) {
+    await ctx.reply("⚠️ Session expired! /mmgs dobara chalayein.");
+    return true;
+  }
+
+  // Update text
+  if (text.includes("|")) {
+    const parts = text.split("|").map((p) => p.trim());
+    session.top = parts[0] || "";
+    session.bottom = parts[1] || "";
+  } else {
+    session.top = text;
+    session.bottom = "";
+  }
+
+  // Delete waiting prompt if possible
+  if (waiting.promptMsgId) {
+    await ctx.api.deleteMessage(waiting.chatId, waiting.promptMsgId).catch(() => {});
+  }
+
+  // Re-render sticker
+  await renderSticker(ctx, session);
+  await saveDbMemeSession(userId, session);
+
+  // Update control panel
+  if (session.controlMsgId) {
+    await ctx.api.editMessageText(session.chatId, session.controlMsgId, panelText(session), {
+      parse_mode: "HTML",
+      reply_markup: mainKeyboard(),
+    }).catch(() => {});
+  }
+
+  await ctx.reply("✅ <b>Meme text updated!</b>", { parse_mode: "HTML" }).then((m) => {
+    setTimeout(() => { ctx.api.deleteMessage(session!.chatId, m.message_id).catch(() => {}); }, 3000);
+  });
+
+  return true;
 }
 
 export async function memeWizardCallbackHandler(ctx: Context) {
@@ -628,11 +970,12 @@ export async function memeWizardCallbackHandler(ctx: Context) {
   }
 
   if (!session) {
-    await ctx.answerCallbackQuery({ text: "⚠️ Session expired! /mmfs dobara try karein." }).catch(() => {});
+    await ctx.answerCallbackQuery({ text: "⚠️ Session expired! /mmgs dobara try karein." }).catch(() => {});
     return;
   }
 
-  const action = data.split(":")[1];
+  const parts = data.split(":");
+  const action = parts[1];
 
   try {
     switch (action) {
@@ -644,6 +987,48 @@ export async function memeWizardCallbackHandler(ctx: Context) {
         await ctx.answerCallbackQuery();
         break;
 
+      case "layouts":
+        await ctx.editMessageText("📐 <b>Select Meme Layout:</b>", {
+          parse_mode: "HTML",
+          reply_markup: layoutKeyboard(session.options.layout),
+        });
+        await ctx.answerCallbackQuery();
+        break;
+
+      case "layout": {
+        const selected = parts[2] as MemeLayout;
+        session.options.layout = selected;
+        await ctx.answerCallbackQuery({ text: `Layout set to ${LAYOUT_NAMES[selected] || selected}` });
+        await renderSticker(ctx, session);
+        await saveDbMemeSession(userId, session);
+        await ctx.editMessageText(panelText(session), {
+          parse_mode: "HTML",
+          reply_markup: mainKeyboard(),
+        });
+        break;
+      }
+
+      case "styles":
+        await ctx.editMessageText("🎨 <b>Select Text Style:</b>", {
+          parse_mode: "HTML",
+          reply_markup: styleKeyboard(session.options.style),
+        });
+        await ctx.answerCallbackQuery();
+        break;
+
+      case "style": {
+        const selected = parts[2] as MemeStyle;
+        session.options.style = selected;
+        await ctx.answerCallbackQuery({ text: `Style set to ${STYLE_NAMES[selected] || selected}` });
+        await renderSticker(ctx, session);
+        await saveDbMemeSession(userId, session);
+        await ctx.editMessageText(panelText(session), {
+          parse_mode: "HTML",
+          reply_markup: mainKeyboard(),
+        });
+        break;
+      }
+
       case "fonts":
         await ctx.editMessageText("🔤 <b>Select Font:</b>", {
           parse_mode: "HTML",
@@ -652,13 +1037,22 @@ export async function memeWizardCallbackHandler(ctx: Context) {
         await ctx.answerCallbackQuery();
         break;
 
-      case "styles":
-        await ctx.editMessageText("🎨 <b>Select Style:</b>", {
+      case "font": {
+        let selected = parts[2];
+        if (selected === "__random__") {
+          const others = CURATED_FONTS.filter((f) => f.toLowerCase() !== (session!.options.font || "").toLowerCase());
+          selected = others[Math.floor(Math.random() * others.length)] || "Bangers";
+        }
+        session.options.font = selected;
+        await ctx.answerCallbackQuery({ text: `Font set to ${selected}` });
+        await renderSticker(ctx, session);
+        await saveDbMemeSession(userId, session);
+        await ctx.editMessageText(panelText(session), {
           parse_mode: "HTML",
-          reply_markup: styleKeyboard(session.options.style),
+          reply_markup: mainKeyboard(),
         });
-        await ctx.answerCallbackQuery();
         break;
+      }
 
       case "colors":
         await ctx.editMessageText("🌈 <b>Select Color:</b>", {
@@ -668,103 +1062,202 @@ export async function memeWizardCallbackHandler(ctx: Context) {
         await ctx.answerCallbackQuery();
         break;
 
-      case "filters":
-        await ctx.editMessageText("✨ <b>Select Image Filter:</b>", {
+      case "color": {
+        const colKey = parts[2];
+        const hex = NAMED_COLORS[colKey] || "#FFFFFF";
+        session.options.color = hex;
+        await ctx.answerCallbackQuery({ text: `Color set to ${COLOR_EMOJIS[colKey] || colKey}` });
+        await renderSticker(ctx, session);
+        await saveDbMemeSession(userId, session);
+        await ctx.editMessageText(panelText(session), {
           parse_mode: "HTML",
-          reply_markup: filterKeyboard(session.options.filter || "none"),
+          reply_markup: mainKeyboard(),
+        });
+        break;
+      }
+
+      case "filters":
+        await ctx.editMessageText("✨ <b>Select Filter:</b>", {
+          parse_mode: "HTML",
+          reply_markup: filterKeyboard(session.options.filter),
         });
         await ctx.answerCallbackQuery();
         break;
 
-      case "style": {
-        const v = data.split(":")[2] as MemeStyle;
-        if (WIZARD_STYLES.includes(v)) {
-          session.options.style = v;
-          await saveDbMemeSession(userId, session);
-          await ctx.answerCallbackQuery({ text: `🎨 Style: ${STYLE_NAMES[v] || v}` }).catch(() => {});
-          await renderSticker(ctx, session);
-          await ctx.editMessageReplyMarkup({
-            reply_markup: styleKeyboard(session.options.style),
-          }).catch(() => {});
-        }
-        break;
-      }
-
-      case "font": {
-        const v = data.split(":")[2];
-        session.options.font =
-          v === "__random__" ? CURATED_FONTS[Math.floor(Math.random() * CURATED_FONTS.length)] : v;
-        await saveDbMemeSession(userId, session);
-        await ctx.answerCallbackQuery({ text: `🔤 Font: ${session.options.font}` }).catch(() => {});
-        await renderSticker(ctx, session);
-        await ctx.editMessageReplyMarkup({
-          reply_markup: fontKeyboard(session.options.font),
-        }).catch(() => {});
-        break;
-      }
-
-      case "color": {
-        const v = data.split(":")[2];
-        session.options.color = NAMED_COLORS[v] || `#${v}`;
-        await saveDbMemeSession(userId, session);
-        await ctx.answerCallbackQuery({ text: `🌈 Color: ${COLOR_EMOJIS[v] || v}` }).catch(() => {});
-        await renderSticker(ctx, session);
-        await ctx.editMessageReplyMarkup({
-          reply_markup: colorKeyboard(session.options.color),
-        }).catch(() => {});
-        break;
-      }
-
       case "filter": {
-        const v = data.split(":")[2] as FxFilterType | "none";
-        session.options.filter = v === "none" ? undefined : v;
-        await saveDbMemeSession(userId, session);
-        await ctx.answerCallbackQuery({ text: `✨ Filter: ${FILTER_NAMES[v] || v}` }).catch(() => {});
-        await renderSticker(ctx, session);
-        await ctx.editMessageReplyMarkup({
-          reply_markup: filterKeyboard(session.options.filter || "none"),
-        }).catch(() => {});
-        break;
-      }
-
-      case "regen": {
-        session.options.style = WIZARD_STYLES[Math.floor(Math.random() * WIZARD_STYLES.length)];
-        session.options.font = CURATED_FONTS[Math.floor(Math.random() * CURATED_FONTS.length)];
-        const colorKeys = Object.keys(NAMED_COLORS);
-        session.options.color = NAMED_COLORS[colorKeys[Math.floor(Math.random() * colorKeys.length)]];
-        if (Math.random() < 0.6) {
-          session.options.filter = WIZARD_FILTERS[Math.floor(Math.random() * WIZARD_FILTERS.length)];
-        } else {
+        const selected = parts[2];
+        if (selected === "none") {
           session.options.filter = undefined;
+          await ctx.answerCallbackQuery({ text: "Filter removed" });
+        } else {
+          session.options.filter = selected as FxFilterType;
+          await ctx.answerCallbackQuery({ text: `Filter set to ${FILTER_NAMES[selected] || selected}` });
         }
-        await saveDbMemeSession(userId, session);
-        await ctx.answerCallbackQuery({ text: "🔄 Random combination applied!" }).catch(() => {});
         await renderSticker(ctx, session);
+        await saveDbMemeSession(userId, session);
         await ctx.editMessageText(panelText(session), {
           parse_mode: "HTML",
           reply_markup: mainKeyboard(),
-        }).catch(() => {});
+        });
         break;
       }
 
-      case "done": {
-        memeSessions.delete(userId);
-        await ctx.answerCallbackQuery({ text: "✅ Meme final! 🎉" });
-        if (session.controlMsgId) {
-          try {
-            await ctx.api.deleteMessage(session.chatId, session.controlMsgId);
-          } catch {}
+      case "pos":
+        await ctx.editMessageText("📍 <b>Select Text Position:</b>", {
+          parse_mode: "HTML",
+          reply_markup: positionKeyboard(session.options.position),
+        });
+        await ctx.answerCallbackQuery();
+        break;
+
+      case "pos_set":
+      default: {
+        if (action === "pos" && parts.length > 2) {
+          const selected = parts[2] as MemePosition;
+          session.options.position = selected;
+          await ctx.answerCallbackQuery({ text: `Position set to ${selected.toUpperCase()}` });
+          await renderSticker(ctx, session);
+          await saveDbMemeSession(userId, session);
+          await ctx.editMessageText(panelText(session), {
+            parse_mode: "HTML",
+            reply_markup: mainKeyboard(),
+          });
+          break;
         }
+
+        if (action === "size") {
+          if (parts.length === 2) {
+            await ctx.editMessageText("🔍 <b>Select Font Size:</b>", {
+              parse_mode: "HTML",
+              reply_markup: sizeKeyboard(session.options.fontSize),
+            });
+            await ctx.answerCallbackQuery();
+          } else {
+            const selected = parts[2] as MemeFontSize;
+            session.options.fontSize = selected;
+            await ctx.answerCallbackQuery({ text: `Font size set to ${selected.toUpperCase()}` });
+            await renderSticker(ctx, session);
+            await saveDbMemeSession(userId, session);
+            await ctx.editMessageText(panelText(session), {
+              parse_mode: "HTML",
+              reply_markup: mainKeyboard(),
+            });
+          }
+          break;
+        }
+
+        if (action === "case") {
+          if (parts.length === 2) {
+            await ctx.editMessageText("🔠 <b>Select Text Case:</b>", {
+              parse_mode: "HTML",
+              reply_markup: caseKeyboard(session.options.textCase),
+            });
+            await ctx.answerCallbackQuery();
+          } else {
+            const selected = parts[2] as MemeCase;
+            session.options.textCase = selected;
+            await ctx.answerCallbackQuery({ text: `Case set to ${selected.toUpperCase()}` });
+            await renderSticker(ctx, session);
+            await saveDbMemeSession(userId, session);
+            await ctx.editMessageText(panelText(session), {
+              parse_mode: "HTML",
+              reply_markup: mainKeyboard(),
+            });
+          }
+          break;
+        }
+
+        if (action === "edit_text") {
+          const promptMsg = await ctx.reply(
+            `✏️ <b>Send new meme text in chat:</b>\n` +
+            `• Format: <code>Top text | Bottom text</code> ya single line text\n\n` +
+            `<i>Bhejo aur meme real-time update ho jayega!</i>`,
+            { parse_mode: "HTML" }
+          );
+          waitingMemeText.set(userId, { chatId: ctx.chat!.id, promptMsgId: promptMsg.message_id });
+          await ctx.answerCallbackQuery({ text: "💬 Naya text chat me bhejo!" });
+          break;
+        }
+
+        if (action === "ai") {
+          await ctx.answerCallbackQuery({ text: "🤖 AI captions generate ho rahe hain..." });
+          const captions = await generateSpicyAICaptions(ctx.chat!.id);
+          cachedAICaptions.set(userId, captions);
+          await ctx.editMessageText(
+            `🤖 <b>AI Suggested Captions:</b>\n<i>Choose one to apply instantly:</i>`,
+            {
+              parse_mode: "HTML",
+              reply_markup: aiCaptionKeyboard(captions),
+            }
+          );
+          break;
+        }
+
+        if (action === "setai") {
+          const type = parts[2] as "roast" | "desi" | "genz";
+          const cached = cachedAICaptions.get(userId);
+          if (cached && cached[type]) {
+            const textVal = cached[type];
+            if (textVal.includes("|")) {
+              const p = textVal.split("|").map((s) => s.trim());
+              session.top = p[0];
+              session.bottom = p[1];
+            } else {
+              session.top = textVal;
+              session.bottom = "";
+            }
+            await ctx.answerCallbackQuery({ text: "✅ AI Caption applied!" });
+            await renderSticker(ctx, session);
+            await saveDbMemeSession(userId, session);
+            await ctx.editMessageText(panelText(session), {
+              parse_mode: "HTML",
+              reply_markup: mainKeyboard(),
+            });
+          } else {
+            await ctx.answerCallbackQuery({ text: "Caption expire ho gaya, dobara click karein!" });
+          }
+          break;
+        }
+
+        if (action === "kang") {
+          await ctx.answerCallbackQuery({ text: "➕ Sticker pack me add ho raha hai..." });
+          const resBuf = session.lastStickerBuffer || (await renderMemeResult(
+            { ok: true, buffer: session.imageBuffer, isSticker: true, isVideo: session.isVideo },
+            session.top,
+            session.bottom,
+            session.options
+          )).buffer;
+
+          const kangRes = await addMemeStickerToPack(ctx, userId, resBuf, session.isVideo, "🎭");
+          if (kangRes.ok) {
+            await ctx.reply(
+              `✅ <b>Sticker Successfully Added to Your Pack!</b>\n\n` +
+              `📦 <b>Pack:</b> <a href="${kangRes.packUrl}">${kangRes.packName}</a>\n` +
+              `🔢 <b>Total Stickers:</b> ${kangRes.count}`,
+              { parse_mode: "HTML" }
+            );
+          } else {
+            await ctx.reply(`❌ Pack me add nahi ho paya: ${kangRes.error || "Unknown error"}`);
+          }
+          break;
+        }
+
+        if (action === "done") {
+          memeSessions.delete(userId);
+          await deleteDbMemeSession(userId);
+          await ctx.answerCallbackQuery({ text: "🎉 Meme finalized!" });
+          await ctx.editMessageText(
+            `✅ <b>Meme Studio Complete!</b>\nAapka customized sticker ready hai. 🐱🐾\n\n<i>/mmgs naye sticker pe use karein!</i>`,
+            { parse_mode: "HTML" }
+          );
+          break;
+        }
+
         break;
       }
-
-      default:
-        await ctx.answerCallbackQuery({ text: "❌ Invalid action" });
     }
-  } catch (err) {
-    console.error("[MemeWizard] Error:", err);
-    try {
-      await ctx.answerCallbackQuery({ text: "❌ Error! Dobara try karo." });
-    } catch {}
+  } catch (err: any) {
+    console.error("[MemeWizardCallback] Error:", err?.message || err);
+    await ctx.answerCallbackQuery({ text: "❌ Error updating meme!" }).catch(() => {});
   }
 }

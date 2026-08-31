@@ -46,7 +46,7 @@ const HEAVY_COMMANDS = new Set([
 ]);
 
 const MEDIUM_COMMANDS = new Set([
-  "txt", "emoji", "dubu", "meme", "mmf", "mms", "mmfs",
+  "txt", "emoji", "dubu", "meme", "mmg", "mms", "mmgs", "mmf", "mmfs",
   "quote", "q", "qtop", "qrand", "rizz", "shayari",
   "8ball", "dare", "commentary", "judge", "pepe", "voice",
   "write", "ship", "crush", "mkk", "couple", "lovequote",
