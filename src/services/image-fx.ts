@@ -13,7 +13,15 @@ export type FxFilterType =
   | "vintage" 
   | "invert" 
   | "gothic"
-  | "lightning";
+  | "lightning"
+  | "toxic"
+  | "vaporwave"
+  | "sepia"
+  | "matrix"
+  | "sunset"
+  | "cosmic"
+  | "monochrome"
+  | "deepfry";
 
 export async function applyFxFilter(imageBuffer: Buffer, filter: FxFilterType): Promise<Buffer> {
   const SIZE = 512;
@@ -295,6 +303,163 @@ export async function applyFxFilter(imageBuffer: Buffer, filter: FxFilterType): 
           { input: electricGlow, left: 0, top: 0, blend: "screen" },
           { input: boltSubject, left: 0, top: 0 },
         ])
+        .webp({ quality: 95 })
+        .toBuffer();
+    }
+
+    case "toxic": {
+      // Biohazard Acid Slime Neon Green Glow
+      const toxicSubject = await sharp(baseBuf)
+        .modulate({ brightness: 1.3, saturation: 3.0 })
+        .tint({ r: 50, g: 255, b: 20 })
+        .toBuffer();
+
+      const toxicGlow = await sharp(baseBuf)
+        .blur(14)
+        .tint({ r: 0, g: 255, b: 70 })
+        .toBuffer();
+
+      return await sharp({
+        create: { width: SIZE, height: SIZE, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } }
+      })
+        .composite([
+          { input: toxicGlow, left: 0, top: 0, blend: "screen" },
+          { input: toxicSubject, left: 0, top: 0 },
+        ])
+        .webp({ quality: 95 })
+        .toBuffer();
+    }
+
+    case "vaporwave": {
+      // 80s Aesthetic Vaporwave Magenta / Cyan Duo-Tone
+      const synthSubject = await sharp(baseBuf)
+        .modulate({ brightness: 1.15, saturation: 2.2 })
+        .tint({ r: 255, g: 20, b: 147 })
+        .toBuffer();
+
+      const tealGlow = await sharp(baseBuf)
+        .blur(12)
+        .tint({ r: 0, g: 255, b: 230 })
+        .toBuffer();
+
+      return await sharp({
+        create: { width: SIZE, height: SIZE, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } }
+      })
+        .composite([
+          { input: tealGlow, left: 0, top: 0, blend: "screen" },
+          { input: synthSubject, left: 0, top: 0 },
+        ])
+        .webp({ quality: 95 })
+        .toBuffer();
+    }
+
+    case "sepia": {
+      // Authentic Warm Film Sepia
+      const sepia = await sharp(baseBuf)
+        .modulate({ brightness: 1.05, saturation: 0.7 })
+        .tint({ r: 215, g: 165, b: 110 })
+        .toBuffer();
+
+      return await sharp(sepia)
+        .gamma(1.05)
+        .webp({ quality: 95 })
+        .toBuffer();
+    }
+
+    case "matrix": {
+      // Cyber Terminal Digital Matrix Green
+      const matrixSubject = await sharp(baseBuf)
+        .grayscale()
+        .linear(1.3, -20)
+        .modulate({ brightness: 1.25 })
+        .tint({ r: 0, g: 255, b: 65 })
+        .toBuffer();
+
+      const matrixGlow = await sharp(baseBuf)
+        .blur(8)
+        .tint({ r: 0, g: 200, b: 50 })
+        .toBuffer();
+
+      return await sharp({
+        create: { width: SIZE, height: SIZE, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } }
+      })
+        .composite([
+          { input: matrixGlow, left: 0, top: 0, blend: "screen" },
+          { input: matrixSubject, left: 0, top: 0 },
+        ])
+        .webp({ quality: 95 })
+        .toBuffer();
+    }
+
+    case "sunset": {
+      // Golden Hour Warm Crimson & Orange Horizon
+      const sunsetSubject = await sharp(baseBuf)
+        .modulate({ brightness: 1.2, saturation: 2.5 })
+        .tint({ r: 255, g: 80, b: 40 })
+        .toBuffer();
+
+      const goldGlow = await sharp(baseBuf)
+        .blur(14)
+        .tint({ r: 255, g: 180, b: 0 })
+        .toBuffer();
+
+      return await sharp({
+        create: { width: SIZE, height: SIZE, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } }
+      })
+        .composite([
+          { input: goldGlow, left: 0, top: 0, blend: "screen" },
+          { input: sunsetSubject, left: 0, top: 0 },
+        ])
+        .webp({ quality: 95 })
+        .toBuffer();
+    }
+
+    case "cosmic": {
+      // Galactic Deep Space Violet & Aurora Nebula
+      const cosmicSubject = await sharp(baseBuf)
+        .modulate({ brightness: 1.15, saturation: 2.4 })
+        .tint({ r: 140, g: 0, b: 255 })
+        .toBuffer();
+
+      const auroraGlow = await sharp(baseBuf)
+        .blur(14)
+        .tint({ r: 0, g: 210, b: 255 })
+        .toBuffer();
+
+      return await sharp({
+        create: { width: SIZE, height: SIZE, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } }
+      })
+        .composite([
+          { input: auroraGlow, left: 0, top: 0, blend: "screen" },
+          { input: cosmicSubject, left: 0, top: 0 },
+        ])
+        .webp({ quality: 95 })
+        .toBuffer();
+    }
+
+    case "monochrome": {
+      // Noir Ultra-Sharp Film Noir High Contrast
+      const noir = await sharp(baseBuf)
+        .grayscale()
+        .linear(1.5, -30)
+        .modulate({ brightness: 1.1 })
+        .toBuffer();
+
+      return await sharp(noir)
+        .webp({ quality: 95 })
+        .toBuffer();
+    }
+
+    case "deepfry": {
+      // Classic Meme Deep-Fried Hyper-Saturated Crunchy Look
+      const fried = await sharp(baseBuf)
+        .modulate({ brightness: 1.35, saturation: 4.5 })
+        .sharpen({ sigma: 4 })
+        .tint({ r: 255, g: 150, b: 0 })
+        .toBuffer();
+
+      return await sharp(fried)
+        .gamma(0.8)
         .webp({ quality: 95 })
         .toBuffer();
     }

@@ -143,6 +143,27 @@ const FX_ALIASES: Record<string, FxFilterType> = {
   invert: "invert",
   gothic: "gothic",
   lightning: "lightning",
+  toxic: "toxic",
+  slime: "toxic",
+  acid: "toxic",
+  vaporwave: "vaporwave",
+  vapor: "vaporwave",
+  synth: "vaporwave",
+  sepia: "sepia",
+  matrix: "matrix",
+  hacker: "matrix",
+  sunset: "sunset",
+  sunrise: "sunset",
+  cosmic: "cosmic",
+  space: "cosmic",
+  galaxy: "cosmic",
+  monochrome: "monochrome",
+  mono: "monochrome",
+  bw: "monochrome",
+  noir: "monochrome",
+  deepfry: "deepfry",
+  fry: "deepfry",
+  fried: "deepfry",
 };
 
 const NAMED_COLORS: Record<string, string> = {
@@ -158,6 +179,18 @@ const NAMED_COLORS: Record<string, string> = {
   cyan: "#00E5FF",
   lime: "#AEEA00",
   black: "#18181B",
+  crimson: "#FF0033",
+  emerald: "#00FF88",
+  amber: "#FFBF00",
+  magenta: "#FF007F",
+  coral: "#FF6F61",
+  teal: "#008080",
+  lavender: "#B388FF",
+  mint: "#69F0AE",
+  hotpink: "#FF1493",
+  electric: "#7DF9FF",
+  silver: "#E0E0E0",
+  sunset: "#FF4500",
 };
 
 export interface ParsedMeme {
@@ -589,20 +622,40 @@ const waitingMemeText = new Map<number, { chatId: number; promptMsgId: number }>
 const CURATED_FONTS = [
   "Anton",
   "Bangers",
-  "Lobster",
-  "Pacifico",
+  "BebasNeue",
+  "TitanOne",
+  "LuckiestGuy",
+  "Righteous",
+  "Fredoka-Bold",
+  "Poppins-Bold",
+  "LilitaOne",
+  "Baloo2",
   "Modak",
   "Kalam",
   "RozhaOne",
-  "Baloo2",
-  "Righteous",
-  "LilitaOne",
-  "BebasNeue",
-  "LuckiestGuy",
+  "Lobster",
+  "Pacifico",
+  "Bungee",
+  "BlackOpsOne",
   "PressStart2P",
   "RubikGlitch",
   "PermanentMarker",
   "Shrikhand",
+  "Creepster",
+  "RubikMonoOne",
+  "AlfaSlabOne",
+  "Courgette",
+  "Caveat",
+  "Orbitron",
+  "Nabla",
+  "ChakraPetch-Bold",
+  "TradeWinds",
+  "Monoton",
+  "Cinzel-Bold",
+  "Syne-Bold",
+  "Comfortaa-Bold",
+  "Fascinate",
+  "RacingSansOne",
 ];
 
 const WIZARD_LAYOUTS: MemeLayout[] = ["classic", "header", "subtitle", "speech", "tweet"];
@@ -628,11 +681,23 @@ const WIZARD_FILTERS: FxFilterType[] = [
   "neon",
   "gold",
   "cyber",
+  "toxic",
   "fire",
   "ice",
-  "vintage",
-  "pixelate",
+  "vaporwave",
+  "matrix",
+  "sunset",
+  "cosmic",
   "lightning",
+  "deepfry",
+  "kawaii",
+  "vintage",
+  "sepia",
+  "monochrome",
+  "gothic",
+  "pixelate",
+  "outline",
+  "invert",
 ];
 
 const COLOR_EMOJIS: Record<string, string> = {
@@ -648,6 +713,18 @@ const COLOR_EMOJIS: Record<string, string> = {
   cyan: "💎 Cyan",
   lime: "🍋 Lime",
   black: "⚫ Black",
+  crimson: "🩸 Crimson",
+  emerald: "❇️ Emerald",
+  amber: "🍯 Amber",
+  magenta: "💖 Magenta",
+  coral: "🪸 Coral",
+  teal: "🦚 Teal",
+  lavender: "🪻 Lavender",
+  mint: "🌿 Mint",
+  hotpink: "💅 Hot Pink",
+  electric: "⚡ Electric",
+  silver: "🪙 Silver",
+  sunset: "🌅 Sunset",
 };
 
 const LAYOUT_NAMES: Record<MemeLayout, string> = {
@@ -679,11 +756,23 @@ const FILTER_NAMES: Record<string, string> = {
   neon: "💡 Neon FX",
   gold: "🏆 Golden",
   cyber: "🤖 Cyberpunk",
+  toxic: "🧪 Toxic Slime",
   fire: "🔥 Fire Flare",
   ice: "❄️ Ice Frost",
-  vintage: "📼 Vintage",
-  pixelate: "🧱 Pixelate",
+  vaporwave: "🌴 Vaporwave",
+  matrix: "💻 Matrix Code",
+  sunset: "🌅 Sunset Glow",
+  cosmic: "🌌 Cosmic Nebula",
   lightning: "⚡ Lightning",
+  deepfry: "🍟 Deep Fried",
+  kawaii: "🌸 Kawaii Pink",
+  vintage: "📼 90s Vintage",
+  sepia: "📜 Sepia Film",
+  monochrome: "🎬 Noir B&W",
+  gothic: "🖤 Gothic Noir",
+  pixelate: "🧱 8-Bit Pixel",
+  outline: "✂️ Sticker Cut",
+  invert: "🔄 Invert Neg",
   none: "🚫 No Filter",
 };
 
@@ -732,44 +821,94 @@ function styleKeyboard(curStyle?: MemeStyle): InlineKeyboard {
   return kb;
 }
 
-function fontKeyboard(curFont?: string): InlineKeyboard {
+function fontKeyboard(curFont?: string, page = 1): InlineKeyboard {
   const kb = new InlineKeyboard();
   const active = curFont || "Anton";
-  CURATED_FONTS.forEach((f, i) => {
+  const pageSize = 12;
+  const totalPages = Math.ceil(CURATED_FONTS.length / pageSize);
+  const curPage = Math.max(1, Math.min(page, totalPages));
+  const start = (curPage - 1) * pageSize;
+  const pageFonts = CURATED_FONTS.slice(start, start + pageSize);
+
+  pageFonts.forEach((f, i) => {
     if (i > 0 && i % 3 === 0) kb.row();
     const isAct = f.toLowerCase() === active.toLowerCase();
     const label = `${f}${isAct ? " ✅" : ""}`;
     kb.text(label, `memew:font:${f}`);
   });
-  kb.row().text("🎲 Random Font", "memew:font:__random__").text("⬅️ Back", "memew:main");
+
+  kb.row();
+  if (curPage > 1) {
+    kb.text("◀️ Prev", `memew:fonts_page:${curPage - 1}`);
+  }
+  kb.text(`📄 ${curPage}/${totalPages}`, `memew:fonts_page:${curPage}`);
+  if (curPage < totalPages) {
+    kb.text("Next ▶️", `memew:fonts_page:${curPage + 1}`);
+  }
+
+  kb.row()
+    .text("🎲 Random Font", "memew:font:__random__")
+    .text("⬅️ Back to Studio", "memew:main");
   return kb;
 }
 
-function colorKeyboard(curColor?: string): InlineKeyboard {
+function colorKeyboard(curColor?: string, page = 1): InlineKeyboard {
   const kb = new InlineKeyboard();
   const keys = Object.keys(NAMED_COLORS);
   const activeHex = (curColor || "#ffffff").toLowerCase();
-  keys.forEach((c, i) => {
+  const pageSize = 12;
+  const totalPages = Math.ceil(keys.length / pageSize);
+  const curPage = Math.max(1, Math.min(page, totalPages));
+  const start = (curPage - 1) * pageSize;
+  const pageKeys = keys.slice(start, start + pageSize);
+
+  pageKeys.forEach((c, i) => {
     if (i > 0 && i % 3 === 0) kb.row();
     const hex = NAMED_COLORS[c].toLowerCase();
     const isAct = hex === activeHex || c.toLowerCase() === activeHex;
     const label = `${COLOR_EMOJIS[c] || c}${isAct ? " ✅" : ""}`;
     kb.text(label, `memew:color:${c}`);
   });
+
+  kb.row();
+  if (curPage > 1) {
+    kb.text("◀️ Prev", `memew:colors_page:${curPage - 1}`);
+  }
+  kb.text(`🎨 ${curPage}/${totalPages}`, `memew:colors_page:${curPage}`);
+  if (curPage < totalPages) {
+    kb.text("Next ▶️", `memew:colors_page:${curPage + 1}`);
+  }
+
   kb.row().text("⬅️ Back to Studio", "memew:main");
   return kb;
 }
 
-function filterKeyboard(curFilter?: FxFilterType | "none"): InlineKeyboard {
+function filterKeyboard(curFilter?: FxFilterType | "none", page = 1): InlineKeyboard {
   const kb = new InlineKeyboard();
   const active = curFilter || "none";
   const all: (FxFilterType | "none")[] = [...WIZARD_FILTERS, "none"];
-  all.forEach((f, i) => {
+  const pageSize = 12;
+  const totalPages = Math.ceil(all.length / pageSize);
+  const curPage = Math.max(1, Math.min(page, totalPages));
+  const start = (curPage - 1) * pageSize;
+  const pageFilters = all.slice(start, start + pageSize);
+
+  pageFilters.forEach((f, i) => {
     if (i > 0 && i % 3 === 0) kb.row();
     const isAct = f === active;
     const label = `${FILTER_NAMES[f] || f}${isAct ? " ✅" : ""}`;
     kb.text(label, `memew:filter:${f}`);
   });
+
+  kb.row();
+  if (curPage > 1) {
+    kb.text("◀️ Prev", `memew:filters_page:${curPage - 1}`);
+  }
+  kb.text(`✨ ${curPage}/${totalPages}`, `memew:filters_page:${curPage}`);
+  if (curPage < totalPages) {
+    kb.text("Next ▶️", `memew:filters_page:${curPage + 1}`);
+  }
+
   kb.row().text("⬅️ Back to Studio", "memew:main");
   return kb;
 }
@@ -1039,10 +1178,20 @@ export async function memeWizardCallbackHandler(ctx: Context) {
       case "fonts":
         await ctx.editMessageText("🔤 <b>Select Font:</b>", {
           parse_mode: "HTML",
-          reply_markup: fontKeyboard(session.options.font),
+          reply_markup: fontKeyboard(session.options.font, 1),
         });
         await ctx.answerCallbackQuery();
         break;
+
+      case "fonts_page": {
+        const page = parseInt(parts[2] || "1", 10) || 1;
+        await ctx.editMessageText("🔤 <b>Select Font:</b>", {
+          parse_mode: "HTML",
+          reply_markup: fontKeyboard(session.options.font, page),
+        });
+        await ctx.answerCallbackQuery();
+        break;
+      }
 
       case "font": {
         let selected = parts[2];
@@ -1064,10 +1213,20 @@ export async function memeWizardCallbackHandler(ctx: Context) {
       case "colors":
         await ctx.editMessageText("🌈 <b>Select Color:</b>", {
           parse_mode: "HTML",
-          reply_markup: colorKeyboard(session.options.color),
+          reply_markup: colorKeyboard(session.options.color, 1),
         });
         await ctx.answerCallbackQuery();
         break;
+
+      case "colors_page": {
+        const page = parseInt(parts[2] || "1", 10) || 1;
+        await ctx.editMessageText("🌈 <b>Select Color:</b>", {
+          parse_mode: "HTML",
+          reply_markup: colorKeyboard(session.options.color, page),
+        });
+        await ctx.answerCallbackQuery();
+        break;
+      }
 
       case "color": {
         const colKey = parts[2];
@@ -1086,10 +1245,20 @@ export async function memeWizardCallbackHandler(ctx: Context) {
       case "filters":
         await ctx.editMessageText("✨ <b>Select Filter:</b>", {
           parse_mode: "HTML",
-          reply_markup: filterKeyboard(session.options.filter),
+          reply_markup: filterKeyboard(session.options.filter, 1),
         });
         await ctx.answerCallbackQuery();
         break;
+
+      case "filters_page": {
+        const page = parseInt(parts[2] || "1", 10) || 1;
+        await ctx.editMessageText("✨ <b>Select Filter:</b>", {
+          parse_mode: "HTML",
+          reply_markup: filterKeyboard(session.options.filter, page),
+        });
+        await ctx.answerCallbackQuery();
+        break;
+      }
 
       case "filter": {
         const selected = parts[2];
