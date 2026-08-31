@@ -494,8 +494,10 @@ export async function runMemeMaker(ctx: Context, cmd: "mmg" | "mms" | "mmgs" | "
       options.authorUsername = ctx.from.username || "user";
     }
 
-    // If no text provided, generate AI text
-    if (!topText && !bottomText) {
+    // If no text provided:
+    // In /mmgs (wizard), keep empty so user can use ✏️ Edit Text or 🎲 AI Caption cleanly
+    // In /mmg / /mms (direct), try to get smart AI text from recent chat or inform user
+    if (!topText && !bottomText && !openWizard) {
       const aiText = await getAIMemeText(ctx);
       if (aiText) {
         if (bottomOnly) {
@@ -505,8 +507,12 @@ export async function runMemeMaker(ctx: Context, cmd: "mmg" | "mms" | "mmgs" | "
           bottomText = aiText.bottom;
         }
       } else {
-        topText = "KUCH TOH GADBAD HAI";
-        bottomText = "DAYA";
+        return ctx.reply(
+          `🎭 <b>Meme text provide karein:</b>\n` +
+          `• <code>/${cmd} Top text | Bottom text</code>\n` +
+          `• ya <code>/mmgs</code> use karke button se text set karein!`,
+          { parse_mode: "HTML" }
+        );
       }
     }
 
@@ -848,12 +854,13 @@ function panelText(session: MemeSession): string {
   const sizeDisplay = (o.fontSize || "m").toUpperCase();
   const caseDisplay = (o.textCase || "upper").toUpperCase();
 
-  const previewText = [session.top, session.bottom].filter(Boolean).join(" | ") || "(No text)";
+  const previewText = [session.top, session.bottom].filter(Boolean).join(" | ");
+  const textDisplay = previewText ? `<i>"${previewText}"</i>` : `<i>(No text yet — click ✏️ Edit Text or 🎲 AI Caption)</i>`;
 
   return (
     `🎭 <b>Meme Maker Studio 2.0</b> 🎛️\n` +
     `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-    `💬 <i>"${previewText}"</i>\n\n` +
+    `💬 ${textDisplay}\n\n` +
     `📐 <b>Layout:</b> ${layoutDisplay} | 🎨 <b>Style:</b> ${styleDisplay}\n` +
     `🌈 <b>Color:</b> ${colorDisplay} | 🔤 <b>Font:</b> <code>${fontDisplay}</code>\n` +
     `📍 <b>Pos:</b> ${posDisplay} | 🔍 <b>Size:</b> ${sizeDisplay} | 🔠 <b>Case:</b> ${caseDisplay}\n` +
