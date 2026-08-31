@@ -1098,8 +1098,8 @@ bot.command("help", async (ctx) => {
     `  • <code>/wanted [name]</code> — Wild West Wanted bounty poster\n` +
     `  • <code>/ss &lt;url&gt;</code> — Live website screenshot & preview (mobile, fullpage, dark)\n\n` +
     `🎭 <b>MEME MAKER STUDIO 2.0</b>\n` +
-    `  • <code>/mmgs &lt;text&gt;</code> — Interactive Meme Studio 2.0 (layouts, styles, fonts, buttons)\n` +
-    `  • <code>/mmg &lt;text&gt;</code> — Top & bottom meme text on photo/sticker\n` +
+    `  • <code>/mmfs &lt;text&gt;</code> — Interactive Meme Studio 2.0 (layouts, styles, fonts, buttons)\n` +
+    `  • <code>/mmf &lt;text&gt;</code> — Top & bottom meme text on photo/sticker\n` +
     `  • <code>/mms &lt;text&gt;</code> — Bottom meme text on photo\n` +
     `  • <code>/meme</code> — AI generated meme punchlines from chat\n\n` +
     `🗣️ <b>AI CHAT & NEURAL BRAIN</b>\n` +
