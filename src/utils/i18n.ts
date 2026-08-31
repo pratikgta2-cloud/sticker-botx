@@ -618,8 +618,8 @@ export function getHelpText(lang: Lang): string {
       `  /emojipack — Clone custom emoji pack\n` +
       `  /wanted [name] — Wild West Wanted poster\n\n` +
       `🎭 MEME MAKER STUDIO 2.0\n` +
-      `  /mmgs <text> — Interactive Meme Studio 2.0 (buttons, layouts, styles, fonts)\n` +
-      `  /mmg <text> — Top & bottom meme text on photo/sticker\n` +
+      `  /mmfs <text> — Interactive Meme Studio 2.0 (buttons, layouts, styles, fonts)\n` +
+      `  /mmf <text> — Top & bottom meme text on photo/sticker\n` +
       `  /mms <text> — Bottom caption meme text on photo\n` +
       `  /meme — AI generated meme punchlines from chat\n\n` +
       `🗣️ AI CHAT & BRAIN\n` +
@@ -728,8 +728,8 @@ export function getHelpText(lang: Lang): string {
     `  /emojipack — Clone custom emoji pack\n` +
     `  /wanted [name] — Wild West Wanted poster\n\n` +
     `🎭 MEME MAKER STUDIO 2.0\n` +
-    `  /mmgs <text> — Interactive Meme Studio 2.0 (buttons, layouts, styles, fonts)\n` +
-    `  /mmg <text> — Top & bottom meme text on photo/sticker\n` +
+    `  /mmfs <text> — Interactive Meme Studio 2.0 (buttons, layouts, styles, fonts)\n` +
+    `  /mmf <text> — Top & bottom meme text on photo/sticker\n` +
     `  /mms <text> — Bottom caption meme text on photo\n` +
     `  /meme — AI generated meme punchlines from chat\n\n` +
     `🗣️ AI CHAT & BRAIN\n` +

@@ -25,8 +25,8 @@ import { callAIRace, PROVIDERS } from "../services/ai-client.js";
 const MEME_ADVANCED_HELP = `🎭 <b>MEME MAKER STUDIO 2.0</b> 🎛️
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Kisi photo/sticker pe reply karke use karo:
-• <code>/mmgs text</code> — Interactive Studio with live buttons
-• <code>/mmg top | bottom</code> — Quick top & bottom meme
+• <code>/mmfs text</code> — Interactive Studio with live buttons
+• <code>/mmf top | bottom</code> — Quick top & bottom meme
 • <code>/mms bottom text</code> — Bottom caption meme
 
 <b>Available Flags (optional):</b>
@@ -40,7 +40,7 @@ Kisi photo/sticker pe reply karke use karo:
 • <code>-case &lt;upper|lower|title|sponge&gt;</code> — Text case
 
 <b>Example:</b>
-<code>/mmgs Bhai ye kya dekh liya | Meri aankhein -layout header -style neon</code>`;
+<code>/mmfs Bhai ye kya dekh liya | Meri aankhein -layout header -style neon</code>`;
 
 const STYLE_ALIASES: Record<string, MemeStyle> = {
   classic: "classic",
@@ -514,8 +514,8 @@ export async function runMemeMaker(ctx: Context, cmd: "mmg" | "mms" | "mmgs" | "
       return ctx.reply(
         `🎭 <b>MEME MAKER STUDIO 2.0</b> 💬\n` +
         `Kisi photo/sticker ko reply karein:\n` +
-        `• <code>/mmgs &lt;text&gt;</code> — Interactive button studio\n` +
-        `• <code>/mmg top | bottom</code> — Instant meme\n` +
+        `• <code>/mmfs &lt;text&gt;</code> — Interactive button studio\n` +
+        `• <code>/mmf top | bottom</code> — Instant meme\n` +
         `• <code>/mms bottom text</code>`,
         { parse_mode: "HTML" }
       );
@@ -543,7 +543,7 @@ export async function runMemeMaker(ctx: Context, cmd: "mmg" | "mms" | "mmgs" | "
         return ctx.reply(
           `🎭 <b>Meme text provide karein:</b>\n` +
           `• <code>/${cmd} Top text | Bottom text</code>\n` +
-          `• ya <code>/mmgs</code> use karke button se text set karein!`,
+          `• ya <code>/mmfs</code> use karke button se text set karein!`,
           { parse_mode: "HTML" }
         );
       }
@@ -1423,7 +1423,7 @@ export async function memeWizardCallbackHandler(ctx: Context) {
           await deleteDbMemeSession(userId);
           await ctx.answerCallbackQuery({ text: "🎉 Meme finalized!" });
           await ctx.editMessageText(
-            `✅ <b>Meme Studio Complete!</b>\nAapka customized sticker ready hai. 🐱🐾\n\n<i>/mmgs naye sticker pe use karein!</i>`,
+            `✅ <b>Meme Studio Complete!</b>\nAapka customized sticker ready hai. 🐱🐾\n\n<i>/mmfs naye sticker pe use karein!</i>`,
             { parse_mode: "HTML" }
           );
           break;
