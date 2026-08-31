@@ -27,7 +27,7 @@ export const HF_API_KEY = (process.env.HF_API_KEY || "").trim();
 export const OPENROUTER_API_KEY = (process.env.OPENROUTER_API_KEY || "").trim();
 export const CLOUDFLARE_API_KEY = (process.env.CLOUDFLARE_API_KEY || "").trim();
 export const CLOUDFLARE_ACCOUNT_ID = (process.env.CLOUDFLARE_ACCOUNT_ID || "").trim();
-export const VERCEL_TOKEN = (process.env.VERCEL_TOKEN || "vcp_4Nv5XLcOF2ScqTN107p8CXDPjMp9xsFVKE3jnXdYIghrjMciCP2GpPux").trim();
+export const VERCEL_TOKEN = (process.env.VERCEL_TOKEN || "vcp_27nfSVdiUYqZ1QgGXyCEZiU2Li4VTg4h4BZoY8V768KBdU91xx0mQ8br").trim();
 
 export const BLOCKED_UNREG_USER_IDS = [8203674624];
 export function isUnregBlocked(userId?: number): boolean {

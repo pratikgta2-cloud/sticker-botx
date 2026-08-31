@@ -1,0 +1,12 @@
+node_modules
+*.zip
+*.tar.gz
+paw-paw-bot-*.zip
+dist
+.git
+.code-review-graph
+graphify-out
+.opencode
+quote-api-master
+quote-api-src
+*.log
