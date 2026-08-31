@@ -23,13 +23,59 @@ export type MemeStyle =
   | "rainbow"
   | "shadow"
   | "extrude"
-  | "comic";
+  | "comic"
+  | "cyberpunk"
+  | "firestorm"
+  | "toxic"
+  | "goldglitz"
+  | "retro"
+  | "highlighter";
+
+export type MemeLayout =
+  | "classic"
+  | "header"
+  | "subtitle"
+  | "speech"
+  | "tweet";
+
+export type MemePosition = "top" | "center" | "bottom" | "both";
+
+export type MemeFontSize = "s" | "m" | "l" | "xl";
+
+export type MemeCase = "upper" | "lower" | "title" | "sponge";
 
 export interface MemeOptions {
   style?: MemeStyle;
   font?: string;
   color?: string;
   filter?: FxFilterType;
+  layout?: MemeLayout;
+  position?: MemePosition;
+  fontSize?: MemeFontSize;
+  textCase?: MemeCase;
+  headerBg?: "white" | "black";
+  authorName?: string;
+  authorUsername?: string;
+  authorAvatar?: Buffer;
+}
+
+export function applyCaseTransform(text: string, memeCase?: MemeCase): string {
+  if (!text) return "";
+  const c = memeCase || "upper";
+  switch (c) {
+    case "lower":
+      return text.toLowerCase();
+    case "title":
+      return text.replace(/\b\w/g, (char) => char.toUpperCase());
+    case "sponge":
+      return text
+        .split("")
+        .map((ch, i) => (i % 2 === 0 ? ch.toLowerCase() : ch.toUpperCase()))
+        .join("");
+    case "upper":
+    default:
+      return text.toUpperCase();
+  }
 }
 
 function resolveFont(fontSize: number, options: MemeOptions): string {
@@ -101,6 +147,16 @@ function wrapTextRuns(
   return lines;
 }
 
+function getFontSizeMultiplier(sizeOpt?: MemeFontSize): number {
+  switch (sizeOpt) {
+    case "s": return 0.72;
+    case "l": return 1.25;
+    case "xl": return 1.55;
+    case "m":
+    default: return 1.0;
+  }
+}
+
 function fitFontSize(
   ctx: any,
   text: string,
@@ -110,14 +166,18 @@ function fitFontSize(
   options: MemeOptions,
   emojiImg: Set<string>
 ): number {
-  let size = maxFont;
-  for (; size >= minFont; size -= 4) {
+  const scale = getFontSizeMultiplier(options.fontSize);
+  const adjustedMax = Math.round(maxFont * scale);
+  const adjustedMin = Math.round(minFont * Math.min(1.0, scale));
+
+  let size = adjustedMax;
+  for (; size >= adjustedMin; size -= 3) {
     ctx.font = resolveFont(size, options);
-    const lines = wrapTextRuns(ctx, text.toUpperCase(), maxWidth, size, options, emojiImg);
+    const lines = wrapTextRuns(ctx, text, maxWidth, size, options, emojiImg);
     const fits = lines.every((ln) => runsWidth(ctx, ln, size, options, emojiImg) <= maxWidth);
     if (fits) break;
   }
-  return Math.max(minFont, size);
+  return Math.max(adjustedMin, size);
 }
 
 /** Compute per-run x positions for a line, centered on cx. */
@@ -127,11 +187,12 @@ function layoutRuns(
   cx: number,
   fontSize: number,
   options: MemeOptions,
-  emojiImg: Set<string>
+  emojiImg: Set<string>,
+  align: "center" | "left" = "center"
 ): Array<{ run: TextRun; x: number }> {
   ctx.font = resolveFont(fontSize, options);
   const total = runsWidth(ctx, line, fontSize, options, emojiImg);
-  let x = cx - total / 2;
+  let x = align === "left" ? cx : cx - total / 2;
   const positioned: Array<{ run: TextRun; x: number }> = [];
   for (const run of line) {
     positioned.push({ run, x });
@@ -151,21 +212,22 @@ async function drawStyledLine(
   color: string,
   index: number,
   totalLines: number,
-  emojiImg: Set<string>
+  emojiImg: Set<string>,
+  align: "center" | "left" = "center"
 ): Promise<void> {
   const style = options.style || "classic";
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
 
-  const positioned = layoutRuns(ctx, line, x, fontSize, options, emojiImg);
+  const positioned = layoutRuns(ctx, line, x, fontSize, options, emojiImg, align);
   const textRuns = positioned.filter(
     (p) => p.run.type === "text" || !emojiImg.has(p.run.value)
   );
   const emojiRuns = positioned.filter((p) => p.run.type === "emoji" && emojiImg.has(p.run.value));
 
   const total = runsWidth(ctx, line, fontSize, options, emojiImg);
-  const startX = x - total / 2;
-  const endX = x + total / 2;
+  const startX = align === "left" ? x : x - total / 2;
+  const endX = align === "left" ? x + total : x + total / 2;
   const activeColor = color && color.trim() ? color.trim() : "#FFFFFF";
 
   switch (style) {
@@ -183,6 +245,103 @@ async function drawStyledLine(
       }
       ctx.shadowBlur = fontSize * 2.2;
       for (const p of textRuns) ctx.fillText(p.run.value, p.x, y);
+      ctx.restore();
+      break;
+    }
+    case "cyberpunk": {
+      ctx.save();
+      ctx.shadowColor = "#FF007F";
+      ctx.shadowBlur = fontSize * 0.8;
+      ctx.fillStyle = activeColor !== "#FFFFFF" ? activeColor : "#00F0FF";
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = Math.max(4, lineWidth);
+      for (const p of textRuns) {
+        ctx.strokeText(p.run.value, p.x, y);
+        ctx.fillText(p.run.value, p.x, y);
+      }
+      // Magenta double shadow
+      ctx.fillStyle = "#FF007F";
+      for (const p of textRuns) {
+        ctx.fillText(p.run.value, p.x + Math.max(3, fontSize * 0.08), y + Math.max(3, fontSize * 0.08));
+      }
+      ctx.fillStyle = activeColor !== "#FFFFFF" ? activeColor : "#00F0FF";
+      for (const p of textRuns) ctx.fillText(p.run.value, p.x, y);
+      ctx.restore();
+      break;
+    }
+    case "firestorm": {
+      const grad = ctx.createLinearGradient(startX, y, startX, y + fontSize * 1.2);
+      grad.addColorStop(0, "#FFFF00"); // Yellow top
+      grad.addColorStop(0.5, "#FF5500"); // Orange mid
+      grad.addColorStop(1, "#FF0000"); // Red bottom
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = "#1A0000";
+      ctx.lineWidth = Math.max(5, lineWidth * 1.2);
+      for (const p of textRuns) {
+        ctx.strokeText(p.run.value, p.x, y);
+        ctx.fillText(p.run.value, p.x, y);
+      }
+      break;
+    }
+    case "toxic": {
+      ctx.save();
+      ctx.shadowColor = "#39FF14";
+      ctx.shadowBlur = fontSize * 1.0;
+      ctx.fillStyle = "#CCFF00";
+      ctx.strokeStyle = "#052205";
+      ctx.lineWidth = Math.max(5, lineWidth);
+      for (const p of textRuns) {
+        ctx.strokeText(p.run.value, p.x, y);
+        ctx.fillText(p.run.value, p.x, y);
+      }
+      ctx.restore();
+      break;
+    }
+    case "goldglitz": {
+      const grad = ctx.createLinearGradient(startX, y, endX, y + fontSize);
+      grad.addColorStop(0, "#FFEE88");
+      grad.addColorStop(0.35, "#FFD700");
+      grad.addColorStop(0.7, "#D4AF37");
+      grad.addColorStop(1, "#AA771C");
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = "#2A1800";
+      ctx.lineWidth = Math.max(5, lineWidth);
+      for (const p of textRuns) {
+        ctx.strokeText(p.run.value, p.x, y);
+        ctx.fillText(p.run.value, p.x, y);
+      }
+      break;
+    }
+    case "retro": {
+      const grad = ctx.createLinearGradient(startX, y, startX, y + fontSize);
+      grad.addColorStop(0, "#FF61D2");
+      grad.addColorStop(0.5, "#FE9000");
+      grad.addColorStop(1, "#FFDD00");
+      // Drop cyan shadow
+      ctx.fillStyle = "#00FFFF";
+      for (const p of textRuns) {
+        ctx.fillText(p.run.value, p.x + 4, y + 4);
+      }
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = "#050014";
+      ctx.lineWidth = Math.max(4, lineWidth);
+      for (const p of textRuns) {
+        ctx.strokeText(p.run.value, p.x, y);
+        ctx.fillText(p.run.value, p.x, y);
+      }
+      break;
+    }
+    case "highlighter": {
+      ctx.save();
+      ctx.fillStyle = activeColor !== "#FFFFFF" ? activeColor : "rgba(255, 235, 59, 0.9)";
+      const padX = Math.max(6, fontSize * 0.15);
+      const padY = Math.max(2, fontSize * 0.08);
+      ctx.fillRect(startX - padX, y - padY, total + padX * 2, fontSize * 1.15);
+      ctx.fillStyle = "#000000";
+      ctx.strokeStyle = "transparent";
+      for (const p of textRuns) {
+        ctx.fillText(p.run.value, p.x, y);
+      }
       ctx.restore();
       break;
     }
@@ -282,7 +441,7 @@ async function drawStyledLine(
     }
   }
 
-  // Emojis drawn on top as color images (no stroke)
+  // Emojis drawn on top as color images
   for (const p of emojiRuns) {
     const imgBuf = await getEmojiImage(p.run.value, Math.round(fontSize * 1.1));
     if (!imgBuf) continue;
@@ -294,24 +453,8 @@ async function drawStyledLine(
   }
 }
 
-async function drawStyledText(
-  ctx: any,
-  text: string,
-  canvasWidth: number,
-  canvasHeight: number,
-  isTop: boolean,
-  options: MemeOptions
-): Promise<void> {
-  const maxWidth = canvasWidth - 40;
-  const color = options.color && options.color.trim() ? options.color.trim() : "#FFFFFF";
-
-  const baseFont = Math.max(38, Math.floor(canvasWidth / 10.5));
-
-  // Pre-fetch every emoji grapheme (parallel + cached) so layout only reserves
-  // width for emojis that will actually render. Emojis that fail to resolve
-  // fall back to plain text runs instead of leaving holes in the text.
-  const upper = text.toUpperCase();
-  const emojiGraphemes = [...new Set(splitRuns(upper).filter((r) => r.type === "emoji").map((r) => r.value))];
+async function prepareEmojiGraphemes(text: string, baseFont: number): Promise<Set<string>> {
+  const emojiGraphemes = [...new Set(splitRuns(text).filter((r) => r.type === "emoji").map((r) => r.value))];
   const emojiImg = new Set<string>();
   if (emojiGraphemes.length > 0) {
     const probeSize = Math.max(40, Math.round(baseFont * 1.1));
@@ -320,17 +463,40 @@ async function drawStyledText(
     );
     for (const { e, ok } of results) if (ok) emojiImg.add(e);
   }
+  return emojiImg;
+}
 
-  const fontSize = fitFontSize(ctx, upper, maxWidth, baseFont, 26, options, emojiImg);
+// ══════════════════════════════════════════════════════════════
+//  LAYOUT RENDERERS
+// ══════════════════════════════════════════════════════════════
+
+/** Standard Top & Bottom text meme rendering */
+async function drawClassicStyledText(
+  ctx: any,
+  text: string,
+  canvasWidth: number,
+  canvasHeight: number,
+  pos: "top" | "center" | "bottom",
+  options: MemeOptions
+): Promise<void> {
+  const formatted = applyCaseTransform(text, options.textCase);
+  const maxWidth = canvasWidth - 40;
+  const color = options.color && options.color.trim() ? options.color.trim() : "#FFFFFF";
+  const baseFont = Math.max(36, Math.floor(canvasWidth / 10.5));
+
+  const emojiImg = await prepareEmojiGraphemes(formatted, baseFont);
+  const fontSize = fitFontSize(ctx, formatted, maxWidth, baseFont, 24, options, emojiImg);
   ctx.font = resolveFont(fontSize, options);
 
-  const lines = wrapTextRuns(ctx, upper, maxWidth, fontSize, options, emojiImg);
+  const lines = wrapTextRuns(ctx, formatted, maxWidth, fontSize, options, emojiImg);
   const lineHeight = fontSize * 1.2;
   const totalHeight = lines.length * lineHeight;
 
   let y: number;
-  if (isTop) {
+  if (pos === "top") {
     y = Math.max(8, Math.min(25, Math.floor(canvasHeight * 0.05)));
+  } else if (pos === "center") {
+    y = Math.max(8, Math.floor((canvasHeight - totalHeight) / 2));
   } else {
     y = Math.max(8, canvasHeight - totalHeight - Math.max(8, Math.floor(canvasHeight * 0.05)));
   }
@@ -350,15 +516,333 @@ async function drawStyledText(
       color,
       i,
       lines.length,
-      emojiImg
+      emojiImg,
+      "center"
     );
   }
 }
 
-/**
- * Convert any image buffer to PNG using sharp with full alpha channel preservation.
- * Fixes the "Unsupported image type" error with WebP stickers and preserves transparent backgrounds.
- */
+/** Subtitle layout (Anime / Netflix style yellow/white text in semi-transparent pill) */
+async function drawSubtitleLayout(
+  ctx: any,
+  text: string,
+  canvasWidth: number,
+  canvasHeight: number,
+  options: MemeOptions
+): Promise<void> {
+  const formatted = applyCaseTransform(text, options.textCase || "title");
+  const maxWidth = canvasWidth - 60;
+  const baseFont = Math.max(26, Math.floor(canvasWidth / 15));
+
+  const emojiImg = await prepareEmojiGraphemes(formatted, baseFont);
+  const fontSize = fitFontSize(ctx, formatted, maxWidth, baseFont, 18, options, emojiImg);
+  ctx.font = resolveFont(fontSize, options);
+
+  const lines = wrapTextRuns(ctx, formatted, maxWidth, fontSize, options, emojiImg);
+  const lineHeight = fontSize * 1.3;
+  const totalTextHeight = lines.length * lineHeight;
+
+  const padX = 20;
+  const padY = 12;
+  const boxHeight = totalTextHeight + padY * 2;
+  const boxY = canvasHeight - boxHeight - Math.max(16, Math.floor(canvasHeight * 0.06));
+
+  let maxLineW = 0;
+  for (const ln of lines) {
+    const w = runsWidth(ctx, ln, fontSize, options, emojiImg);
+    if (w > maxLineW) maxLineW = w;
+  }
+  const boxWidth = Math.min(canvasWidth - 30, maxLineW + padX * 2);
+  const boxX = (canvasWidth - boxWidth) / 2;
+
+  // Draw semi-transparent dark pill
+  ctx.save();
+  ctx.fillStyle = "rgba(10, 10, 15, 0.82)";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
+  ctx.lineWidth = 1.5;
+  const r = 12;
+  ctx.beginPath();
+  ctx.moveTo(boxX + r, boxY);
+  ctx.arcTo(boxX + boxWidth, boxY, boxX + boxWidth, boxY + boxHeight, r);
+  ctx.arcTo(boxX + boxWidth, boxY + boxHeight, boxX, boxY + boxHeight, r);
+  ctx.arcTo(boxX, boxY + boxHeight, boxX, boxY, r);
+  ctx.arcTo(boxX, boxY, boxX + boxWidth, boxY, r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  const color = options.color && options.color.trim() ? options.color.trim() : "#FFEB3B"; // Subtitle Yellow default
+
+  for (let i = 0; i < lines.length; i++) {
+    await drawStyledLine(
+      ctx,
+      lines[i],
+      canvasWidth / 2,
+      boxY + padY + i * lineHeight,
+      fontSize,
+      Math.max(2, fontSize / 9),
+      options,
+      color,
+      i,
+      lines.length,
+      emojiImg,
+      "center"
+    );
+  }
+}
+
+/** Comic Speech Bubble Layout */
+async function drawSpeechBubbleLayout(
+  ctx: any,
+  text: string,
+  canvasWidth: number,
+  canvasHeight: number,
+  options: MemeOptions
+): Promise<void> {
+  const formatted = applyCaseTransform(text, options.textCase || "title");
+  const maxWidth = canvasWidth - 70;
+  const baseFont = Math.max(24, Math.floor(canvasWidth / 14));
+
+  const emojiImg = await prepareEmojiGraphemes(formatted, baseFont);
+  const fontSize = fitFontSize(ctx, formatted, maxWidth, baseFont, 18, options, emojiImg);
+  ctx.font = resolveFont(fontSize, options);
+
+  const lines = wrapTextRuns(ctx, formatted, maxWidth, fontSize, options, emojiImg);
+  const lineHeight = fontSize * 1.25;
+  const totalTextHeight = lines.length * lineHeight;
+
+  const padX = 22;
+  const padY = 16;
+  const bubbleHeight = totalTextHeight + padY * 2;
+  const bubbleY = 16;
+
+  let maxLineW = 0;
+  for (const ln of lines) {
+    const w = runsWidth(ctx, ln, fontSize, options, emojiImg);
+    if (w > maxLineW) maxLineW = w;
+  }
+  const bubbleWidth = Math.min(canvasWidth - 30, Math.max(140, maxLineW + padX * 2));
+  const bubbleX = (canvasWidth - bubbleWidth) / 2;
+
+  // Draw white comic speech bubble with pointing tail
+  ctx.save();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.strokeStyle = "#000000";
+  ctx.lineWidth = 4;
+  ctx.lineJoin = "round";
+
+  const r = 16;
+  ctx.beginPath();
+  ctx.moveTo(bubbleX + r, bubbleY);
+  ctx.arcTo(bubbleX + bubbleWidth, bubbleY, bubbleX + bubbleWidth, bubbleY + bubbleHeight, r);
+  ctx.arcTo(bubbleX + bubbleWidth, bubbleY + bubbleHeight, bubbleX, bubbleY + bubbleHeight, r);
+
+  // Bottom edge with pointing tail
+  const tailX = bubbleX + bubbleWidth * 0.45;
+  ctx.lineTo(tailX + 22, bubbleY + bubbleHeight);
+  ctx.lineTo(tailX + 6, bubbleY + bubbleHeight + 18); // tail tip pointing down
+  ctx.lineTo(tailX - 2, bubbleY + bubbleHeight);
+
+  ctx.arcTo(bubbleX, bubbleY + bubbleHeight, bubbleX, bubbleY, r);
+  ctx.arcTo(bubbleX, bubbleY, bubbleX + bubbleWidth, bubbleY, r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  const textColor = options.color && options.color.trim() && options.color !== "#FFFFFF" ? options.color : "#111111";
+
+  for (let i = 0; i < lines.length; i++) {
+    await drawStyledLine(
+      ctx,
+      lines[i],
+      canvasWidth / 2,
+      bubbleY + padY + i * lineHeight,
+      fontSize,
+      0, // no black outer stroke inside speech bubble
+      { ...options, style: "classic" },
+      textColor,
+      i,
+      lines.length,
+      emojiImg,
+      "center"
+    );
+  }
+}
+
+/** Header Box Layout (Instagram / Reddit meme top white/black banner) */
+async function drawHeaderBoxLayout(
+  ctx: any,
+  text: string,
+  canvasWidth: number,
+  headerHeight: number,
+  options: MemeOptions
+): Promise<void> {
+  const isDark = options.headerBg === "black";
+  const bgColor = isDark ? "#0E1117" : "#FFFFFF";
+  const defaultTextColor = isDark ? "#F0F2F5" : "#111827";
+  const textColor = options.color && options.color.trim() ? options.color : defaultTextColor;
+
+  // Background header rectangle
+  ctx.save();
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(0, 0, canvasWidth, headerHeight);
+  // Bottom border line
+  ctx.strokeStyle = isDark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, headerHeight);
+  ctx.lineTo(canvasWidth, headerHeight);
+  ctx.stroke();
+  ctx.restore();
+
+  const formatted = applyCaseTransform(text, options.textCase || "title");
+  const maxWidth = canvasWidth - 36;
+  const baseFont = Math.max(22, Math.floor(canvasWidth / 16));
+
+  const emojiImg = await prepareEmojiGraphemes(formatted, baseFont);
+  const fontSize = fitFontSize(ctx, formatted, maxWidth, baseFont, 16, options, emojiImg);
+  ctx.font = resolveFont(fontSize, options);
+
+  const lines = wrapTextRuns(ctx, formatted, maxWidth, fontSize, options, emojiImg);
+  const lineHeight = fontSize * 1.25;
+  const totalTextHeight = lines.length * lineHeight;
+  const startY = Math.max(8, (headerHeight - totalTextHeight) / 2);
+
+  for (let i = 0; i < lines.length; i++) {
+    await drawStyledLine(
+      ctx,
+      lines[i],
+      canvasWidth / 2,
+      startY + i * lineHeight,
+      fontSize,
+      0,
+      { ...options, style: options.style === "classic" ? "classic" : options.style },
+      textColor,
+      i,
+      lines.length,
+      emojiImg,
+      "center"
+    );
+  }
+}
+
+/** Tweet / X Card Layout */
+async function drawTweetCardLayout(
+  ctx: any,
+  text: string,
+  canvasWidth: number,
+  cardHeight: number,
+  options: MemeOptions
+): Promise<void> {
+  const isDark = options.headerBg !== "white";
+  const bgColor = isDark ? "#000000" : "#FFFFFF";
+  const primaryText = isDark ? "#E7E9EA" : "#0F1419";
+  const subText = isDark ? "#71767B" : "#536471";
+
+  // Card Background
+  ctx.save();
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(0, 0, canvasWidth, cardHeight);
+  ctx.restore();
+
+  const pad = 18;
+  const avatarSize = 42;
+
+  // Draw Avatar circle
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(pad + avatarSize / 2, pad + avatarSize / 2, avatarSize / 2, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.clip();
+
+  if (options.authorAvatar) {
+    try {
+      const avImg = await loadImage(options.authorAvatar);
+      ctx.drawImage(avImg, pad, pad, avatarSize, avatarSize);
+    } catch {
+      ctx.fillStyle = "#1D9BF0";
+      ctx.fillRect(pad, pad, avatarSize, avatarSize);
+    }
+  } else {
+    ctx.fillStyle = "#1D9BF0";
+    ctx.fillRect(pad, pad, avatarSize, avatarSize);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "bold 20px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("🐱", pad + avatarSize / 2, pad + avatarSize / 2);
+  }
+  ctx.restore();
+
+  // Author Name & Handle
+  const name = options.authorName || "Paw Paw";
+  const handle = options.authorUsername ? `@${options.authorUsername}` : "@pawpawbot";
+
+  ctx.save();
+  ctx.font = "bold 17px sans-serif";
+  ctx.fillStyle = primaryText;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillText(name, pad + avatarSize + 12, pad + 2);
+
+  // Blue verified badge
+  const nameW = ctx.measureText(name).width;
+  const badgeX = pad + avatarSize + 16 + nameW;
+  ctx.fillStyle = "#1D9BF0";
+  ctx.beginPath();
+  ctx.arc(badgeX + 7, pad + 11, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "bold 10px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("✓", badgeX + 7, pad + 7);
+
+  // Username handle
+  ctx.font = "14px sans-serif";
+  ctx.fillStyle = subText;
+  ctx.textAlign = "left";
+  ctx.fillText(handle, pad + avatarSize + 12, pad + 24);
+  ctx.restore();
+
+  // Tweet text
+  const formatted = applyCaseTransform(text, options.textCase || "title");
+  const maxWidth = canvasWidth - pad * 2;
+  const baseFont = Math.max(20, Math.floor(canvasWidth / 18));
+
+  const emojiImg = await prepareEmojiGraphemes(formatted, baseFont);
+  const fontSize = fitFontSize(ctx, formatted, maxWidth, baseFont, 16, options, emojiImg);
+  ctx.font = resolveFont(fontSize, options);
+
+  const lines = wrapTextRuns(ctx, formatted, maxWidth, fontSize, options, emojiImg);
+  const lineHeight = fontSize * 1.3;
+  const textStartY = pad + avatarSize + 14;
+
+  const textColor = options.color && options.color.trim() ? options.color : primaryText;
+
+  for (let i = 0; i < lines.length; i++) {
+    await drawStyledLine(
+      ctx,
+      lines[i],
+      pad,
+      textStartY + i * lineHeight,
+      fontSize,
+      0,
+      { ...options, style: "classic" },
+      textColor,
+      i,
+      lines.length,
+      emojiImg,
+      "left"
+    );
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  MAIN RENDERING FUNCTIONS
+// ══════════════════════════════════════════════════════════════
+
 async function toPngBuffer(imageBuffer: Buffer): Promise<Buffer> {
   try {
     return await sharp(imageBuffer, { animated: false })
@@ -366,7 +850,6 @@ async function toPngBuffer(imageBuffer: Buffer): Promise<Buffer> {
       .png({ compressionLevel: 6 })
       .toBuffer();
   } catch {
-    // If sharp fails, return original and hope canvas can handle it
     return imageBuffer;
   }
 }
@@ -382,43 +865,73 @@ export async function createMeme(
     await loadFontByName(options.font);
   }
 
-  // Convert to PNG first (fixes WebP/AVIF/other format issues)
   let basePng = await toPngBuffer(imageBuffer);
 
-  // Optional image filter applied before text overlay
   if (options.filter) {
     const filtered = await applyFxFilter(basePng, options.filter);
     basePng = await toPngBuffer(filtered);
   }
 
   const image = await loadImage(basePng);
+  const layout = options.layout || "classic";
+  const pos = options.position || "both";
 
+  const fullText = [topText, bottomText].filter(Boolean).join(" | ") || topText || bottomText;
+
+  // 1. Header Box Layout (creates composite canvas with top banner)
+  if (layout === "header") {
+    const headerHeight = Math.max(100, Math.floor(image.height * 0.28));
+    const canvas = createCanvas(image.width, image.height + headerHeight);
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+
+    await drawHeaderBoxLayout(ctx, fullText, canvas.width, headerHeight, options);
+    ctx.drawImage(image, 0, headerHeight);
+    return canvas.toBuffer("image/png");
+  }
+
+  // 2. Tweet Card Layout
+  if (layout === "tweet") {
+    const cardHeight = Math.max(120, Math.floor(image.height * 0.32));
+    const canvas = createCanvas(image.width, image.height + cardHeight);
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+
+    await drawTweetCardLayout(ctx, fullText, canvas.width, cardHeight, options);
+    ctx.drawImage(image, 0, cardHeight);
+    return canvas.toBuffer("image/png");
+  }
+
+  // 3. In-frame layouts (Classic, Subtitle, Speech)
   const canvas = createCanvas(image.width, image.height);
   const ctx = canvas.getContext("2d");
-
-  // Ensure canvas has clean transparent surface
   ctx.clearRect(0, 0, image.width, image.height);
-
-  // High quality rendering options
   ctx.imageSmoothingEnabled = true;
 
   ctx.drawImage(image, 0, 0);
 
-  if (topText) {
-    await drawStyledText(ctx, topText, canvas.width, canvas.height, true, options);
-  }
-
-  if (bottomText) {
-    await drawStyledText(ctx, bottomText, canvas.width, canvas.height, false, options);
+  if (layout === "subtitle") {
+    await drawSubtitleLayout(ctx, fullText, canvas.width, canvas.height, options);
+  } else if (layout === "speech") {
+    await drawSpeechBubbleLayout(ctx, fullText, canvas.width, canvas.height, options);
+  } else {
+    // Classic layout
+    if (pos === "top") {
+      if (fullText) await drawClassicStyledText(ctx, fullText, canvas.width, canvas.height, "top", options);
+    } else if (pos === "center") {
+      if (fullText) await drawClassicStyledText(ctx, fullText, canvas.width, canvas.height, "center", options);
+    } else if (pos === "bottom") {
+      if (fullText) await drawClassicStyledText(ctx, fullText, canvas.width, canvas.height, "bottom", options);
+    } else {
+      // Both (Top & Bottom)
+      if (topText) await drawClassicStyledText(ctx, topText, canvas.width, canvas.height, "top", options);
+      if (bottomText) await drawClassicStyledText(ctx, bottomText, canvas.width, canvas.height, "bottom", options);
+    }
   }
 
   return canvas.toBuffer("image/png");
 }
 
-/**
- * Render ONLY the meme text as a transparent PNG overlay.
- * Used to burn text onto every frame of an animated video sticker.
- */
 export async function createMemeOverlay(
   width: number,
   height: number,
@@ -435,12 +948,29 @@ export async function createMemeOverlay(
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, width, height);
 
-  if (topText) {
-    await drawStyledText(ctx, topText, width, height, true, options);
-  }
+  const layout = options.layout || "classic";
+  const pos = options.position || "both";
+  const fullText = [topText, bottomText].filter(Boolean).join(" | ") || topText || bottomText;
 
-  if (bottomText) {
-    await drawStyledText(ctx, bottomText, width, height, false, options);
+  if (layout === "subtitle") {
+    await drawSubtitleLayout(ctx, fullText, width, height, options);
+  } else if (layout === "speech") {
+    await drawSpeechBubbleLayout(ctx, fullText, width, height, options);
+  } else if (layout === "header") {
+    await drawHeaderBoxLayout(ctx, fullText, width, Math.floor(height * 0.25), options);
+  } else if (layout === "tweet") {
+    await drawTweetCardLayout(ctx, fullText, width, Math.floor(height * 0.3), options);
+  } else {
+    if (pos === "top") {
+      if (fullText) await drawClassicStyledText(ctx, fullText, width, height, "top", options);
+    } else if (pos === "center") {
+      if (fullText) await drawClassicStyledText(ctx, fullText, width, height, "center", options);
+    } else if (pos === "bottom") {
+      if (fullText) await drawClassicStyledText(ctx, fullText, width, height, "bottom", options);
+    } else {
+      if (topText) await drawClassicStyledText(ctx, topText, width, height, "top", options);
+      if (bottomText) await drawClassicStyledText(ctx, bottomText, width, height, "bottom", options);
+    }
   }
 
   return canvas.toBuffer("image/png");

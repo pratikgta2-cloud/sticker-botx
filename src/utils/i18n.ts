@@ -617,10 +617,10 @@ export function getHelpText(lang: Lang): string {
       `  /emojikang [emoji] — Kang custom Telegram emoji\n` +
       `  /emojipack — Clone custom emoji pack\n` +
       `  /wanted [name] — Wild West Wanted poster\n\n` +
-      `🎭 MEME MAKER\n` +
-      `  /mmf <text> — Top meme text on photo\n` +
-      `  /mms <text> — Bottom meme text on photo\n` +
-      `  /mmfs — Interactive sticker meme editor with buttons\n` +
+      `🎭 MEME MAKER STUDIO 2.0\n` +
+      `  /mmgs <text> — Interactive Meme Studio 2.0 (buttons, layouts, styles, fonts)\n` +
+      `  /mmg <text> — Top & bottom meme text on photo/sticker\n` +
+      `  /mms <text> — Bottom caption meme text on photo\n` +
       `  /meme — AI generated meme punchlines from chat\n\n` +
       `🗣️ AI CHAT & BRAIN\n` +
       `  /gpt <msg> — Chat with Paw Paw thinking brain\n` +
@@ -727,10 +727,10 @@ export function getHelpText(lang: Lang): string {
     `  /emojikang [emoji] — Kang custom Telegram emoji\n` +
     `  /emojipack — Clone custom emoji pack\n` +
     `  /wanted [name] — Wild West Wanted poster\n\n` +
-    `🎭 MEME MAKER\n` +
-    `  /mmf <text> — Top meme text on photo\n` +
-    `  /mms <text> — Bottom meme text on photo\n` +
-    `  /mmfs — Interactive sticker meme editor with buttons\n` +
+    `🎭 MEME MAKER STUDIO 2.0\n` +
+    `  /mmgs <text> — Interactive Meme Studio 2.0 (buttons, layouts, styles, fonts)\n` +
+    `  /mmg <text> — Top & bottom meme text on photo/sticker\n` +
+    `  /mms <text> — Bottom caption meme text on photo\n` +
     `  /meme — AI generated meme punchlines from chat\n\n` +
     `🗣️ AI CHAT & BRAIN\n` +
     `  /gpt <msg> — Chat with Paw Paw thinking brain\n` +
