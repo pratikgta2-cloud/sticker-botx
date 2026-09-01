@@ -3,9 +3,10 @@ import { getGroupSettings, initGroupSettingsTable, sql } from "../db/index.js";
 import { callAIRace, PROVIDERS } from "../services/ai-client.js";
 
 const aiProviders = [
-  PROVIDERS.groq("llama-3.3-70b-versatile"),
+  PROVIDERS.cerebras("llama-3.3-70b"),
+  PROVIDERS.groq("llama-3.1-8b-instant"),
+  PROVIDERS.gemini("gemini-2.0-flash"),
   PROVIDERS.cloudflare(),
-  PROVIDERS.cerebras("gemma-4-31b"),
   PROVIDERS.mistral("mistral-small-latest"),
 ];
 

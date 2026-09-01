@@ -5,7 +5,7 @@ export const defaultCommands = [
   { command: "gen1", description: "Convert generated image to sticker" },
   { command: "txt", description: "Create text sticker (75+ styles, 190+ fonts)" },
   { command: "txts", description: "List all 40+ popular design styles & shortcuts" },
-  { command: "fx", description: "Apply visual filters (glitch, neon, pixelate, gold) to sticker" },
+
   { command: "ani", description: "Animate any sticker/photo/GIF — text prompt to video sticker" },
   { command: "anistyles", description: "List all /ani director styles (sigma, rage, vaporwave...)" },
   { command: "write", description: "Convert text to handwritten notebook image" },
@@ -15,15 +15,15 @@ export const defaultCommands = [
   { command: "yt", description: "Download YouTube Shorts / videos at full speed" },
   { command: "tnr", description: "Search & convert Tenor GIF to animated sticker" },
   { command: "kang", description: "Steal replied media to your sticker pack (photo/video/GIF)" },
-  { command: "clonekang", description: "Clone entire replied sticker pack" },
+
   { command: "shrink", description: "Shrink/resize replied sticker to mini size (/shrink 50)" },
   { command: "shrinkpack", description: "Create mini sticker pack from entire pack (/shrinkpack 50)" },
   { command: "emojikang", description: "Kang premium emoji as regular sticker (/ek)" },
   { command: "emojipack", description: "Clone entire premium emoji pack as sticker pack (/ep)" },
   { command: "rmbg", description: "✂️ Remove background from photo/sticker (AI backgroundremover)" },
-  { command: "rmvg", description: "🎬 Remove video background from GIF/WebM (instant)" },
+
   { command: "upscale", description: "✨ AI Image Upscaler — 2x/4x/8x Real-ESRGAN GPU HD" },
-  { command: "wanted", description: "Make a wanted poster from photo" },
+
   { command: "random", description: "Surprise me with a random card/sticker" },
   { command: "mmf", description: "Top & bottom text meme on replied photo/sticker" },
   { command: "mms", description: "Bottom text meme on replied photo/sticker" },
@@ -35,7 +35,7 @@ export const defaultCommands = [
   { command: "clear", description: "Clear recent chat memory/context (admins only)" },
   { command: "rizz", description: "Generate smooth pickup lines" },
   { command: "shayari", description: "Write customized AI Shayari" },
-  { command: "8ball", description: "Ask Magic 8 Ball a question" },
+
   { command: "quote", description: "Generate styled quote card sticker" },
   { command: "q", description: "Generate Quotly message sticker" },
   { command: "qr", description: "Quotly reply-chain quote sticker" },
@@ -44,19 +44,19 @@ export const defaultCommands = [
   { command: "qtop", description: "Show top quoted users in group" },
   { command: "qrand", description: "Send random saved quote" },
   { command: "dare", description: "Give random dare to active members" },
-  { command: "story", description: "Compile recent chat into comedy story" },
+
   { command: "rap", description: "Write group rap diss track" },
   { command: "vibe", description: "Run group vibe check" },
-  { command: "datingbio", description: "📱 Generate Tinder-style dating bio for @user" },
+
   { command: "commentary", description: "Generate cricket-style chat commentary" },
   { command: "judge", description: "Settle kalesh arguments with AI verdict" },
-  { command: "pepe", description: "Paw Paw's savage squad review & caricature 🐱" },
+
   { command: "psycho", description: "AI psycho profile of any user (no limits)" },
   { command: "expose", description: "AI dark expose of any user (no limits)" },
   { command: "fakechat", description: "Create fake chat bubble sticker between users" },
   { command: "voice", description: "Generate TTS voice note (28+ voices)" },
   { command: "voices", description: "List all available TTS voices" },
-  { command: "run", description: "Run JavaScript/TypeScript code" },
+
   { command: "ss", description: "🌐 Capture live website screenshot / preview (/ss <url>)" },
   { command: "num", description: "📱 Lookup mobile database records & info (/num <number>)" },
   { command: "afk", description: "Set Away From Keyboard status with reason" },
@@ -73,7 +73,7 @@ export const defaultCommands = [
   { command: "qall", description: "Toggle / Disable / Enable /all mentions in group (Admin)" },
   { command: "unreg", description: "Opt-out from group tag-all mentions (/all /everyone)" },
   { command: "reg", description: "Opt-in back to group tag-all mentions" },
-  { command: "echo", description: "🗣️ Rewrite text in target user's writing style" },
+
   { command: "groupbrain", description: "🧠 Collective group personality report" },
   { command: "chatmode", description: "Toggle AI chatbot reply mode" },
   { command: "remember", description: "🧠 Save a personal memory" },
@@ -81,7 +81,7 @@ export const defaultCommands = [
   { command: "clear_memory", description: "🧠 Delete all your memories" },
   { command: "pawmood", description: "Set temporary mood flavor for bot (admins only)" },
   { command: "status", description: "Show latest bot updates log" },
-  { command: "faceswap", description: "29+ meme poster templates — /faceswap list" },
+
   { command: "gif", description: "Search & generate animated WebM sticker loops" },
   { command: "wrap", description: "Generate Spotify-style Group Wrapped card" },
   { command: "stats", description: "Show group activity dashboard & mood gauge" },
@@ -101,7 +101,7 @@ export const defaultCommands = [
 ];
 
 export const ownerCommands = [
-  ...defaultCommands.slice(0, 92),
+  ...defaultCommands,
   { command: "admin", description: "👑 Owner control panel" },
   { command: "quota", description: "👑 Check live Vercel quota & serverless status" },
   { command: "broadcast", description: "👑 Broadcast to all users" },

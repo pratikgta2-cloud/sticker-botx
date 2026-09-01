@@ -2,6 +2,7 @@ import { Context, InputFile } from "grammy";
 import { removeVideoBackground } from "../services/video-bg-remover.js";
 import { getMediaBuffer } from "../utils/media-buffer.js";
 import { getLangForContext } from "../utils/i18n.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 export async function rmvgHandler(ctx: Context) {
   const msg = ctx.message;
@@ -13,7 +14,8 @@ export async function rmvgHandler(ctx: Context) {
   // Ensure we include animated media like GIFs and Video Stickers
   const mediaBuffer = await getMediaBuffer(ctx, { includeAnimated: true });
   if (!mediaBuffer) {
-    await ctx.reply(
+    await replyEphemeral(
+      ctx,
       `🎬 *VIDEO BACKGROUND REMOVER (/rmvg)*\n` +
       `━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
       (lang === "en"

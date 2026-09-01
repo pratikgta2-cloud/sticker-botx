@@ -11,27 +11,27 @@ import { genHandler } from "./handlers/gen.js";
 import { gen1Handler } from "./handlers/gen1.js";
 import { commentaryHandler } from "./handlers/commentary.js";
 import { judgeHandler } from "./handlers/judge.js";
-import { pepeHandler } from "./handlers/pepe.js";
+
 import { memeHandler } from "./handlers/meme.js";
 import { mmgHandler, mmsHandler, mmgsHandler, mmfHandler, mmfsHandler, memeWizardCallbackHandler, handleMemeTextReply } from "./handlers/meme-maker.js";
 import { gptHandler } from "./handlers/gpt.js";
 import { roastHandler } from "./handlers/roast.js";
 import { clearHandler } from "./handlers/clear.js";
 import { txtHandler, txtsHandler } from "./handlers/txt.js";
-import { fxHandler } from "./handlers/fx.js";
+
 import { aniHandler, aniStylesHandler } from "./handlers/ani.js";
 import { emojiHandler } from "./handlers/emoji.js";
 import { dubuHandler } from "./handlers/dudu-bubu.js";
 import { addStickerHandler } from "./handlers/addsticker.js";
-import { wantedHandler } from "./handlers/wanted.js";
+
 import { tnrHandler } from "./handlers/tnr.js";
 import { kangHandler, kangSettingsCommandHandler, kangCallbackHandler } from "./handlers/kang.js";
-import { cloneKangHandler } from "./handlers/clonekang.js";
+
 import { rmbgHandler } from "./handlers/rmbg.js";
 import { upscaleHandler } from "./handlers/upscale.js";
-import { rmvgHandler } from "./handlers/rmvg.js";
 
-import { adminHandler, broadcastHandler, writeHandler, adminCallbackHandler } from "./handlers/admin.js";
+
+import { adminHandler, broadcastHandler, writeHandler, adminCallbackHandler, recallBroadcastHandler } from "./handlers/admin.js";
 import { quotaHandler, quotaCallbackHandler } from "./handlers/quota.js";
 import { checkHandler } from "./handlers/check.js";
 import { psychoHandler } from "./handlers/psycho.js";
@@ -45,18 +45,15 @@ import { emojiKangHandler, emojiPackHandler } from "./handlers/emoji-kang.js";
 import {
   rizzHandler,
   shayariHandler,
-  eightBallHandler,
   dareHandler,
-  storyHandler,
   rapHandler,
   vibeHandler,
-  datingBioHandler,
 } from "./handlers/fun.js";
 import { voiceHandler, voicesHandler } from "./handlers/voice.js";
 import { afkHandler, handleAfkReturn, handleAfkMention } from "./handlers/afk.js";
-import { runHandler } from "./handlers/run.js";
+
 import { screenshotHandler, screenshotCallbackHandler } from "./handlers/screenshot.js";
-import { faceSwapHandler } from "./handlers/faceswap.js";
+
 import { gifHandler } from "./handlers/gif.js";
 import { wrapHandler, wrapCallbackHandler, checkAndSendAutoWrapped, startWrapCronScheduler } from "./handlers/wrap.js";
 import { statsHandler } from "./handlers/stats.js";
@@ -99,7 +96,7 @@ import { tagAllHandler, unregHandler, regHandler, tagOptCallbackHandler, qallHan
 import { chatbotMiddleware, pawmoodHandler } from "./handlers/chatbot.js";
 import { chatmodeHandler, genremodeHandler, forgetgroupHandler, groupMemoryHandler } from "./handlers/memory-admin.js";
 import { rememberHandler, forgetHandler, memoriesHandler, clearMemoryHandler } from "./handlers/memory-commands.js";
-import { echoHandler, echoOptoutHandler } from "./handlers/echo.js";
+
 import { groupBrainHandler } from "./handlers/groupbrain.js";
 import { numHandler, handleNumKeyReply } from "./handlers/num-lookup.js";
 import { defaultCommands, ownerCommands } from "./utils/commands-list.js";
@@ -217,67 +214,6 @@ bot.api.config.use((prev, method, payload, signal) => {
       });
   }
   return result;
-});
-
-// Register global API transformer for Ephemeral Message Callback Edits
-bot.api.config.use(async (prev, method, payload, signal) => {
-  if (method === "editMessageText" || method === "editMessageReplyMarkup" || method === "editMessageCaption") {
-    try {
-      return await prev(method, payload, signal);
-    } catch (err: any) {
-      const errStr = String(err?.description || err?.message || err);
-      if (
-        errStr.includes("message to edit not found") ||
-        errStr.includes("MESSAGE_NOT_FOUND") ||
-        errStr.includes("MESSAGE_ID_INVALID") ||
-        errStr.includes("Bad Request: 400")
-      ) {
-        const ctx = currentContextStore.getStore();
-        const fromUserId = ctx?.from?.id;
-        const p = { ...(payload as any) };
-        const msgId = p.message_id;
-        delete p.message_id;
-
-        const ephemMethod =
-          method === "editMessageText"
-            ? "editEphemeralMessageText"
-            : method === "editMessageReplyMarkup"
-            ? "editEphemeralMessageReplyMarkup"
-            : "editEphemeralMessageCaption";
-
-        if (fromUserId && msgId) {
-          try {
-            return await (bot.api.raw as any).callApi(ephemMethod, {
-              ...p,
-              receiver_user_id: fromUserId,
-              ephemeral_message_id: msgId,
-            });
-          } catch (ephemErr: any) {
-            console.error(`[Global Ephemeral Transformer] ${ephemMethod} failed:`, ephemErr?.description || ephemErr?.message);
-            // Fallback for callback query replacement
-            if (ctx?.callbackQuery?.id && method === "editMessageText") {
-              try {
-                return await (bot.api.raw as any).callApi("sendMessage", {
-                  chat_id: p.chat_id,
-                  text: p.text,
-                  parse_mode: p.parse_mode,
-                  reply_markup: p.reply_markup,
-                  ephemeral_message_parameters: {
-                    callback_query_id: ctx.callbackQuery.id,
-                    replace_callback_query_message: true,
-                  },
-                });
-              } catch (e3) {
-                console.error("[Global Ephemeral Transformer] replace_callback_query_message fallback failed:", e3);
-              }
-            }
-          }
-        }
-      }
-      throw err;
-    }
-  }
-  return prev(method, payload, signal);
 });
 
 console.log(`[TRACKER-SETUP] installed=${bot.api.config.installedTransformers().length}`);
@@ -727,7 +663,7 @@ bot.use(async (ctx, next) => {
 // ═══════════════════════════════════════
 //  Auto-Delete Bot Messages in Groups
 // ═══════════════════════════════════════
-const ADMIN_COMMANDS = ["admin", "broadcast", "write", "check", "mmgs", "mmfs", "mmg"];
+const ADMIN_COMMANDS = ["admin", "broadcast", "recall", "broadcast_delete", "deletebroadcast", "write", "check", "mmgs", "mmfs", "mmg"];
 
 bot.use(async (ctx, next) => {
   const isGroup = ctx.chat?.type === "group" || ctx.chat?.type === "supergroup";
@@ -1076,11 +1012,10 @@ bot.command("help", async (ctx) => {
     `  • <code>/gen1</code> — Convert last generated image into sticker\n` +
     `  • <code>/txt &lt;text&gt;</code> — Text sticker (random gradients, fonts & sparkles)\n` +
     `  • <code>/txts</code> or <code>/styles</code> — Catalog of 30+ typography design styles\n` +
-    `  • <code>/fx &lt;filter&gt;</code> — Visual FX (glitch, neon, gold, cyber, fire...)\n` +
+
     `  • <code>/ani &lt;prompt&gt;</code> — Animate photo/sticker/GIF into video sticker\n` +
     `  • <code>/anistyles</code> — Catalog of 25+ director animation presets\n` +
-    `  • <code>/faceswap [template]</code> — 29+ meme poster templates\n` +
-    `  • <code>/faceswap list</code> — List all 29+ faceswap poster templates\n` +
+
     `  • <code>/emoji &lt;word&gt;</code> — Large vector emoji sticker\n` +
     `  • <code>/dubu &lt;emoji&gt;</code> — Cartoon character Dubu sticker\n` +
     `  • <code>/gif &lt;query&gt;</code> — WebM animated GIF sticker loops\n` +
@@ -1089,13 +1024,13 @@ bot.command("help", async (ctx) => {
     `  • <code>/reel &lt;url&gt;</code> — Instagram Reel & video downloader\n` +
     `  • <code>/yt &lt;url&gt;</code> — YouTube Shorts & video downloader\n` +
     `  • <code>/kang [emoji]</code> — Steal photo/video/GIF into personal pack\n` +
-    `  • <code>/clonekang</code> — Clone entire replied sticker pack\n` +
+
     `  • <code>/shrink [percent]</code> — Resize sticker to mini size (/shrink 50)\n` +
     `  • <code>/shrinkpack [percent]</code> — Resize entire pack to mini pack\n` +
     `  • <code>/emojikang [emoji]</code> — Kang custom Telegram emoji as sticker\n` +
     `  • <code>/emojipack</code> — Clone entire custom emoji pack\n` +
     `  • <code>/rmbg [model]</code> — Remove background from photo/sticker (AI backgroundremover)\n` +
-    `  • <code>/wanted [name]</code> — Wild West Wanted bounty poster\n` +
+
     `  • <code>/ss &lt;url&gt;</code> — Live website screenshot & preview (mobile, fullpage, dark)\n\n` +
     `🎭 <b>MEME MAKER STUDIO 2.0</b>\n` +
     `  • <code>/mmfs &lt;text&gt;</code> — Interactive Meme Studio 2.0 (layouts, styles, fonts, buttons)\n` +
@@ -1107,8 +1042,7 @@ bot.command("help", async (ctx) => {
     `  • <code>/chatmode [mode]</code> — Switch among 21 AI personas\n` +
     `  • <code>/chatmode on|off</code> — Toggle automatic group reply (Admin)\n` +
     `  • <code>/genremode on|off</code> — Rotating dynamic genre chat mode\n` +
-    `  • <code>/echo @user &lt;text&gt;</code> — Style clone: rewrite text in user's style\n` +
-    `  • <code>/echo_optout</code> — Opt-out from style cloning\n` +
+
     `  • <code>/groupbrain</code> — Group collective personality report\n` +
     `  • <code>/remember &lt;fact&gt;</code> — Teach Paw Paw a memory about you\n` +
     `  • <code>/forget &lt;fact&gt;</code> — Delete a learned memory\n` +
@@ -1122,16 +1056,16 @@ bot.command("help", async (ctx) => {
     `🎮 <b>FUN ZONE</b>\n` +
     `  • <code>/rizz [@user]</code> — Smooth pickup lines\n` +
     `  • <code>/shayari [type]</code> — AI Hindi/Urdu Shayari\n` +
-    `  • <code>/8ball &lt;question&gt;</code> — Sarcastic Magic 8 Ball\n` +
+
     `  • <code>/quote [text]</code> — Elegant glassmorphic quote card\n` +
     `  • <code>/q [color]</code> — Quotly quote sticker\n` +
     `  • <code>/qr [color]</code> — Quotly reply-chain quote\n` +
     `  • <code>/qf [color] &lt;text&gt;</code> — Quotly fake quote on user\n` +
     `  • <code>/qtrf [color] &lt;text&gt;</code> — Quotly fake quote + reply chain (-r -f)\n` +
     `  • <code>/qtop</code> / <code>/qrand</code> / <code>/qcolor</code> — Quotly rankings & colors\n` +
-    `  • <code>/datingbio @user</code> — Tinder style dating bio for user\n` +
+
     `  • <code>/dare</code> — Spicy group member dares\n` +
-    `  • <code>/story</code> — AI group crossover story\n` +
+
     `  • <code>/rap</code> — Group rap battle & diss track\n` +
     `  • <code>/vibe</code> — Group vibe check & mood meter\n` +
     `  • <code>/random</code> — Surprise random sticker card\n\n` +
@@ -1170,7 +1104,7 @@ bot.command("help", async (ctx) => {
     `  • <code>/afk [reason]</code> — AFK status with auto-replies\n` +
     `  • <code>/commentary</code> — Cricket/IPL style group commentary\n` +
     `  • <code>/judge</code> — Kalesh dispute arbitrator\n` +
-    `  • <code>/pepe</code> — Squad review & caricature rating\n` +
+
     `  • <code>/wrap</code> — Spotify-style Group Wrapped card\n` +
     `  • <code>/stats</code> — Group activity dashboard & mood telemetry\n` +
     `  • <code>/support &lt;issue&gt;</code> — Open live support ticket\n\n` +
@@ -1178,31 +1112,15 @@ bot.command("help", async (ctx) => {
     `  • <code>/psycho @user</code> — AI psychological breakdown (no limits)\n` +
     `  • <code>/expose @user</code> — Dark investigative expose\n` +
     `  • <code>/fakechat @u1: msg | @u2: msg</code> — Fake chat bubble sticker\n\n` +
-    `🎵 <b>VOICE, LOOKUP & DEV TOOLS</b>\n` +
+    `🎵 <b>VOICE & LOOKUP</b>\n` +
     `  • <code>/num &lt;number&gt;</code> — Lookup database records & address details 📱\n` +
     `  • <code>/voice &lt;text&gt;</code> — TTS voice note (28+ voices)\n` +
-    `  • <code>/voices</code> — List all 28+ TTS voices\n` +
-    `  • <code>/run &lt;code&gt;</code> — Run JS/TS code securely\n\n` +
+    `  • <code>/voices</code> — List all 28+ TTS voices\n\n` +
     `━━━━━━━━━━━━━━━━━━━━━━━━━━━`;
 
   const isGroup = ctx.chat && ctx.chat.type !== "private";
-  const userId = ctx.from?.id;
 
   const sendHelpMsg = async (text: string) => {
-    if (isGroup && userId && ctx.chat) {
-      try {
-        await ctx.api.sendMessage(ctx.chat.id, text, {
-          parse_mode: "HTML",
-          ephemeral_message_parameters: {
-            receiver_user_id: userId,
-          },
-        } as any);
-        return;
-      } catch (err: any) {
-        console.warn("[HELP] Ephemeral message failed:", err?.description || err?.message);
-      }
-    }
-
     const sent = await ctx.reply(text, {
       parse_mode: "HTML",
     });
@@ -1214,9 +1132,7 @@ bot.command("help", async (ctx) => {
   };
 
   await sendHelpMsg(helpPart1);
-  console.log("[HELP] replied part1");
   await sendHelpMsg(helpPart2);
-  console.log("[HELP] replied part2");
   await sendHelpMsg(helpPart3);
 });
 
@@ -1227,7 +1143,7 @@ bot.command("gen", genHandler);
 bot.command("gen1", gen1Handler);
 bot.command("txt", txtHandler);
 bot.command(["txts", "styles", "textstyles"], txtsHandler);
-bot.command(["fx", "filter", "glitch", "neon", "pixelate", "outline", "gold", "cyber", "fire", "ice", "kawaii", "vintage", "invert"], fxHandler);
+
 bot.command(["ani", "animate", "anim"], aniHandler);
 bot.command(["anistyles", "anis"], aniStylesHandler);
 bot.command("emoji", emojiHandler);
@@ -1236,13 +1152,13 @@ bot.command("addsticker", addStickerHandler);
 bot.command("tnr", tnrHandler);
 bot.command(["rmbg", "removebg", "bgremove", "nobg"], rmbgHandler);
 bot.command(["upscale", "upscayl", "clarity", "remacri", "ultrasharp", "anime", "enhance", "hd", "upsc", "remaster"], upscaleHandler);
-bot.command(["rmvg", "removevideobg", "video_rmbg"], rmvgHandler);
+
 bot.command("kang", kangHandler);
 bot.command(["kangset", "kangpacks", "kangsettings", "kangs"], kangSettingsCommandHandler);
-bot.command("clonekang", cloneKangHandler);
-bot.command("wanted", wantedHandler);
+
+
 bot.command("random", randomHandler);
-bot.command("faceswap", faceSwapHandler);
+
 bot.command("gif", gifHandler);
 bot.command("wrap", wrapHandler);
 bot.command("stats", statsHandler);
@@ -1301,7 +1217,7 @@ bot.command(["updatestatus", "status"], async (ctx) => {
 // ═══════════════════════════════════════
 bot.command("rizz", rizzHandler);
 bot.command("shayari", shayariHandler);
-bot.command("8ball", eightBallHandler);
+
 bot.command(["quote", "qote", "qoute"], quoteHandler);
 bot.command(["q", "qt"], qHandler);
 bot.command(["qr", "qtr"], qrHandler);
@@ -1315,10 +1231,10 @@ bot.command(["shrinkpack", "minipack", "smallpack"], shrinkPackHandler);
 bot.command(["emojikang", "ek"], emojiKangHandler);
 bot.command(["emojipack", "ep"], emojiPackHandler);
 bot.command("dare", dareHandler);
-bot.command("story", storyHandler);
+
 bot.command("rap", rapHandler);
 bot.command("vibe", vibeHandler);
-bot.command("datingbio", datingBioHandler);
+
 
 // ═══════════════════════════════════════
 //  COMMANDS — Relationship / Match
@@ -1337,7 +1253,7 @@ bot.command("valentine", valentineHandler);
 // ═══════════════════════════════════════
 bot.command("commentary", commentaryHandler);
 bot.command("judge", judgeHandler);
-bot.command("pepe", pepeHandler);
+
 bot.command("psycho", psychoHandler);
 bot.command("expose", exposeHandler);
 bot.command("fakechat", fakechatHandler);
@@ -1345,6 +1261,7 @@ bot.command("admin", adminHandler);
 bot.command("quota", quotaHandler);
 bot.command("vercel", quotaHandler);
 bot.command("broadcast", broadcastHandler);
+bot.command(["recall", "broadcast_delete", "deletebroadcast"], recallBroadcastHandler);
 bot.command("wri", writeHandler);
 bot.command("check", checkHandler);
 bot.command(["num", "num2", "number", "whois", "hitek", "numkey", "addnumkey"], numHandler);
@@ -1353,7 +1270,7 @@ bot.command("afk", afkHandler);
 
 bot.command("voice", voiceHandler);
 bot.command("voices", voicesHandler);
-bot.command("run", runHandler);
+
 bot.command(["ss", "screenshot", "webshot", "preview", "capture"], screenshotHandler);
 bot.command("write", handwritingHandler);
 
@@ -1378,9 +1295,7 @@ bot.command("remember", rememberHandler);
 bot.command("forget", forgetHandler);
 bot.command("memories", memoriesHandler);
 bot.command(["clear_memory", "clearmemory"], clearMemoryHandler);
-bot.command("echo", echoHandler);
-bot.command(["echo_optout", "echooptout"], echoOptoutHandler);
-bot.command(["echo_optin", "echooptin"], echoOptoutHandler);
+
 bot.command(["groupbrain", "gbrain"], groupBrainHandler);
 
 
@@ -1724,7 +1639,6 @@ bot.on("callback_query:data", async (ctx) => {
     // Group command re-triggers
     if (action === "commentary") { await commentaryHandler(ctx); return; }
     if (action === "judge") { await judgeHandler(ctx); return; }
-    if (action === "pepe") { await pepeHandler(ctx); return; }
     if (action === "meme") { await memeHandler(ctx); return; }
 
     // Write command actions
@@ -1790,15 +1704,7 @@ bot.on("inline_query", async (ctx) => {
           message_text: "Use /write <text> to convert text to notebook handwriting! ✍️"
         }
       },
-      {
-        type: "article",
-        id: "inline_help_fx",
-        title: "✨ Visual FX & Filters (/fx)",
-        description: "Type: @PawPawKitten_bot <style> for glitch, neon, gold filters",
-        input_message_content: {
-          message_text: "Reply with /fx <glitch|neon|pixelate|gold|cyber> for visual filters! ✨"
-        }
-      },
+
       {
         type: "article",
         id: "inline_help_gpt",
@@ -1817,15 +1723,7 @@ bot.on("inline_query", async (ctx) => {
           message_text: "Use /roast <name> to unleash a savage roast! 💀🔥"
         }
       },
-      {
-        type: "article",
-        id: "inline_help_faceswap",
-        title: "🎭 FaceSwap Sticker (/faceswap)",
-        description: "Type: @PawPawKitten_bot <template> for face swap sticker",
-        input_message_content: {
-          message_text: "Use /faceswap <gigachad|wanted|superhero|mona_lisa> to make a FaceSwap sticker! 🎭"
-        }
-      },
+
       {
         type: "article",
         id: "inline_help_gif",
@@ -2063,24 +1961,7 @@ bot.on("inline_query", async (ctx) => {
         message_text: `/expose ${query}`
       }
     },
-    {
-      type: "article",
-      id: `inline_wanted:${Date.now()}`,
-      title: "🤠 Wanted Poster",
-      description: `Create Wanted poster for: "${query}"`,
-      input_message_content: {
-        message_text: `/wanted ${query}`
-      }
-    },
-    {
-      type: "article",
-      id: `inline_faceswap:${Date.now()}`,
-      title: "🎭 FaceSwap Sticker",
-      description: `Swap photo into: "${query}"`,
-      input_message_content: {
-        message_text: `/faceswap ${query}`
-      }
-    },
+
     {
       type: "article",
       id: `inline_gif:${Date.now()}`,
@@ -2162,15 +2043,7 @@ bot.on("inline_query", async (ctx) => {
         message_text: `/shayari ${query}`
       }
     },
-    {
-      type: "article",
-      id: `inline_8ball:${Date.now()}`,
-      title: "🎱 Magic 8-Ball",
-      description: `Ask 8-ball: "${query}"`,
-      input_message_content: {
-        message_text: `/8ball ${query}`
-      }
-    }
+
   ];
 
   await ctx.answerInlineQuery(results, {

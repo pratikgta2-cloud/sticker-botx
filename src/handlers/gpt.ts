@@ -14,12 +14,14 @@ import { sanitizeBotReply } from "../utils/text-sanitizer.js";
 import { getLangForContext } from "../utils/i18n.js";
 
 const TEXT_PROVIDERS = [
+  PROVIDERS.sambanova("Meta-Llama-3.3-70B-Instruct"),
+  PROVIDERS.cerebras("llama-3.3-70b"),
+  PROVIDERS.groq("llama-3.1-8b-instant"),
+  PROVIDERS.gemini("gemini-2.0-flash"),
+  PROVIDERS.sambanova("Meta-Llama-3.1-8B-Instruct"),
   PROVIDERS.groq("llama-3.3-70b-versatile"),
   PROVIDERS.mistral("mistral-small-latest"),
-  PROVIDERS.cerebras("llama-3.3-70b"),
-  PROVIDERS.gemini("gemini-2.0-flash"),
   PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
-  PROVIDERS.pollinations("openai"),
 ];
 
 interface ExtractedMedia {
@@ -171,15 +173,14 @@ export async function gptHandler(ctx: Context) {
   const query = rawText.replace(/^\/(gpt|ask|ai|solve|answer)\s*/i, "").trim();
   const replyToId = ctx.message?.reply_to_message?.message_id || ctx.message?.message_id;
 
-  const dbUser = await upsertUser(user.id, user.username, user.first_name);
-  if (dbUser.is_active === false) {
-    await ctx.reply("❌ Bot disabled hai. /start se enable karo!", {
-      reply_to_message_id: replyToId,
-    });
-    return;
-  }
+  const chatGroupId = ctx.chat?.id || 0;
 
-  const mediaInfo = await extractMessageMedia(ctx);
+  // Parallelize all setup work for maximum speed
+  const [mediaInfo, , lang] = await Promise.all([
+    extractMessageMedia(ctx),
+    upsertUser(user.id, user.username, user.first_name),
+    getLangForContext(ctx),
+  ]);
   const hasImage = !!mediaInfo.dataUrl;
   const hasRepliedText = !!mediaInfo.repliedText;
   const hasQuery = !!query;
@@ -203,9 +204,6 @@ export async function gptHandler(ctx: Context) {
     );
     return;
   }
-
-  const chatGroupId = ctx.chat?.id || 0;
-  const lang = await getLangForContext(ctx);
 
   try {
     // ═══════════════════════════════════════════════════════════
@@ -254,14 +252,17 @@ export async function gptHandler(ctx: Context) {
     // CASE B: Text Query (with optional Replied Text Context)
     // ═══════════════════════════════════════════════════════════
     const baseSystemPrompt = getTextSystemPrompt(lang);
-    const { systemPrompt } = await assembleContext(chatGroupId, user.id, baseSystemPrompt);
+
+    // Parallel: context assembly + chat history fetch
+    const [contextResult, recentContext] = await Promise.all([
+      assembleContext(chatGroupId, user.id, baseSystemPrompt),
+      ctx.chat ? getChatHistoryAsync(ctx.chat.id, 10) : Promise.resolve([]),
+    ]);
 
     const promptMessages: AiChatMessage[] = [
-      { role: "system", content: systemPrompt },
+      { role: "system", content: contextResult.systemPrompt },
     ];
 
-    // Add recent chat context for conversational awareness
-    const recentContext = ctx.chat ? await getChatHistoryAsync(ctx.chat.id, 15) : [];
     if (recentContext.length > 0) {
       for (const m of recentContext) {
         if (m.userId === user.id && m.text === query) continue;

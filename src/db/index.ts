@@ -211,6 +211,12 @@ export async function ensureColumns() {
       await db`ALTER TABLE chat_messages ALTER COLUMN telegram_msg_id TYPE BIGINT`.catch(() => {});
       await db`ALTER TABLE chat_messages ALTER COLUMN reply_to_msg_id TYPE BIGINT`.catch(() => {});
 
+      // Broadcast logs schema upgrades for media and recall/delete support
+      await db`ALTER TABLE broadcast_logs ADD COLUMN IF NOT EXISTS message_id BIGINT`.catch(() => {});
+      await db`ALTER TABLE broadcast_logs ADD COLUMN IF NOT EXISTS media_type TEXT`.catch(() => {});
+      await db`ALTER TABLE broadcast_logs ADD COLUMN IF NOT EXISTS caption TEXT`.catch(() => {});
+      await db`CREATE INDEX IF NOT EXISTS idx_broadcast_logs_bid ON broadcast_logs (broadcast_id)`.catch(() => {});
+
       // One-time cleanup for cricket game number spam & cricket bot memories
       await cleanCricketAndNumberSpamFromDb(db).catch(() => {});
     } catch (err: any) {
@@ -1260,12 +1266,15 @@ export async function saveBroadcastLog(
   telegramId: number,
   firstName: string | null,
   username: string | null,
-  status: 'delivered' | 'blocked' | 'failed',
-  errorReason?: string
+  status: 'delivered' | 'blocked' | 'failed' | 'deleted',
+  errorReason?: string | null,
+  messageId?: number | null,
+  mediaType?: string | null,
+  caption?: string | null
 ) {
   await sql`
-    INSERT INTO broadcast_logs (broadcast_id, telegram_id, first_name, username, status, error_reason)
-    VALUES (${broadcastId}, ${telegramId}, ${firstName ?? null}, ${username ?? null}, ${status}, ${errorReason ?? null})
+    INSERT INTO broadcast_logs (broadcast_id, telegram_id, first_name, username, status, error_reason, message_id, media_type, caption)
+    VALUES (${broadcastId}, ${telegramId}, ${firstName ?? null}, ${username ?? null}, ${status}, ${errorReason ?? null}, ${messageId ?? null}, ${mediaType ?? null}, ${caption ?? null})
   `;
 }
 
@@ -1275,26 +1284,67 @@ export async function getBroadcastLogs() {
     SELECT 
       broadcast_id,
       MIN(created_at) as started_at,
-      COUNT(*) FILTER (WHERE status = 'delivered') as delivered,
-      COUNT(*) FILTER (WHERE status = 'blocked') as blocked,
-      COUNT(*) FILTER (WHERE status = 'failed') as failed,
-      COUNT(*) as total
+      COUNT(*) FILTER (WHERE status = 'delivered')::integer as delivered,
+      COUNT(*) FILTER (WHERE status = 'deleted')::integer as deleted,
+      COUNT(*) FILTER (WHERE status = 'blocked')::integer as blocked,
+      COUNT(*) FILTER (WHERE status = 'failed')::integer as failed,
+      COUNT(*)::integer as total,
+      MAX(media_type) as media_type,
+      MAX(caption) as caption
     FROM broadcast_logs
     GROUP BY broadcast_id
     ORDER BY MIN(created_at) DESC
-    LIMIT 10
+    LIMIT 20
   `;
   return broadcasts;
 }
 
 export async function getBroadcastDetail(broadcastId: string) {
   const logs = await sql`
-    SELECT telegram_id, first_name, username, status, error_reason, created_at
+    SELECT id, telegram_id, message_id, first_name, username, status, error_reason, media_type, caption, created_at
     FROM broadcast_logs
     WHERE broadcast_id = ${broadcastId}
     ORDER BY created_at ASC
   `;
   return logs;
+}
+
+export async function getBroadcastRecipientsForDelete(broadcastId: string, target?: 'all' | 'users' | 'groups') {
+  if (target === 'users') {
+    return await sql`
+      SELECT id, telegram_id, message_id, status
+      FROM broadcast_logs
+      WHERE broadcast_id = ${broadcastId}
+        AND message_id IS NOT NULL
+        AND status = 'delivered'
+        AND telegram_id > 0
+    `;
+  } else if (target === 'groups') {
+    return await sql`
+      SELECT id, telegram_id, message_id, status
+      FROM broadcast_logs
+      WHERE broadcast_id = ${broadcastId}
+        AND message_id IS NOT NULL
+        AND status = 'delivered'
+        AND telegram_id < 0
+    `;
+  }
+
+  return await sql`
+    SELECT id, telegram_id, message_id, status
+    FROM broadcast_logs
+    WHERE broadcast_id = ${broadcastId}
+      AND message_id IS NOT NULL
+      AND status = 'delivered'
+  `;
+}
+
+export async function markBroadcastLogDeleted(id: number, errorReason?: string | null) {
+  await sql`
+    UPDATE broadcast_logs
+    SET status = 'deleted', error_reason = ${errorReason ?? 'Recalled / Deleted by admin'}
+    WHERE id = ${id}
+  `.catch(() => {});
 }
 
 // ── AFK (global across all groups) ──

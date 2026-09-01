@@ -4,9 +4,10 @@ import { getGroupSettings, initGroupSettingsTable } from "../db/index.js";
 import { getWelcomeAIPrompt, getGoodbyeAIPrompt, getWelcomeBanner, WELCOME_FALLBACKS, GOODBYE_FALLBACKS, type Lang } from "../utils/i18n.js";
 
 const aiProviders = [
-  PROVIDERS.groq("llama-3.3-70b-versatile"),
+  PROVIDERS.cerebras("llama-3.3-70b"),
+  PROVIDERS.groq("llama-3.1-8b-instant"),
+  PROVIDERS.gemini("gemini-2.0-flash"),
   PROVIDERS.cloudflare(),
-  PROVIDERS.cerebras("gemma-4-31b"),
   PROVIDERS.mistral("mistral-small-latest"),
 ];
 
@@ -111,7 +112,6 @@ export async function handleNewMember(ctx: Context, memberId: number, firstName:
 async function sendEphemeralWelcome(ctx: Context, memberId: number, formattedMsg: string) {
   if (!ctx.chat) return;
   try {
-    // Telegram Bot API 10.3+ Ephemeral Message (visible only to the joining user)
     await ctx.api.sendMessage(ctx.chat.id, formattedMsg, {
       parse_mode: "HTML",
       ephemeral_message_parameters: {
@@ -119,7 +119,6 @@ async function sendEphemeralWelcome(ctx: Context, memberId: number, formattedMsg
       },
     } as any);
   } catch (err) {
-    // Fallback if ephemeral parameter fails or is unsupported
     await ctx.reply(formattedMsg, { parse_mode: "HTML" }).catch(() => {});
   }
 }

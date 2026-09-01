@@ -76,18 +76,23 @@ Always remain respectful while keeping the selected personality.
 The user should feel like they're talking to a world-class premium AI companion — not just another chatbot.`;
 
 export const gptProviders = [
+  PROVIDERS.sambanova("Meta-Llama-3.3-70B-Instruct"),
+  PROVIDERS.cerebras(),
+  PROVIDERS.groq("llama-3.1-8b-instant"),
+  PROVIDERS.gemini("gemini-2.0-flash"),
+  PROVIDERS.sambanova("Meta-Llama-3.1-8B-Instruct"),
   PROVIDERS.groq("llama-3.3-70b-versatile"),
   PROVIDERS.cloudflare(),
-  PROVIDERS.gemini("gemini-2.0-flash"),
   PROVIDERS.mistral("mistral-small-latest"),
-  PROVIDERS.cerebras(),
 ];
 
 export const qualityProviders = [
+  PROVIDERS.sambanova("Meta-Llama-3.3-70B-Instruct"),
+  PROVIDERS.cerebras(),
+  PROVIDERS.gemini("gemini-2.0-flash"),
+  PROVIDERS.groq("llama-3.1-8b-instant"),
   PROVIDERS.groq("llama-3.3-70b-versatile"),
   PROVIDERS.cloudflare(),
-  PROVIDERS.gemini("gemini-2.0-flash"),
-  PROVIDERS.cerebras(),
   PROVIDERS.mistral("mistral-small-latest"),
 ];
 

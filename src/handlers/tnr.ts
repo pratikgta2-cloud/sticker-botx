@@ -1,5 +1,6 @@
 import { Context, InputFile } from "grammy";
 import { convertToVideoSticker } from "../services/video-sticker.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 /**
  * Scrapes Tenor search page for animated GIFs, downloads the source GIF,
@@ -12,7 +13,8 @@ export async function tnrHandler(ctx: Context) {
   const replyToId = ctx.message?.reply_to_message?.message_id;
 
   if (!query) {
-    await ctx.reply(
+    await replyEphemeral(
+      ctx,
       `🐼🐻 ANIMATED STICKER\n` +
       `━━━━━━━━━━━━━━━━━━━━━\n\n` +
       `Usage: /tnr <search query>\n\n` +

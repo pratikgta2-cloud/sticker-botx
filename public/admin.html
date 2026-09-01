@@ -51,6 +51,20 @@ a{color:inherit;text-decoration:none}
 .tw .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.72rem;font-weight:700}
 .tw .badge-g{background:rgba(80,250,123,.15);color:var(--mint);border:1px solid rgba(80,250,123,.3)}
 .tw .badge-r{background:rgba(255,0,68,.15);color:#ff0044;border:1px solid rgba(255,0,68,.3)}
+.tw .badge-y{background:rgba(241,250,140,.15);color:var(--gold);border:1px solid rgba(241,250,140,.3)}
+.tw .badge-del{background:rgba(255,100,100,.15);color:#ff6677;border:1px solid rgba(255,100,100,.35)}
+.bc-pill-group{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:.8rem}
+.bc-pill{padding:6px 14px;border-radius:10px;font-size:.78rem;font-weight:700;cursor:pointer;border:1px solid var(--border);background:rgba(255,255,255,.03);color:var(--muted);transition:.2s;user-select:none}
+.bc-pill:hover{color:var(--text);border-color:rgba(255,121,198,.4)}
+.bc-pill.active{background:rgba(255,121,198,.18);border-color:var(--pink);color:var(--pink);box-shadow:0 0 12px var(--pink-g)}
+.bc-toolbar{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}
+.bc-tb-btn{padding:3px 9px;border-radius:6px;font-size:.75rem;background:rgba(255,255,255,.05);border:1px solid var(--border);color:var(--text);cursor:pointer;transition:.15s}
+.bc-tb-btn:hover{background:rgba(255,121,198,.2);border-color:var(--pink)}
+.tg-preview-box{background:#182533;border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:14px;max-width:380px;width:100%;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;box-shadow:0 12px 35px rgba(0,0,0,.45)}
+.tg-bubble{background:#2b5278;border-radius:14px;padding:10px 12px;font-size:.84rem;line-height:1.45;word-break:break-word;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.tg-media-preview{width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin-bottom:8px;display:none}
+.tg-btn-preview{display:none;background:#2481cc;color:#fff;border-radius:10px;padding:7px 14px;text-align:center;font-weight:600;font-size:.8rem;margin-top:8px;cursor:pointer;transition:.15s;text-decoration:none}
+.tg-btn-preview:hover{background:#2996ee}
 .inp{background:rgba(10,8,20,.8);border:1px solid var(--border);border-radius:10px;padding:.5rem .8rem;color:var(--text);font-family:inherit;font-size:.85rem;outline:none;width:100%;transition:.2s}
 .inp:focus{border-color:var(--pink);box-shadow:0 0 10px var(--pink-g)}
 .sel{background:rgba(10,8,20,.8);border:1px solid var(--border);border-radius:10px;padding:.45rem;color:var(--text);font-family:inherit;font-size:.82rem;outline:none}
@@ -149,7 +163,10 @@ a{color:inherit;text-decoration:none}
 <div class="modal-bg" id="bc-modal">
   <div class="modal-box wide" style="text-align:left">
     <button class="close" onclick="closeModal('bc-modal')">✕</button>
-    <h3 id="bc-modal-title" style="font-family:'Outfit',sans-serif;color:var(--pink);margin-bottom:.6rem">📢 Broadcast Recipients</h3>
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;margin-bottom:.6rem;padding-right:25px">
+      <h3 id="bc-modal-title" style="font-family:'Outfit',sans-serif;color:var(--pink);margin:0">📢 Broadcast Recipients</h3>
+      <button class="btn btn-s" id="bc-modal-recall-btn" style="background:#ff0044;border-color:#ff0044;font-size:.76rem;padding:4px 12px;box-shadow:0 0 10px rgba(255,0,68,.3)" onclick="recallCurrentModalBroadcast()">🗑️ Recall / Delete From All</button>
+    </div>
     <div id="bc-modal-stats" style="margin-bottom:1rem;font-size:.82rem;color:var(--muted)"></div>
     <div id="bc-modal-content" style="max-height:60vh;overflow-y:auto"></div>
   </div>
@@ -509,20 +526,163 @@ a{color:inherit;text-decoration:none}
 
     <!-- Broadcast -->
     <div class="tab-c" id="tab-broadcast">
-      <div style="max-width:700px">
-        <div style="margin-bottom:.8rem">
-          <label style="font-weight:700;display:block;margin-bottom:5px;font-size:.85rem">Target</label>
-          <select class="sel" id="bc-target" style="width:180px"><option value="all">All Users + Groups</option><option value="users">Users Only</option><option value="groups">Groups Only</option></select>
+      <div style="max-width:1050px">
+        <div style="display:grid;grid-template-columns:1.2fr .8fr;gap:1.5rem;align-items:start;margin-bottom:1.5rem" class="grid-2">
+          <!-- Broadcast Composer -->
+          <div class="c" style="padding:1.4rem">
+            <h3 style="font-family:'Outfit',sans-serif;font-size:1.1rem;color:var(--pink);margin-bottom:1rem;display:flex;align-items:center;gap:.5rem">
+              📢 <span>Universal Broadcast Composer</span>
+            </h3>
+
+            <!-- Destination Target -->
+            <div style="margin-bottom:1rem">
+              <label style="font-weight:700;display:block;margin-bottom:6px;font-size:.82rem">🎯 Broadcast Destination</label>
+              <select class="sel" id="bc-target" style="width:100%;font-size:.85rem;padding:.5rem .8rem" onchange="updateBcPreview()">
+                <option value="all">🌐 All Recipients (User DMs + Group Chats Together)</option>
+                <option value="users">👤 Users Only (Direct Messages / DMs)</option>
+                <option value="groups">👥 Groups Only (All Group Chats / GCs)</option>
+              </select>
+            </div>
+
+            <!-- Media Type Selector Pills -->
+            <div style="margin-bottom:.8rem">
+              <label style="font-weight:700;display:block;margin-bottom:6px;font-size:.82rem">📎 Attachment / Media Type</label>
+              <div class="bc-pill-group">
+                <div class="bc-pill active" onclick="setBcMediaType('text', this)">📝 Text Only</div>
+                <div class="bc-pill" onclick="setBcMediaType('photo', this)">🖼️ Photo</div>
+                <div class="bc-pill" onclick="setBcMediaType('video', this)">🎬 Video</div>
+                <div class="bc-pill" onclick="setBcMediaType('animation', this)">🐱 GIF / Anim</div>
+                <div class="bc-pill" onclick="setBcMediaType('document', this)">📄 Document</div>
+                <div class="bc-pill" onclick="setBcMediaType('audio', this)">🎵 Audio</div>
+              </div>
+            </div>
+
+            <!-- Media URL Input (Conditional) -->
+            <div id="bc-media-input-wrap" style="margin-bottom:1rem;display:none">
+              <label style="font-weight:700;display:block;margin-bottom:5px;font-size:.82rem" id="bc-media-label">🖼️ Direct Media URL</label>
+              <div style="display:flex;gap:.4rem">
+                <input type="url" class="inp" id="bc-media-url" placeholder="https://example.com/image.jpg" oninput="updateBcPreview()">
+                <button class="btn btn-s btn-c" style="flex:none;padding:.4rem .8rem" onclick="clearBcMedia()">✕ Clear</button>
+              </div>
+              <span style="font-size:.72rem;color:var(--muted);display:block;margin-top:4px">Paste a direct HTTPS URL to your photo, video, GIF, or file</span>
+            </div>
+
+            <!-- Text Formatting Toolbar -->
+            <div style="margin-bottom:.4rem">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                <label style="font-weight:700;font-size:.82rem" id="bc-msg-label">💬 Message / Caption (HTML Supported)</label>
+                <span id="bc-char-count" style="font-size:.72rem;color:var(--muted)">0 chars</span>
+              </div>
+              <div class="bc-toolbar">
+                <button type="button" class="bc-tb-btn" onclick="insertTag('<b>','</b>')" title="Bold"><b>B</b></button>
+                <button type="button" class="bc-tb-btn" onclick="insertTag('<i>','</i>')" title="Italic"><i>I</i></button>
+                <button type="button" class="bc-tb-btn" onclick="insertTag('<code>','</code>')" title="Code"><code>&lt;/&gt;</code></button>
+                <button type="button" class="bc-tb-btn" onclick="insertTag('<u>','</u>')" title="Underline"><u>U</u></button>
+                <button type="button" class="bc-tb-btn" onclick="insertTag('<s>','</s>')" title="Strikethrough"><s>S</s></button>
+                <button type="button" class="bc-tb-btn" onclick="insertTag('<tg-spoiler>','</tg-spoiler>')" title="Spoiler">✨ Spoiler</button>
+                <button type="button" class="bc-tb-btn" onclick="insertLink()" title="Add Link">🔗 Link</button>
+                <button type="button" class="bc-tb-btn" onclick="insertTemplate('announcement')" title="Template: New Update">📢 Update</button>
+                <button type="button" class="bc-tb-btn" onclick="insertTemplate('features')" title="Template: Features List">🐾 Features</button>
+              </div>
+              <textarea class="inp" id="bc-msg" rows="5" placeholder="Type your broadcast message or media caption here... HTML tags & emojis supported!" oninput="updateBcPreview()" style="font-family:inherit;font-size:.84rem;line-height:1.45"></textarea>
+            </div>
+
+            <!-- Interactive Inline Button -->
+            <div style="margin-bottom:1rem;background:rgba(0,0,0,.2);padding:.8rem;border-radius:12px;border:1px solid var(--border)">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem">
+                <label style="font-weight:700;font-size:.8rem;color:var(--cyan);display:flex;align-items:center;gap:5px">
+                  🔘 <span>Attached URL Button (Optional)</span>
+                </label>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:.6rem">
+                <input type="text" class="inp" id="bc-btn-text" placeholder="e.g. 👉 Try Sticker Bot" oninput="updateBcPreview()" style="font-size:.8rem">
+                <input type="url" class="inp" id="bc-btn-url" placeholder="https://t.me/PawPawKitten_bot" oninput="updateBcPreview()" style="font-size:.8rem">
+              </div>
+            </div>
+
+            <!-- Message Pinning Option -->
+            <div style="margin-bottom:1.2rem;display:flex;align-items:center;gap:.5rem">
+              <input type="checkbox" id="bc-pin-msg" style="accent-color:var(--pink);cursor:pointer">
+              <label for="bc-pin-msg" style="font-size:.8rem;color:var(--text);cursor:pointer">📌 Pin broadcast message in group chats silently</label>
+            </div>
+
+            <button class="btn" onclick="sendBroadcast()" id="bc-send-btn" style="width:100%;font-size:.95rem;padding:.7rem">📢 Dispatch Broadcast Now</button>
+            <div id="bc-result" style="margin-top:.8rem"></div>
+          </div>
+
+          <!-- Telegram Live Message Simulator -->
+          <div>
+            <div style="margin-bottom:.6rem;display:flex;justify-content:space-between;align-items:center">
+              <label style="font-weight:700;font-size:.82rem;color:var(--pink)">📱 Telegram Message Live Preview</label>
+              <span id="bc-sim-target-badge" class="badge badge-g">All (DMs + Groups)</span>
+            </div>
+
+            <div class="tg-preview-box">
+              <!-- Simulated Telegram Header -->
+              <div style="display:flex;align-items:center;gap:.6rem;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.08)">
+                <img src="/mascot.png" style="width:32px;height:32px;border-radius:50%;background:var(--pink)">
+                <div>
+                  <div style="font-weight:700;font-size:.85rem;color:#fff;line-height:1.2">🐱 Paw Paw Bot</div>
+                  <div style="font-size:.7rem;color:#8ba2b5">bot • broadcast preview</div>
+                </div>
+              </div>
+
+              <!-- Message Bubble -->
+              <div class="tg-bubble">
+                <!-- Media Preview -->
+                <img id="tg-img-prev" class="tg-media-preview" alt="Broadcast Media Preview">
+                <video id="tg-vid-prev" class="tg-media-preview" controls></video>
+                <div id="tg-doc-prev" style="display:none;background:rgba(0,0,0,.25);padding:8px;border-radius:8px;margin-bottom:8px;font-size:.78rem;color:var(--cyan)">
+                  📄 Document Attachment
+                </div>
+                <!-- Text / Caption -->
+                <div id="tg-caption-prev" style="color:#ffffff;font-size:.84rem;line-height:1.45;white-space:pre-wrap">Your broadcast message preview will appear here in real-time...</div>
+                <!-- Time & Checkmarks -->
+                <div style="text-align:right;font-size:.65rem;color:#9eb0c1;margin-top:4px">
+                  <span id="tg-time-prev">12:00 PM</span> ✓✓
+                </div>
+              </div>
+
+              <!-- Inline Button Preview -->
+              <a id="tg-btn-prev" class="tg-btn-preview" target="_blank" rel="noopener noreferrer">👉 Button Preview</a>
+            </div>
+
+            <!-- Quick Tip Card -->
+            <div class="c" style="margin-top:1rem;padding:.9rem;background:rgba(255,255,255,.02);font-size:.76rem;color:var(--muted);line-height:1.45">
+              <b style="color:var(--pink)">💡 Broadcast Pro-Tips:</b><br>
+              • Broadcast to <b>All</b> dispatches to both user DMs and group chats in 1 single execution.<br>
+              • If you make an accidental broadcast, click <b>🗑️ Recall / Delete</b> below to instantly wipe the message from every user's DM and group chat!
+            </div>
+          </div>
         </div>
-        <div style="margin-bottom:.8rem">
-          <label style="font-weight:700;display:block;margin-bottom:5px;font-size:.85rem">Message (HTML supported)</label>
-          <textarea class="inp" id="bc-msg" rows="4" placeholder="Type your broadcast message with HTML formatting..."></textarea>
+
+        <hr style="border-color:var(--border);margin:1.8rem 0">
+
+        <!-- Previous Broadcasts Table -->
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.8rem">
+          <h3 style="font-family:'Outfit',sans-serif;font-size:1.1rem;margin:0">📢 Broadcast History & Universal Recall</h3>
+          <button class="btn btn-s btn-c" onclick="loadBroadcastLogs()" style="font-size:.76rem;padding:4px 10px">🔄 Refresh History</button>
         </div>
-        <button class="btn" onclick="sendBroadcast()" id="bc-send-btn">📢 Send Broadcast</button>
-        <div id="bc-result" style="margin-top:.8rem"></div>
-        <hr style="border-color:var(--border);margin:1.5rem 0">
-        <h3 style="font-family:'Outfit',sans-serif;font-size:1rem;margin-bottom:.6rem">Previous Broadcasts</h3>
-        <div class="tw"><div class="tw-scroll"><table><thead><tr><th>Broadcast ID</th><th>Delivered</th><th>Blocked</th><th>Failed</th><th>Total</th><th>Date</th><th>Recipients</th></tr></thead><tbody id="bc-logs"></tbody></table></div></div>
+        <div class="tw">
+          <div class="tw-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Broadcast ID</th>
+                  <th>Type</th>
+                  <th>Delivered</th>
+                  <th>Recalled</th>
+                  <th>Blocked</th>
+                  <th>Failed</th>
+                  <th>Total</th>
+                  <th>Date</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="bc-logs"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -701,7 +861,7 @@ function switchTab(t){
   if(t==='members') loadMemberTab();
   if(t==='keys') loadAccessKeys();
   if(t==='livechat') loadLiveChatEmbed();
-  if(t==='broadcast') loadBroadcastLogs();
+  if(t==='broadcast') { loadBroadcastLogs(); updateBcPreview(); }
   if(t==='aiconsole') $('ai-inp').focus();
   if(t==='db') loadDB();
   if(t==='tickets') fetchTickets();
@@ -976,6 +1136,174 @@ function showGroupMember(chatId, userId, userName, groupTitle){
   }).catch(function(){ c.innerHTML = '<p style="color:var(--muted)">Error loading messages</p>'; });
 }
 
+// ── Universal Broadcast & Recall Engine ──
+var currentBcMediaType = 'text';
+var currentModalBroadcastId = '';
+
+function setBcMediaType(type, el){
+  currentBcMediaType = type;
+  document.querySelectorAll('.bc-pill').forEach(function(p){ p.classList.remove('active'); });
+  if(el) el.classList.add('active');
+
+  var wrap = $('bc-media-input-wrap');
+  var lbl = $('bc-media-label');
+  var inp = $('bc-media-url');
+
+  if(type === 'text'){
+    wrap.style.display = 'none';
+  } else {
+    wrap.style.display = 'block';
+    if(type === 'photo'){
+      lbl.innerHTML = '🖼️ Direct Photo / Image URL';
+      inp.placeholder = 'https://example.com/banner.jpg';
+    } else if(type === 'video'){
+      lbl.innerHTML = '🎬 Direct Video (MP4) URL';
+      inp.placeholder = 'https://example.com/video.mp4';
+    } else if(type === 'animation'){
+      lbl.innerHTML = '🐱 Direct GIF / Animation URL';
+      inp.placeholder = 'https://example.com/animation.gif';
+    } else if(type === 'document'){
+      lbl.innerHTML = '📄 Direct Document / File URL';
+      inp.placeholder = 'https://example.com/document.pdf';
+    } else if(type === 'audio'){
+      lbl.innerHTML = '🎵 Direct Audio / Voice URL';
+      inp.placeholder = 'https://example.com/audio.mp3';
+    }
+  }
+  updateBcPreview();
+}
+
+function clearBcMedia(){
+  var inp = $('bc-media-url');
+  if(inp) inp.value = '';
+  updateBcPreview();
+}
+
+function insertTag(openTag, closeTag){
+  var ta = $('bc-msg');
+  if(!ta) return;
+  var start = ta.selectionStart || 0;
+  var end = ta.selectionEnd || 0;
+  var val = ta.value;
+  var selected = val.substring(start, end) || 'text';
+  var replacement = openTag + selected + closeTag;
+  ta.value = val.substring(0, start) + replacement + val.substring(end);
+  ta.focus();
+  ta.selectionStart = start + openTag.length;
+  ta.selectionEnd = start + openTag.length + selected.length;
+  updateBcPreview();
+}
+
+function insertLink(){
+  var url = prompt('Enter link URL (e.g. https://t.me/PawPawKitten_bot):', 'https://');
+  if(!url || url === 'https://') return;
+  var text = prompt('Enter clickable text for the link:', 'Click here');
+  if(!text) text = url;
+  insertTag('<a href="' + url + '">', text + '</a>');
+}
+
+function insertTemplate(type){
+  var ta = $('bc-msg');
+  if(!ta) return;
+  if(type === 'announcement'){
+    ta.value = '🚀 <b>MAJOR SYSTEM UPDATE RELEASE</b> 🌟\n━━━━━━━━━━━━━━━━━━━━━\n\n✨ <b>What\'s New:</b>\n• Ultra-fast AI responses & updated models\n• New sticker packs and creator tools\n• Enhanced group chat games & moderation\n\n👉 <i>Try the latest features right now!</i>';
+  } else if(type === 'features'){
+    ta.value = '🐱 <b>Paw Paw Bot Super Powers</b> 🐾\n━━━━━━━━━━━━━━━━━━━━━\n\n🎨 <b>Creative Tools:</b>\n• <code>/gen &lt;prompt&gt;</code> — AI Image Generation\n• <code>/txt &lt;text&gt;</code> — Custom Text Stickers\n• <code>/emoji &lt;text&gt;</code> — Emoji Stickers\n\n🎭 <b>Group Fun:</b>\n• <code>/roast</code> — Savage AI Roasts\n• <code>/vibe</code> — Chat Vibe Analysis\n• <code>/quote</code> — Quotly Card Maker\n\n📢 <i>Add me to your groups for maximum fun!</i>';
+  }
+  updateBcPreview();
+}
+
+function updateBcPreview(){
+  var rawMsg = ($('bc-msg') ? $('bc-msg').value : '') || '';
+  var target = ($('bc-target') ? $('bc-target').value : 'all');
+  var mediaUrl = ($('bc-media-url') ? $('bc-media-url').value.trim() : '');
+  var btnText = ($('bc-btn-text') ? $('bc-btn-text').value.trim() : '');
+  var btnUrl = ($('bc-btn-url') ? $('bc-btn-url').value.trim() : '');
+
+  // Character Counter
+  if($('bc-char-count')) $('bc-char-count').textContent = rawMsg.length + ' chars';
+
+  // Target Badge in Simulator
+  var badge = $('bc-sim-target-badge');
+  if(badge){
+    if(target === 'all'){ badge.className = 'badge badge-g'; badge.textContent = '🌐 All (DMs + Groups)'; }
+    else if(target === 'users'){ badge.className = 'badge badge-y'; badge.textContent = '👤 DMs Only'; }
+    else if(target === 'groups'){ badge.className = 'badge badge-y'; badge.textContent = '👥 Groups Only'; }
+  }
+
+  // Time in preview
+  if($('tg-time-prev')){
+    var now = new Date();
+    $('tg-time-prev').textContent = now.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+  }
+
+  // Render HTML in preview box
+  var captionPrev = $('tg-caption-prev');
+  if(captionPrev){
+    if(!rawMsg && !mediaUrl){
+      captionPrev.innerHTML = '<span style="color:#8ba2b5;font-style:italic">Your broadcast message preview will appear here in real-time...</span>';
+    } else {
+      // Safe rendering of allowed HTML tags
+      var sanitized = rawMsg
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/&lt;b&gt;(.*?)&lt;\/b&gt;/gis, '<b>$1</b>')
+        .replace(/&lt;strong&gt;(.*?)&lt;\/strong&gt;/gis, '<strong>$1</strong>')
+        .replace(/&lt;i&gt;(.*?)&lt;\/i&gt;/gis, '<i>$1</i>')
+        .replace(/&lt;em&gt;(.*?)&lt;\/em&gt;/gis, '<em>$1</em>')
+        .replace(/&lt;u&gt;(.*?)&lt;\/u&gt;/gis, '<u>$1</u>')
+        .replace(/&lt;s&gt;(.*?)&lt;\/s&gt;/gis, '<s>$1</s>')
+        .replace(/&lt;strike&gt;(.*?)&lt;\/strike&gt;/gis, '<s>$1</s>')
+        .replace(/&lt;code&gt;(.*?)&lt;\/code&gt;/gis, '<code style="background:rgba(0,0,0,.35);padding:1px 5px;border-radius:4px;color:#ff79c6;font-family:monospace">$1</code>')
+        .replace(/&lt;tg-spoiler&gt;(.*?)&lt;\/tg-spoiler&gt;/gis, '<span style="background:#444;color:transparent;border-radius:4px;padding:0 4px;cursor:pointer" title="Spoiler" onclick="this.style.color=\'#fff\'">$1</span>')
+        .replace(/&lt;a\s+href=["'](.*?)["']&gt;(.*?)&lt;\/a&gt;/gis, '<a href="$1" target="_blank" style="color:#50fa7b;text-decoration:underline">$2</a>');
+
+      captionPrev.innerHTML = sanitized || '';
+    }
+  }
+
+  // Media Previews
+  var imgPrev = $('tg-img-prev');
+  var vidPrev = $('tg-vid-prev');
+  var docPrev = $('tg-doc-prev');
+
+  if(imgPrev) imgPrev.style.display = 'none';
+  if(vidPrev) vidPrev.style.display = 'none';
+  if(docPrev) docPrev.style.display = 'none';
+
+  if(mediaUrl){
+    if(currentBcMediaType === 'photo' || currentBcMediaType === 'animation'){
+      if(imgPrev){
+        imgPrev.src = mediaUrl;
+        imgPrev.style.display = 'block';
+      }
+    } else if(currentBcMediaType === 'video'){
+      if(vidPrev){
+        vidPrev.src = mediaUrl;
+        vidPrev.style.display = 'block';
+      }
+    } else if(currentBcMediaType === 'document' || currentBcMediaType === 'audio'){
+      if(docPrev){
+        docPrev.textContent = (currentBcMediaType === 'document' ? '📄 Document File: ' : '🎵 Audio Track: ') + mediaUrl.substring(mediaUrl.lastIndexOf('/') + 1);
+        docPrev.style.display = 'block';
+      }
+    }
+  }
+
+  // Inline Button Preview
+  var btnPrev = $('tg-btn-prev');
+  if(btnPrev){
+    if(btnText && btnUrl){
+      btnPrev.textContent = btnText;
+      btnPrev.href = btnUrl;
+      btnPrev.style.display = 'block';
+    } else {
+      btnPrev.style.display = 'none';
+    }
+  }
+}
+
 function loadBroadcastLogs(){
   fetch('/api/admin/broadcast-logs?key='+KEY).then(function(r){ return r.json(); }).then(function(d){
     bcLogs = d.broadcasts || []; renderBcLogs();
@@ -985,19 +1313,32 @@ function loadBroadcastLogs(){
 function renderBcLogs(){
   var h = '';
   bcLogs.forEach(function(b){
-    h += '<tr><td style="font-family:monospace;font-size:.76rem">' + esc(b.broadcast_id) + '</td>' +
-      '<td><span style="color:var(--mint);font-weight:700">' + b.delivered + '</span></td>' +
-      '<td><span style="color:var(--gold);font-weight:700">' + b.blocked + '</span></td>' +
-      '<td><span style="color:#ff0044;font-weight:700">' + b.failed + '</span></td>' +
-      '<td>' + b.total + '</td>' +
-      '<td style="font-size:.78rem">' + (b.started_at ? new Date(b.started_at).toLocaleString() : '') + '</td>' +
-      '<td><button class="btn btn-s btn-c" style="padding:2px 8px;font-size:.7rem" onclick="showBroadcastRecipients(\'' + esc(b.broadcast_id) + '\')">🔍 View Users</button></td>' +
+    var mediaTypeStr = b.media_type ? b.media_type.toUpperCase() : 'TEXT';
+    var typeBadge = '<span class="badge" style="background:rgba(255,121,198,.12);color:var(--pink);border:1px solid rgba(255,121,198,.3);font-size:.68rem">' + esc(mediaTypeStr) + '</span>';
+    var recalledCount = b.deleted || 0;
+    var recalledBadge = recalledCount > 0
+      ? '<span style="color:#ff6677;font-weight:700">' + recalledCount + '</span>'
+      : '<span style="color:var(--muted)">0</span>';
+
+    h += '<tr><td style="font-family:monospace;font-size:.76rem;color:var(--cyan)">' + esc(b.broadcast_id) + '</td>' +
+      '<td>' + typeBadge + '</td>' +
+      '<td><span style="color:var(--mint);font-weight:700">' + (b.delivered || 0) + '</span></td>' +
+      '<td>' + recalledBadge + '</td>' +
+      '<td><span style="color:var(--gold);font-weight:700">' + (b.blocked || 0) + '</span></td>' +
+      '<td><span style="color:#ff0044;font-weight:700">' + (b.failed || 0) + '</span></td>' +
+      '<td><b>' + (b.total || 0) + '</b></td>' +
+      '<td style="font-size:.76rem;color:var(--muted)">' + (b.started_at ? new Date(b.started_at).toLocaleString() : '—') + '</td>' +
+      '<td><div style="display:flex;gap:4px;flex-wrap:nowrap">' +
+      '<button class="btn btn-s btn-c" style="padding:2px 8px;font-size:.7rem" onclick="showBroadcastRecipients(\'' + esc(b.broadcast_id) + '\')">🔍 View</button>' +
+      '<button class="btn btn-s" style="background:#ff0044;border-color:#ff0044;padding:2px 8px;font-size:.7rem" onclick="deleteBroadcast(\'' + esc(b.broadcast_id) + '\')">🗑️ Recall</button>' +
+      '</div></td>' +
       '</tr>';
   });
-  $('bc-logs').innerHTML = h || '<tr><td colspan="7" style="color:var(--muted);text-align:center;padding:1rem">No broadcasts yet</td></tr>';
+  $('bc-logs').innerHTML = h || '<tr><td colspan="9" style="color:var(--muted);text-align:center;padding:1.5rem">No broadcasts recorded yet</td></tr>';
 }
 
 function showBroadcastRecipients(broadcastId){
+  currentModalBroadcastId = broadcastId;
   var c = $('bc-modal-content');
   c.innerHTML = '<div class="loading">Loading recipient logs for ' + esc(broadcastId) + '...</div>';
   $('bc-modal-title').textContent = '📢 Broadcast Recipients (' + broadcastId + ')';
@@ -1009,27 +1350,33 @@ function showBroadcastRecipients(broadcastId){
       c.innerHTML = '<p style="color:var(--muted);padding:1rem;text-align:center">No recipient details recorded for this broadcast</p>';
       return;
     }
-    var delivered = 0, blocked = 0, failed = 0;
+    var delivered = 0, deleted = 0, blocked = 0, failed = 0;
     logs.forEach(function(l){
       if(l.status === 'delivered') delivered++;
+      else if(l.status === 'deleted') deleted++;
       else if(l.status === 'blocked') blocked++;
       else failed++;
     });
 
-    $('bc-modal-stats').innerHTML = 'Total Recipients: <b>' + logs.length + '</b> | Delivered: <span style="color:var(--mint);font-weight:700">' + delivered + '</span> | Blocked: <span style="color:var(--gold);font-weight:700">' + blocked + '</span> | Failed: <span style="color:#ff0044;font-weight:700">' + failed + '</span>';
+    $('bc-modal-stats').innerHTML = 'Total Recipients: <b>' + logs.length + '</b> | Delivered: <span style="color:var(--mint);font-weight:700">' + delivered + '</span> | Recalled: <span style="color:#ff6677;font-weight:700">' + deleted + '</span> | Blocked: <span style="color:var(--gold);font-weight:700">' + blocked + '</span> | Failed: <span style="color:#ff0044;font-weight:700">' + failed + '</span>';
 
-    var html = '<div class="tw"><table style="min-width:100%;font-size:.78rem"><thead><tr><th>User / Group</th><th>Username</th><th>Telegram ID</th><th>Status</th><th>Time</th></tr></thead><tbody>';
+    var html = '<div class="tw"><table style="min-width:100%;font-size:.78rem"><thead><tr><th>User / Group</th><th>Username</th><th>Telegram ID</th><th>Msg ID</th><th>Status</th><th>Time</th></tr></thead><tbody>';
     logs.forEach(function(l){
-      var isDelivered = (l.status === 'delivered');
-      var isBlocked = (l.status === 'blocked');
-      var statusBadge = isDelivered ? '<span class="badge badge-g">✅ Delivered</span>' : (isBlocked ? '<span class="badge badge-y">🛑 Blocked</span>' : '<span class="badge badge-r">❌ Failed</span>');
+      var statusBadge = '';
+      if(l.status === 'delivered') statusBadge = '<span class="badge badge-g">✅ Delivered</span>';
+      else if(l.status === 'deleted') statusBadge = '<span class="badge badge-del">🗑️ Recalled</span>';
+      else if(l.status === 'blocked') statusBadge = '<span class="badge badge-y">🛑 Blocked</span>';
+      else statusBadge = '<span class="badge badge-r">❌ Failed</span>';
+
       var nameStr = l.first_name || (l.telegram_id < 0 ? 'Group Chat' : 'User');
       var userStr = l.username ? '@' + l.username : '—';
+      var msgIdStr = l.message_id ? '#' + l.message_id : '—';
       var timeStr = l.created_at ? new Date(l.created_at).toLocaleTimeString() : '—';
 
       html += '<tr><td><b style="color:var(--cyan)">' + esc(nameStr) + '</b></td>' +
         '<td style="color:var(--gold)">' + esc(userStr) + '</td>' +
         '<td><code style="color:var(--pink)">' + l.telegram_id + '</code></td>' +
+        '<td><code style="color:var(--mint);font-size:.72rem">' + msgIdStr + '</code></td>' +
         '<td>' + statusBadge + '</td>' +
         '<td style="font-size:.72rem;color:var(--muted)">' + timeStr + '</td></tr>';
     });
@@ -1038,23 +1385,111 @@ function showBroadcastRecipients(broadcastId){
   }).catch(function(){ c.innerHTML = '<p style="color:var(--muted);padding:1rem;text-align:center">Error loading recipient logs</p>'; });
 }
 
-function sendBroadcast(){
-  var msg = $('bc-msg').value.trim(), target = $('bc-target').value;
-  if(!msg) return alert('Enter a message!');
-  var btn = $('bc-send-btn'); btn.disabled = true; btn.textContent = '⏳ Sending...';
-  fetch('/api/admin/broadcast-trigger?key='+KEY, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ message:msg, target:target }) })
-    .then(function(r){ return r.json(); }).then(function(d){
-      btn.disabled = false; btn.innerHTML = '📢 Send Broadcast';
-      if(d.success){
-        var html = '<div class="c" style="margin-top:.5rem"><b>✅ Broadcast Complete</b><br>Delivered: <span style="color:var(--mint);font-weight:700">' + d.successCount + '</span> | Failed: <span style="color:#ff0044;font-weight:700">' + d.failCount + '</span> | Blocked: <span style="color:var(--gold);font-weight:700">' + d.blockedCount + '</span> | Total: ' + d.totalCount;
-        if(d.broadcastId){
-          html += '<br><button class="btn btn-s btn-c" style="margin-top:.4rem;padding:3px 10px;font-size:.76rem" onclick="showBroadcastRecipients(\'' + esc(d.broadcastId) + '\')">🔍 View Delivered Users List</button>';
-        }
-        html += '</div>';
-        $('bc-result').innerHTML = html;
-      } else $('bc-result').innerHTML = '<div style="color:#ff0044">Error: ' + d.error + '</div>';
+function recallCurrentModalBroadcast(){
+  if(!currentModalBroadcastId) return;
+  deleteBroadcast(currentModalBroadcastId);
+}
+
+function deleteBroadcast(broadcastId){
+  if(!confirm('⚠️ ARE YOU SURE?\n\nThis will DELETE / RECALL broadcast [' + broadcastId + '] from EVERY recipient\'s DM and group chat!')) {
+    return;
+  }
+
+  var btn = $('bc-modal-recall-btn');
+  if(btn) { btn.disabled = true; btn.textContent = '⏳ Deleting...'; }
+
+  fetch('/api/admin/broadcast-delete?key='+KEY, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ broadcastId: broadcastId })
+  })
+  .then(function(r){ return r.json(); })
+  .then(function(d){
+    if(btn) { btn.disabled = false; btn.textContent = '🗑️ Recall / Delete From All'; }
+    if(d.success){
+      alert('✅ Broadcast Recalled Successfully!\n\nDeleted: ' + d.deletedCount + ' messages\nFailed: ' + d.failedCount + '\nTotal Processed: ' + d.totalCount);
       loadBroadcastLogs();
-    }).catch(function(){ btn.disabled = false; btn.innerHTML = '📢 Send Broadcast'; $('bc-result').innerHTML = '<div style="color:#ff0044">Network error</div>'; });
+      if($('bc-modal').style.display === 'flex'){
+        showBroadcastRecipients(broadcastId);
+      }
+    } else {
+      alert('❌ Failed to recall broadcast: ' + (d.error || 'Unknown error'));
+    }
+  })
+  .catch(function(err){
+    if(btn) { btn.disabled = false; btn.textContent = '🗑️ Recall / Delete From All'; }
+    alert('❌ Network error while recalling broadcast: ' + err.message);
+  });
+}
+
+function sendBroadcast(){
+  var msg = ($('bc-msg') ? $('bc-msg').value.trim() : '');
+  var target = ($('bc-target') ? $('bc-target').value : 'all');
+  var mediaUrl = ($('bc-media-url') ? $('bc-media-url').value.trim() : '');
+  var btnText = ($('bc-btn-text') ? $('bc-btn-text').value.trim() : '');
+  var btnUrl = ($('bc-btn-url') ? $('bc-btn-url').value.trim() : '');
+  var pinMessage = ($('bc-pin-msg') ? $('bc-pin-msg').checked : false);
+
+  if(!msg && !mediaUrl){
+    return alert('Please enter a broadcast message or direct media URL!');
+  }
+
+  if(currentBcMediaType !== 'text' && !mediaUrl){
+    return alert('Please provide a valid HTTPS Media URL for the selected media type!');
+  }
+
+  var targetName = (target === 'all' ? 'ALL Users + Groups (DMs & GCs)' : (target === 'users' ? 'User DMs Only' : 'Group Chats Only'));
+  if(!confirm('📢 CONFIRM BROADCAST\n\nDestination: ' + targetName + '\nMedia: ' + currentBcMediaType.toUpperCase() + '\n\nDo you want to dispatch this broadcast now?')){
+    return;
+  }
+
+  var btn = $('bc-send-btn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Dispatching Broadcast across Telegram...';
+
+  fetch('/api/admin/broadcast-trigger?key='+KEY, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message: msg,
+      target: target,
+      mediaType: currentBcMediaType,
+      mediaUrl: mediaUrl || undefined,
+      buttonText: btnText || undefined,
+      buttonUrl: btnUrl || undefined,
+      pinMessage: pinMessage
+    })
+  })
+  .then(function(r){ return r.json(); })
+  .then(function(d){
+    btn.disabled = false;
+    btn.innerHTML = '📢 Dispatch Broadcast Now';
+    if(d.success){
+      var html = '<div class="c" style="margin-top:.5rem;border:1px solid var(--mint);background:rgba(80,250,123,.05)">' +
+        '<b style="color:var(--mint)">✅ Broadcast Dispatch Complete!</b><br>' +
+        'Delivered: <span style="color:var(--mint);font-weight:700">' + d.successCount + '</span> | ' +
+        'Failed: <span style="color:#ff0044;font-weight:700">' + d.failCount + '</span> | ' +
+        'Blocked: <span style="color:var(--gold);font-weight:700">' + d.blockedCount + '</span> | ' +
+        'Total: <b>' + d.totalCount + '</b>';
+
+      if(d.broadcastId){
+        html += '<div style="display:flex;gap:.5rem;margin-top:.6rem;flex-wrap:wrap">' +
+          '<button class="btn btn-s btn-c" style="padding:3px 10px;font-size:.76rem" onclick="showBroadcastRecipients(\'' + esc(d.broadcastId) + '\')">🔍 View Delivered Users List</button>' +
+          '<button class="btn btn-s" style="background:#ff0044;border-color:#ff0044;padding:3px 10px;font-size:.76rem" onclick="deleteBroadcast(\'' + esc(d.broadcastId) + '\')">🗑️ Recall / Delete Broadcast</button>' +
+          '</div>';
+      }
+      html += '</div>';
+      $('bc-result').innerHTML = html;
+    } else {
+      $('bc-result').innerHTML = '<div class="c" style="color:#ff0044;border:1px solid #ff0044;margin-top:.5rem">❌ Error: ' + esc(d.error || 'Failed to dispatch') + '</div>';
+    }
+    loadBroadcastLogs();
+  })
+  .catch(function(err){
+    btn.disabled = false;
+    btn.innerHTML = '📢 Dispatch Broadcast Now';
+    $('bc-result').innerHTML = '<div class="c" style="color:#ff0044;border:1px solid #ff0044;margin-top:.5rem">❌ Network error: ' + esc(err.message || 'Unknown network error') + '</div>';
+  });
 }
 
 function toggleBot(){

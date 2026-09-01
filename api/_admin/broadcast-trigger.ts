@@ -1,7 +1,7 @@
 import { VercelRequest, VercelResponse } from "@vercel/node";
 import { sql, initDB } from "../../src/db/index.js";
 import { BOT_TOKEN } from "../../src/config.js";
-import { Bot } from "grammy";
+import { Bot, InlineKeyboard } from "grammy";
 
 let dbReady = false;
 const bot = new Bot(BOT_TOKEN);
@@ -16,9 +16,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(401).json({ error: "Unauthorized" });
   }
 
-  const { message, target } = req.body;
-  if (!message || !target) {
-    return res.status(400).json({ error: "Missing parameter message or target" });
+  const { message, target, mediaType = "text", mediaUrl, buttonText, buttonUrl, pinMessage } = req.body;
+  if ((!message && !mediaUrl) || !target) {
+    return res.status(400).json({ error: "Missing required parameter message/mediaUrl or target" });
   }
 
   if (!dbReady) {
@@ -77,6 +77,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ success: true, successCount: 0, failCount: 0, blockedCount: 0, totalCount: 0, deliveredGroups: [], message: "No targets found" });
     }
 
+    // Build optional inline keyboard
+    let replyMarkup: InlineKeyboard | undefined;
+    if (buttonText && buttonUrl && buttonUrl.startsWith("http")) {
+      replyMarkup = new InlineKeyboard().url(buttonText.trim(), buttonUrl.trim());
+    }
+
     const broadcastId = `web_bc_${Date.now()}`;
     let successCount = 0;
     let failCount = 0;
@@ -85,7 +91,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const startTime = Date.now();
     const maxExecutionTime = 280000; // Allow up to 4.5 minutes on Vercel maxDuration 300
-    
+    const captionSnippet = (message || mediaUrl || "").substring(0, 150);
+
     for (const t of targets) {
       if (Date.now() - startTime > maxExecutionTime) {
         console.warn(`[BROADCAST] Approaching timeout threshold. Sent ${successCount}/${targets.length}`);
@@ -93,26 +100,53 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       const targetId = Number(t.telegram_id);
-      let sent = false;
+      let sentMsgId: number | null = null;
       let lastError = "";
+
+      // Helper for dispatching based on mediaType with format fallbacks
+      const dispatchMessage = async (parseMode?: "HTML" | "Markdown") => {
+        const extra: any = { reply_markup: replyMarkup };
+        if (parseMode) extra.parse_mode = parseMode;
+
+        if (mediaType === "photo" && mediaUrl) {
+          if (message) extra.caption = message;
+          return await bot.api.sendPhoto(targetId, mediaUrl, extra);
+        } else if (mediaType === "video" && mediaUrl) {
+          if (message) extra.caption = message;
+          return await bot.api.sendVideo(targetId, mediaUrl, extra);
+        } else if (mediaType === "animation" && mediaUrl) {
+          if (message) extra.caption = message;
+          return await bot.api.sendAnimation(targetId, mediaUrl, extra);
+        } else if (mediaType === "document" && mediaUrl) {
+          if (message) extra.caption = message;
+          return await bot.api.sendDocument(targetId, mediaUrl, extra);
+        } else if (mediaType === "audio" && mediaUrl) {
+          if (message) extra.caption = message;
+          return await bot.api.sendAudio(targetId, mediaUrl, extra);
+        } else {
+          // Text message
+          extra.link_preview_options = { is_disabled: false };
+          return await bot.api.sendMessage(targetId, message || mediaUrl || "📢 Broadcast", extra);
+        }
+      };
 
       // 1. Try sending with HTML formatting
       try {
-        await bot.api.sendMessage(targetId, message, { parse_mode: "HTML" });
-        sent = true;
+        const resMsg = await dispatchMessage("HTML");
+        sentMsgId = resMsg.message_id;
       } catch (e1: any) {
         lastError = e1.message || String(e1);
         // If error is formatting entity related, try Markdown
-        if (lastError.includes("entity") || lastError.includes("parse") || lastError.includes("tag")) {
+        if (lastError.includes("entity") || lastError.includes("parse") || lastError.includes("tag") || lastError.includes("can't parse")) {
           try {
-            await bot.api.sendMessage(targetId, message, { parse_mode: "Markdown" });
-            sent = true;
+            const resMsg = await dispatchMessage("Markdown");
+            sentMsgId = resMsg.message_id;
           } catch (e2: any) {
             lastError = e2.message || String(e2);
-            // If Markdown also fails, try plain text
+            // If Markdown also fails, try plain text without parse_mode
             try {
-              await bot.api.sendMessage(targetId, message);
-              sent = true;
+              const resMsg = await dispatchMessage(undefined);
+              sentMsgId = resMsg.message_id;
             } catch (e3: any) {
               lastError = e3.message || String(e3);
             }
@@ -120,22 +154,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
       }
 
-      if (sent) {
+      if (sentMsgId !== null) {
         successCount++;
         if (targetId < 0) {
           deliveredGroups.push({ id: t.telegram_id, title: t.first_name || "Group Chat" });
         }
+
+        // Optional message pinning
+        if (pinMessage && targetId < 0) {
+          bot.api.pinChatMessage(targetId, sentMsgId, { disable_notification: true }).catch(() => {});
+        }
+
         sql`
-          INSERT INTO broadcast_logs (broadcast_id, telegram_id, first_name, username, status, error_reason)
-          VALUES (${broadcastId}, ${targetId}, ${t.first_name}, ${t.username}, 'delivered', null)
+          INSERT INTO broadcast_logs (broadcast_id, telegram_id, first_name, username, status, error_reason, message_id, media_type, caption)
+          VALUES (${broadcastId}, ${targetId}, ${t.first_name}, ${t.username}, 'delivered', null, ${sentMsgId}, ${mediaType}, ${captionSnippet})
         `.catch(() => {});
       } else {
         const errorMsg = lastError || "Unknown error";
         if (errorMsg.includes("bot was blocked") || errorMsg.includes("user is deactivated") || errorMsg.includes("chat not found")) {
           blockedCount++;
           sql`
-            INSERT INTO broadcast_logs (broadcast_id, telegram_id, first_name, username, status, error_reason)
-            VALUES (${broadcastId}, ${targetId}, ${t.first_name}, ${t.username}, 'blocked', ${errorMsg.substring(0, 200)})
+            INSERT INTO broadcast_logs (broadcast_id, telegram_id, first_name, username, status, error_reason, message_id, media_type, caption)
+            VALUES (${broadcastId}, ${targetId}, ${t.first_name}, ${t.username}, 'blocked', ${errorMsg.substring(0, 200)}, null, ${mediaType}, ${captionSnippet})
           `.catch(() => {});
           if (targetId > 0) {
             sql`
@@ -145,8 +185,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         } else {
           failCount++;
           sql`
-            INSERT INTO broadcast_logs (broadcast_id, telegram_id, first_name, username, status, error_reason)
-            VALUES (${broadcastId}, ${targetId}, ${t.first_name}, ${t.username}, 'failed', ${errorMsg.substring(0, 200)})
+            INSERT INTO broadcast_logs (broadcast_id, telegram_id, first_name, username, status, error_reason, message_id, media_type, caption)
+            VALUES (${broadcastId}, ${targetId}, ${t.first_name}, ${t.username}, 'failed', ${errorMsg.substring(0, 200)}, null, ${mediaType}, ${captionSnippet})
           `.catch(() => {});
         }
 

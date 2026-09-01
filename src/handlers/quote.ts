@@ -4,6 +4,7 @@ import { generateQuoteCard } from "../services/quote-card.js";
 import { BOT_TOKEN } from "../config.js";
 import { sql } from "../db/index.js";
 import { getLangForContext } from "../utils/i18n.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 // ═══════════════════════════════════════
 //  /quote — Elegant Quote Sticker
@@ -35,7 +36,8 @@ export async function quoteHandler(ctx: Context) {
   }
 
   if (!text) {
-    await ctx.reply(
+    await replyEphemeral(
+      ctx,
       `💬 QUOTE STICKER\n` +
       `━━━━━━━━━━━━━━━━━━━━━\n\n` +
       `Usage:\n` +

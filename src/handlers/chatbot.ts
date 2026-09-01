@@ -26,11 +26,14 @@ import { isGameMessage, isGameText } from "../utils/game-filter.js";
 const OWNER_ID = 8703900525;
 
 const aiProviders = [
+  PROVIDERS.sambanova("Meta-Llama-3.3-70B-Instruct"),
+  PROVIDERS.cerebras(),
+  PROVIDERS.groq("llama-3.1-8b-instant"),
+  PROVIDERS.gemini("gemini-2.0-flash"),
+  PROVIDERS.sambanova("Meta-Llama-3.1-8B-Instruct"),
   PROVIDERS.groq("llama-3.3-70b-versatile"),
   PROVIDERS.cloudflare(),
-  PROVIDERS.gemini("gemini-2.0-flash"),
   PROVIDERS.mistral("mistral-small-latest"),
-  PROVIDERS.cerebras(),
 ];
 
 const TRIGGER_REGEX = /\b(paw\s?paw|paw|kitten\s?bot|cat\s?bot|meow\s?bot)\b/i;

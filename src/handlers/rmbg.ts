@@ -2,6 +2,7 @@ import { Context, InputFile } from "grammy";
 import { removeBackground } from "../services/bg-remover.js";
 import { getMediaBuffer } from "../utils/media-buffer.js";
 import { getLangForContext } from "../utils/i18n.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 export async function rmbgHandler(ctx: Context) {
   const msg = ctx.message;
@@ -24,7 +25,8 @@ export async function rmbgHandler(ctx: Context) {
 
   const mediaBuffer = await getMediaBuffer(ctx);
   if (!mediaBuffer) {
-    await ctx.reply(
+    await replyEphemeral(
+      ctx,
       `✂️ *AI BACKGROUND REMOVER*\n` +
       `━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
       (lang === "en"

@@ -1,6 +1,7 @@
 import { Context, InputFile } from "grammy";
 import { convertToVideoSticker } from "../services/video-sticker.js";
 import { getLangForContext } from "../utils/i18n.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 export async function gifHandler(ctx: Context) {
   const query = ctx.message?.text?.replace(/^\/gif\s*/i, "").trim();
@@ -8,7 +9,8 @@ export async function gifHandler(ctx: Context) {
   const lang = await getLangForContext(ctx);
 
   if (!query) {
-    await ctx.reply(
+    await replyEphemeral(
+      ctx,
       `🎬 ANIMATED GIF STICKER 🐾\n` +
       `━━━━━━━━━━━━━━━━━━━━━\n\n` +
       `Usage: /gif <search term / prompt>\n\n` +

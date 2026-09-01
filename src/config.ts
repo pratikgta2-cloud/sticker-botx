@@ -27,6 +27,7 @@ export const HF_API_KEY = (process.env.HF_API_KEY || "").trim();
 export const OPENROUTER_API_KEY = (process.env.OPENROUTER_API_KEY || "").trim();
 export const CLOUDFLARE_API_KEY = (process.env.CLOUDFLARE_API_KEY || "").trim();
 export const CLOUDFLARE_ACCOUNT_ID = (process.env.CLOUDFLARE_ACCOUNT_ID || "").trim();
+export const SAMBANOVA_API_KEY = (process.env.SAMBANOVA_API_KEY || "6616565d-3cc8-47ad-8f78-07a58b9534dc").trim();
 export const VERCEL_TOKEN = (process.env.VERCEL_TOKEN || "vcp_27nfSVdiUYqZ1QgGXyCEZiU2Li4VTg4h4BZoY8V768KBdU91xx0mQ8br").trim();
 
 export const BLOCKED_UNREG_USER_IDS = [8203674624];
