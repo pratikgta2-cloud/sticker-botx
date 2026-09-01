@@ -8,6 +8,8 @@ import consolidateStyleHandler from "./consolidate-style.js";
 import fetchGroupLinkHandler from "./fetch-group-link.js";
 import liveChatHandler from "./live-chat.js";
 import logsHandler from "./logs.js";
+import mediaProxyHandler from "./media-proxy.js";
+import mediaUploadHandler from "./media-upload.js";
 import memberManageHandler from "./member-manage.js";
 import statsHandler from "./stats.js";
 import syncBlocksHandler from "./sync-blocks.js";
@@ -25,6 +27,8 @@ const routes: Record<string, (req: VercelRequest, res: VercelResponse) => any> =
   "fetch-group-link": fetchGroupLinkHandler,
   "live-chat": liveChatHandler,
   "logs": logsHandler,
+  "media-proxy": mediaProxyHandler,
+  "media-upload": mediaUploadHandler,
   "member-manage": memberManageHandler,
   "stats": statsHandler,
   "sync-blocks": syncBlocksHandler,

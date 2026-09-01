@@ -16,9 +16,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(401).json({ error: "Unauthorized" });
   }
 
-  const { message, target, mediaType = "text", mediaUrl, buttonText, buttonUrl, pinMessage } = req.body;
-  if ((!message && !mediaUrl) || !target) {
-    return res.status(400).json({ error: "Missing required parameter message/mediaUrl or target" });
+  const { message, target, mediaType = "text", mediaUrl, mediaUrls, buttonText, buttonUrl, pinMessage } = req.body;
+  
+  // Normalize media URLs list
+  let urls: string[] = [];
+  if (Array.isArray(mediaUrls) && mediaUrls.length > 0) {
+    urls = mediaUrls.map(u => String(u).trim()).filter(Boolean);
+  } else if (mediaUrl) {
+    urls = String(mediaUrl).split(/[\n,]+/).map(u => u.trim()).filter(Boolean);
+  }
+
+  if (!message && urls.length === 0 && !mediaUrl) {
+    return res.status(400).json({ error: "Missing required parameter message or media attachment" });
+  }
+  if (!target) {
+    return res.status(400).json({ error: "Missing required parameter target" });
   }
 
   if (!dbReady) {
@@ -77,7 +89,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ success: true, successCount: 0, failCount: 0, blockedCount: 0, totalCount: 0, deliveredGroups: [], message: "No targets found" });
     }
 
-    // Build optional inline keyboard
+    // Build optional inline keyboard (Note: Telegram inline buttons work on single media/text messages)
     let replyMarkup: InlineKeyboard | undefined;
     if (buttonText && buttonUrl && buttonUrl.startsWith("http")) {
       replyMarkup = new InlineKeyboard().url(buttonText.trim(), buttonUrl.trim());
@@ -90,8 +102,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const deliveredGroups: { id: string; title: string }[] = [];
 
     const startTime = Date.now();
-    const maxExecutionTime = 280000; // Allow up to 4.5 minutes on Vercel maxDuration 300
-    const captionSnippet = (message || mediaUrl || "").substring(0, 150);
+    const maxExecutionTime = 280000; // 4.5 minutes
+    const captionSnippet = (message || urls[0] || mediaUrl || "").substring(0, 150);
+    const isMultiAlbum = urls.length > 1;
 
     for (const t of targets) {
       if (Date.now() - startTime > maxExecutionTime) {
@@ -100,53 +113,71 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       const targetId = Number(t.telegram_id);
-      let sentMsgId: number | null = null;
+      let sentMsgIds: number[] = [];
       let lastError = "";
 
       // Helper for dispatching based on mediaType with format fallbacks
       const dispatchMessage = async (parseMode?: "HTML" | "Markdown") => {
+        // Multi-image album broadcasting
+        if (isMultiAlbum) {
+          const mediaGroup: any = urls.slice(0, 10).map((url, idx) => ({
+            type: (mediaType === "video" ? "video" : "photo"),
+            media: url,
+            caption: idx === 0 && message ? message : undefined,
+            parse_mode: idx === 0 && message && parseMode ? parseMode : undefined,
+          }));
+          const sentGroup = await bot.api.sendMediaGroup(targetId, mediaGroup);
+          return sentGroup.map(m => m.message_id);
+        }
+
+        // Single media or text dispatch
         const extra: any = { reply_markup: replyMarkup };
         if (parseMode) extra.parse_mode = parseMode;
 
-        if (mediaType === "photo" && mediaUrl) {
+        const singleUrl = urls[0] || mediaUrl;
+
+        if ((mediaType === "photo" || mediaType === "album") && singleUrl) {
           if (message) extra.caption = message;
-          return await bot.api.sendPhoto(targetId, mediaUrl, extra);
-        } else if (mediaType === "video" && mediaUrl) {
+          const sent = await bot.api.sendPhoto(targetId, singleUrl, extra);
+          return [sent.message_id];
+        } else if (mediaType === "video" && singleUrl) {
           if (message) extra.caption = message;
-          return await bot.api.sendVideo(targetId, mediaUrl, extra);
-        } else if (mediaType === "animation" && mediaUrl) {
+          const sent = await bot.api.sendVideo(targetId, singleUrl, extra);
+          return [sent.message_id];
+        } else if (mediaType === "animation" && singleUrl) {
           if (message) extra.caption = message;
-          return await bot.api.sendAnimation(targetId, mediaUrl, extra);
-        } else if (mediaType === "document" && mediaUrl) {
+          const sent = await bot.api.sendAnimation(targetId, singleUrl, extra);
+          return [sent.message_id];
+        } else if (mediaType === "document" && singleUrl) {
           if (message) extra.caption = message;
-          return await bot.api.sendDocument(targetId, mediaUrl, extra);
-        } else if (mediaType === "audio" && mediaUrl) {
+          const sent = await bot.api.sendDocument(targetId, singleUrl, extra);
+          return [sent.message_id];
+        } else if (mediaType === "audio" && singleUrl) {
           if (message) extra.caption = message;
-          return await bot.api.sendAudio(targetId, mediaUrl, extra);
+          const sent = await bot.api.sendAudio(targetId, singleUrl, extra);
+          return [sent.message_id];
         } else {
           // Text message
           extra.link_preview_options = { is_disabled: false };
-          return await bot.api.sendMessage(targetId, message || mediaUrl || "📢 Broadcast", extra);
+          const sent = await bot.api.sendMessage(targetId, message || singleUrl || "📢 Broadcast", extra);
+          return [sent.message_id];
         }
       };
 
       // 1. Try sending with HTML formatting
       try {
-        const resMsg = await dispatchMessage("HTML");
-        sentMsgId = resMsg.message_id;
+        sentMsgIds = await dispatchMessage("HTML");
       } catch (e1: any) {
         lastError = e1.message || String(e1);
         // If error is formatting entity related, try Markdown
         if (lastError.includes("entity") || lastError.includes("parse") || lastError.includes("tag") || lastError.includes("can't parse")) {
           try {
-            const resMsg = await dispatchMessage("Markdown");
-            sentMsgId = resMsg.message_id;
+            sentMsgIds = await dispatchMessage("Markdown");
           } catch (e2: any) {
             lastError = e2.message || String(e2);
             // If Markdown also fails, try plain text without parse_mode
             try {
-              const resMsg = await dispatchMessage(undefined);
-              sentMsgId = resMsg.message_id;
+              sentMsgIds = await dispatchMessage(undefined);
             } catch (e3: any) {
               lastError = e3.message || String(e3);
             }
@@ -154,7 +185,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
       }
 
-      if (sentMsgId !== null) {
+      if (sentMsgIds.length > 0) {
         successCount++;
         if (targetId < 0) {
           deliveredGroups.push({ id: t.telegram_id, title: t.first_name || "Group Chat" });
@@ -162,13 +193,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         // Optional message pinning
         if (pinMessage && targetId < 0) {
-          bot.api.pinChatMessage(targetId, sentMsgId, { disable_notification: true }).catch(() => {});
+          bot.api.pinChatMessage(targetId, sentMsgIds[0], { disable_notification: true }).catch(() => {});
         }
 
-        sql`
-          INSERT INTO broadcast_logs (broadcast_id, telegram_id, first_name, username, status, error_reason, message_id, media_type, caption)
-          VALUES (${broadcastId}, ${targetId}, ${t.first_name}, ${t.username}, 'delivered', null, ${sentMsgId}, ${mediaType}, ${captionSnippet})
-        `.catch(() => {});
+        const loggedMediaType = isMultiAlbum ? `album (${urls.length})` : mediaType;
+        for (const msgId of sentMsgIds) {
+          sql`
+            INSERT INTO broadcast_logs (broadcast_id, telegram_id, first_name, username, status, error_reason, message_id, media_type, caption)
+            VALUES (${broadcastId}, ${targetId}, ${t.first_name}, ${t.username}, 'delivered', null, ${msgId}, ${loggedMediaType}, ${captionSnippet})
+          `.catch(() => {});
+        }
       } else {
         const errorMsg = lastError || "Unknown error";
         if (errorMsg.includes("bot was blocked") || errorMsg.includes("user is deactivated") || errorMsg.includes("chat not found")) {
