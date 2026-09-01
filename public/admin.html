@@ -1630,7 +1630,16 @@ function sendBroadcast(){
       pinMessage: pinMessage
     })
   })
-  .then(function(r){ return r.json(); })
+  .then(async function(r){
+    var txt = await r.text();
+    var d;
+    try {
+      d = JSON.parse(txt);
+    } catch(e){
+      throw new Error("Server responded with HTTP " + r.status + ": " + (txt.substring(0, 120) || "Empty response"));
+    }
+    return d;
+  })
   .then(function(d){
     btn.disabled = false;
     btn.innerHTML = '📢 Dispatch Broadcast Now';
@@ -1658,7 +1667,7 @@ function sendBroadcast(){
   .catch(function(err){
     btn.disabled = false;
     btn.innerHTML = '📢 Dispatch Broadcast Now';
-    $('bc-result').innerHTML = '<div class="c" style="color:#ff0044;border:1px solid #ff0044;margin-top:.5rem">❌ Network error: ' + esc(err.message || 'Unknown network error') + '</div>';
+    $('bc-result').innerHTML = '<div class="c" style="color:#ff0044;border:1px solid #ff0044;margin-top:.5rem">❌ Error: ' + esc(err.message || 'Unknown network error') + '</div>';
   });
 }
 
