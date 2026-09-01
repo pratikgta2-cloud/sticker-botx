@@ -190,8 +190,28 @@ export async function broadcastHandler(ctx: Context) {
   const statusMsg = await ctx.reply("📢 Initializing broadcast...");
 
   try {
-    const activeUsers = (targetMode === "all" || targetMode === "users") ? await getAllUsers() : [];
-    const groupChats = (targetMode === "all" || targetMode === "groups") ? await getAllGroupChats() : [];
+    const rawUsers = (targetMode === "all" || targetMode === "users") ? await getAllUsers() : [];
+    const rawGroups = (targetMode === "all" || targetMode === "groups") ? await getAllGroupChats() : [];
+
+    // Deduplicate user DMs
+    const userMap = new Map<number, any>();
+    for (const u of rawUsers) {
+      const tid = Number(u.telegram_id);
+      if (tid > 0 && !userMap.has(tid) && tid !== OWNER_ID) {
+        userMap.set(tid, u);
+      }
+    }
+    const activeUsers = Array.from(userMap.values());
+
+    // Deduplicate group chats
+    const groupSet = new Set<number>();
+    for (const g of rawGroups) {
+      const gid = Number(g);
+      if (gid < 0) {
+        groupSet.add(gid);
+      }
+    }
+    const groupChats = Array.from(groupSet);
 
     if (activeUsers.length === 0 && groupChats.length === 0) {
       await ctx.api.editMessageText(ctx.chat!.id, statusMsg.message_id, "❌ No users or groups to broadcast to.").catch(() => {});

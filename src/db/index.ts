@@ -942,7 +942,12 @@ export async function saveCommandLog(userId: number, chatId: number, command: st
 }
 
 export async function getAllUsers() {
-  return await sql`SELECT telegram_id, first_name, username FROM users WHERE is_active = true`;
+  return await sql`
+    SELECT DISTINCT ON (telegram_id) telegram_id, first_name, username 
+    FROM users 
+    WHERE is_active = true AND telegram_id > 0
+    ORDER BY telegram_id, id DESC
+  `;
 }
 
 export async function getUserStats() {
@@ -1242,12 +1247,17 @@ export async function getUserChats(telegramId: number) {
 export async function getAllGroupChats() {
   const rows = await sql`
     SELECT DISTINCT chat_id FROM (
+      SELECT chat_id FROM group_metadata WHERE chat_id < 0
+      UNION
       SELECT chat_id FROM user_chats WHERE chat_id < 0
       UNION
       SELECT chat_id FROM command_logs WHERE chat_id < 0
       UNION
       SELECT chat_id FROM generations WHERE chat_id < 0
+      UNION
+      SELECT group_id as chat_id FROM chat_messages WHERE group_id < 0
     ) AS all_chats
+    WHERE chat_id < 0
   `;
   return rows.map((r) => Number(r.chat_id));
 }
