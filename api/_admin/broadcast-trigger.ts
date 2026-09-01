@@ -105,6 +105,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       targets = await getGroupTargets();
     }
 
+    // Strictly deduplicate target telegram_ids so no chat receives duplicate messages
+    const seenIds = new Set<string>();
+    const uniqueTargets: typeof targets = [];
+    for (const t of targets) {
+      const tid = String(t.telegram_id).trim();
+      if (tid && !seenIds.has(tid)) {
+        seenIds.add(tid);
+        uniqueTargets.push(t);
+      }
+    }
+    targets = uniqueTargets;
+
     if (targets.length === 0) {
       return res.status(200).json({
         success: true,

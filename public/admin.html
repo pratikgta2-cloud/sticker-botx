@@ -1590,7 +1590,10 @@ function deleteBroadcast(broadcastId){
   });
 }
 
+var isBroadcastingLock = false;
 function sendBroadcast(){
+  if(isBroadcastingLock) return;
+
   var msg = ($('bc-msg') ? $('bc-msg').value.trim() : '');
   var target = ($('bc-target') ? $('bc-target').value : 'all');
   var allMediaUrls = getActiveBroadcastMediaUrls();
@@ -1612,6 +1615,7 @@ function sendBroadcast(){
     return;
   }
 
+  isBroadcastingLock = true;
   var btn = $('bc-send-btn');
   btn.disabled = true;
   btn.textContent = '⏳ Dispatching Broadcast across Telegram...';
@@ -1641,6 +1645,7 @@ function sendBroadcast(){
     return d;
   })
   .then(function(d){
+    isBroadcastingLock = false;
     btn.disabled = false;
     btn.innerHTML = '📢 Dispatch Broadcast Now';
     if(d.success){
@@ -1665,6 +1670,7 @@ function sendBroadcast(){
     loadBroadcastLogs();
   })
   .catch(function(err){
+    isBroadcastingLock = false;
     btn.disabled = false;
     btn.innerHTML = '📢 Dispatch Broadcast Now';
     $('bc-result').innerHTML = '<div class="c" style="color:#ff0044;border:1px solid #ff0044;margin-top:.5rem">❌ Error: ' + esc(err.message || 'Unknown network error') + '</div>';
