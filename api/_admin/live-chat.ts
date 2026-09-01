@@ -2,6 +2,7 @@ import { VercelRequest, VercelResponse } from "@vercel/node";
 import { sql, initDB, logChatMessage, getSql2, initMemoryAndGenreTables, getAllReadDbs, writeAll } from "../../src/db/index.js";
 import { BOT_TOKEN } from "../../src/config.js";
 import { bot } from "../../src/bot.js";
+import { InputFile } from "grammy";
 
 let dbReady = false;
 let sql2Ready = false;
@@ -502,24 +503,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
-  // POST: Dispatch message as Telegram Bot
+  // POST: Dispatch message as Telegram Bot (Text or Rich Media / Audio / Video / Photo)
   if (action === "send" || (req.method === "POST" && !action)) {
     try {
       const body = req.body || {};
       const chatId = body.chatId || req.query.chatId;
-      const text = body.text || req.query.text;
+      const text = (body.text || req.query.text || "").trim();
+      const mediaType = body.mediaType || req.query.mediaType; // 'photo' | 'audio' | 'voice' | 'video' | 'document' | 'animation'
+      const mediaUrl = body.mediaUrl || req.query.mediaUrl;
+      const mediaBase64 = body.mediaBase64 || req.query.mediaBase64;
+      const filename = body.filename || req.query.filename || "file";
       const replyToMsgId = body.replyToMsgId || req.query.replyToMsgId;
       const replyToText = body.replyToText || req.query.replyToText;
       const replyToUserId = body.replyToUserId || req.query.replyToUserId;
       const replyToUserName = body.replyToUserName || req.query.replyToUserName;
       const replyToUsername = body.replyToUsername || req.query.replyToUsername;
 
-      if (!chatId || !text) {
-        return res.status(400).json({ error: "chatId and text are required" });
+      if (!chatId || (!text && !mediaUrl && !mediaBase64)) {
+        return res.status(400).json({ error: "chatId and message text or media are required" });
       }
 
+      const targetId = parseInt(String(chatId), 10);
+      const botInfo = await getBotInfo();
+      const botId = botInfo?.id || 8758582365;
+      const botUsername = botInfo?.username || "PawPawKitten_bot";
+      const botName = botInfo?.first_name || "Bot";
+
       // If text is a bot command starting with /, execute via bot command pipeline
-      if (text.startsWith("/")) {
+      if (!mediaType && !mediaBase64 && !mediaUrl && text.startsWith("/")) {
         try {
           const syntheticUpdate: any = {
             update_id: Math.floor(Date.now() % 2147483647),
@@ -532,7 +543,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 username: "Pratik8901"
               },
               chat: {
-                id: parseInt(String(chatId), 10),
+                id: targetId,
                 type: String(chatId).startsWith("-100") ? "supergroup" : "private",
                 title: "Chat"
               },
@@ -566,64 +577,141 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
       }
 
-      let payload: any = {
-        chat_id: chatId,
-        text: text
-      };
+      // Check if media is being sent
+      let mediaInput: string | InputFile | null = null;
+      if (mediaBase64) {
+        const cleanBase64 = String(mediaBase64).replace(/^data:[^;]+;base64,/, "");
+        const buffer = Buffer.from(cleanBase64, "base64");
+        const defaultExt = (mediaType === "audio" || mediaType === "voice") ? "mp3" : (mediaType === "video" ? "mp4" : "jpg");
+        const safeName = filename.includes(".") ? filename : `${filename}.${defaultExt}`;
+        mediaInput = new InputFile(buffer, safeName);
+      } else if (mediaUrl) {
+        mediaInput = mediaUrl;
+      }
+
+      const extra: any = {};
       if (replyToMsgId) {
         const numId = parseInt(String(replyToMsgId), 10);
         if (!isNaN(numId) && numId > 0) {
-          payload.reply_to_message_id = numId;
+          extra.reply_to_message_id = numId;
         }
       }
+      if (text) {
+        extra.caption = text;
+      }
 
-      let tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
+      let sentMsg: any = null;
+      let finalMediaType: string | null = mediaType || (mediaInput ? "photo" : null);
 
-      let tgData = await tgRes.json();
+      if (mediaInput) {
+        try {
+          if (finalMediaType === "audio") {
+            sentMsg = await bot.api.sendAudio(targetId, mediaInput, extra);
+          } else if (finalMediaType === "voice") {
+            sentMsg = await bot.api.sendVoice(targetId, mediaInput, extra);
+          } else if (finalMediaType === "video") {
+            sentMsg = await bot.api.sendVideo(targetId, mediaInput, extra);
+          } else if (finalMediaType === "animation") {
+            sentMsg = await bot.api.sendAnimation(targetId, mediaInput, extra);
+          } else if (finalMediaType === "document") {
+            sentMsg = await bot.api.sendDocument(targetId, mediaInput, extra);
+          } else {
+            // Default photo
+            finalMediaType = "photo";
+            sentMsg = await bot.api.sendPhoto(targetId, mediaInput, extra);
+          }
+        } catch (tgMediaErr: any) {
+          // If failed with reply_to_message_id, retry without reply_to
+          if (extra.reply_to_message_id) {
+            delete extra.reply_to_message_id;
+            if (finalMediaType === "audio") sentMsg = await bot.api.sendAudio(targetId, mediaInput, extra);
+            else if (finalMediaType === "voice") sentMsg = await bot.api.sendVoice(targetId, mediaInput, extra);
+            else if (finalMediaType === "video") sentMsg = await bot.api.sendVideo(targetId, mediaInput, extra);
+            else if (finalMediaType === "animation") sentMsg = await bot.api.sendAnimation(targetId, mediaInput, extra);
+            else if (finalMediaType === "document") sentMsg = await bot.api.sendDocument(targetId, mediaInput, extra);
+            else sentMsg = await bot.api.sendPhoto(targetId, mediaInput, extra);
+          } else {
+            throw tgMediaErr;
+          }
+        }
+      } else {
+        // Plain text message
+        let payload: any = { chat_id: targetId, text: text };
+        if (extra.reply_to_message_id) payload.reply_to_message_id = extra.reply_to_message_id;
 
-      // If failed because reply_to_message_id was deleted or unavailable, retry without reply_to
-      if (!tgData.ok && payload.reply_to_message_id && (tgData.description?.includes("replied") || tgData.description?.includes("reply"))) {
-        delete payload.reply_to_message_id;
-        tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+        let tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         });
-        tgData = await tgRes.json();
+        let tgData = await tgRes.json();
+
+        if (!tgData.ok && payload.reply_to_message_id) {
+          delete payload.reply_to_message_id;
+          tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          tgData = await tgRes.json();
+        }
+
+        if (!tgData.ok) {
+          return res.status(400).json({ error: tgData.description || "Failed to send Telegram message" });
+        }
+        sentMsg = tgData.result;
       }
 
-      if (!tgData.ok) {
-        return res.status(400).json({ error: tgData.description || "Failed to send Telegram message" });
+      const msgId = sentMsg?.message_id;
+
+      // Extract media file ID if applicable
+      let savedFileId: string | null = null;
+      let savedMediaUrl: string | null = null;
+
+      if (sentMsg?.photo && Array.isArray(sentMsg.photo) && sentMsg.photo.length > 0) {
+        savedFileId = sentMsg.photo[sentMsg.photo.length - 1].file_id;
+      } else if (sentMsg?.audio?.file_id) {
+        savedFileId = sentMsg.audio.file_id;
+      } else if (sentMsg?.voice?.file_id) {
+        savedFileId = sentMsg.voice.file_id;
+      } else if (sentMsg?.video?.file_id) {
+        savedFileId = sentMsg.video.file_id;
+      } else if (sentMsg?.animation?.file_id) {
+        savedFileId = sentMsg.animation.file_id;
+      } else if (sentMsg?.document?.file_id) {
+        savedFileId = sentMsg.document.file_id;
       }
 
-      const msgId = tgData.result?.message_id;
-      const botInfo = await getBotInfo();
-      const botId = botInfo?.id || 8758582365;
-      const botUsername = botInfo?.username || "PawPawKitten_bot";
-      const botName = botInfo?.first_name || "Bot";
+      if (savedFileId) {
+        savedMediaUrl = `/api/admin/media-proxy?fileId=${savedFileId}`;
+      } else if (mediaUrl && !String(mediaUrl).startsWith("data:")) {
+        savedMediaUrl = mediaUrl;
+      }
 
       // Save sent message to chat_messages DB
       await logChatMessage(
-        parseInt(String(chatId), 10),
+        targetId,
         botId,
         botUsername,
-        text,
+        text || (finalMediaType ? `[${finalMediaType.toUpperCase()}]` : ""),
         replyToText ? String(replyToText).slice(0, 50) : null,
         null,
         botName,
         "Chat",
         true,
-        null,
-        null,
-        null,
+        finalMediaType === "sticker" ? savedFileId : null,
+        finalMediaType === "photo" ? savedFileId : null,
+        savedMediaUrl,
         msgId
       );
 
-      return res.status(200).json({ success: true, messageId: msgId, result: tgData.result });
+      return res.status(200).json({
+        success: true,
+        messageId: msgId,
+        mediaType: finalMediaType,
+        mediaUrl: savedMediaUrl,
+        result: sentMsg
+      });
     } catch (err: any) {
       console.error("[LIVE-CHAT-SEND-ERR]", err);
       return res.status(500).json({ error: err.message || "Failed to dispatch message" });
