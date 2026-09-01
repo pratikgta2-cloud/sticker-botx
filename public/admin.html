@@ -63,6 +63,17 @@ a{color:inherit;text-decoration:none}
 .tg-preview-box{background:#182533;border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:14px;max-width:380px;width:100%;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;box-shadow:0 12px 35px rgba(0,0,0,.45)}
 .tg-bubble{background:#2b5278;border-radius:14px;padding:10px 12px;font-size:.84rem;line-height:1.45;word-break:break-word;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .tg-media-preview{width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin-bottom:8px;display:none}
+.tg-album-grid{display:grid;gap:3px;border-radius:10px;overflow:hidden;margin-bottom:8px;display:none}
+.tg-album-grid.g-1{grid-template-columns:1fr}
+.tg-album-grid.g-2{grid-template-columns:1fr 1fr}
+.tg-album-grid.g-3{grid-template-columns:1fr 1fr;grid-template-rows:110px 110px}
+.tg-album-grid.g-4{grid-template-columns:1fr 1fr;grid-template-rows:100px 100px}
+.tg-album-item{width:100%;height:100%;min-height:100px;object-fit:cover;display:block}
+.bc-media-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.bc-media-chip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,121,198,.12);border:1px solid rgba(255,121,198,.3);border-radius:8px;padding:3px 8px;font-size:.74rem;color:var(--text)}
+.bc-media-chip img{width:22px;height:22px;border-radius:4px;object-fit:cover}
+.bc-media-chip .rm{color:#ff5555;cursor:pointer;font-weight:bold;margin-left:4px;font-size:.85rem}
+.bc-media-chip .rm:hover{color:#ff0044}
 .tg-btn-preview{display:none;background:#2481cc;color:#fff;border-radius:10px;padding:7px 14px;text-align:center;font-weight:600;font-size:.8rem;margin-top:8px;cursor:pointer;transition:.15s;text-decoration:none}
 .tg-btn-preview:hover{background:#2996ee}
 .inp{background:rgba(10,8,20,.8);border:1px solid var(--border);border-radius:10px;padding:.5rem .8rem;color:var(--text);font-family:inherit;font-size:.85rem;outline:none;width:100%;transition:.2s}
@@ -549,7 +560,7 @@ a{color:inherit;text-decoration:none}
               <label style="font-weight:700;display:block;margin-bottom:6px;font-size:.82rem">📎 Attachment / Media Type</label>
               <div class="bc-pill-group">
                 <div class="bc-pill active" onclick="setBcMediaType('text', this)">📝 Text Only</div>
-                <div class="bc-pill" onclick="setBcMediaType('photo', this)">🖼️ Photo</div>
+                <div class="bc-pill" onclick="setBcMediaType('photo', this)">🖼️ Photo / Album (1-10 Images)</div>
                 <div class="bc-pill" onclick="setBcMediaType('video', this)">🎬 Video</div>
                 <div class="bc-pill" onclick="setBcMediaType('animation', this)">🐱 GIF / Anim</div>
                 <div class="bc-pill" onclick="setBcMediaType('document', this)">📄 Document</div>
@@ -557,14 +568,24 @@ a{color:inherit;text-decoration:none}
               </div>
             </div>
 
-            <!-- Media URL Input (Conditional) -->
-            <div id="bc-media-input-wrap" style="margin-bottom:1rem;display:none">
-              <label style="font-weight:700;display:block;margin-bottom:5px;font-size:.82rem" id="bc-media-label">🖼️ Direct Media URL</label>
-              <div style="display:flex;gap:.4rem">
-                <input type="url" class="inp" id="bc-media-url" placeholder="https://example.com/image.jpg" oninput="updateBcPreview()">
-                <button class="btn btn-s btn-c" style="flex:none;padding:.4rem .8rem" onclick="clearBcMedia()">✕ Clear</button>
+            <!-- Media Upload & URL Input (Conditional) -->
+            <div id="bc-media-input-wrap" style="margin-bottom:1rem;display:none;background:rgba(0,0,0,.25);padding:1rem;border-radius:14px;border:1px solid var(--border)">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.6rem;flex-wrap:wrap;gap:.4rem">
+                <label style="font-weight:700;font-size:.82rem" id="bc-media-label">🖼️ Image Attachments (Single or Multiple Album)</label>
+                <div style="display:flex;gap:4px">
+                  <input type="file" id="bc-file-picker" multiple accept="image/*" style="display:none" onchange="handleBcFileUpload(event)">
+                  <button type="button" class="btn btn-s btn-c" onclick="$('bc-file-picker').click()">📁 Attach Local Files</button>
+                  <button type="button" class="btn btn-s btn-c" onclick="clearAllBcMedia()">✕ Clear All</button>
+                </div>
               </div>
-              <span style="font-size:.72rem;color:var(--muted);display:block;margin-top:4px">Paste a direct HTTPS URL to your photo, video, GIF, or file</span>
+
+              <!-- URL Input / Paste box -->
+              <div style="margin-bottom:.5rem">
+                <textarea class="inp" id="bc-media-url" rows="2" placeholder="Paste direct Image / Media URL(s)... For multiple images, enter 1 URL per line!" oninput="handleBcMediaUrlInput()" style="font-family:monospace;font-size:.78rem"></textarea>
+              </div>
+
+              <!-- Attached Media Thumbnails / Chips -->
+              <div id="bc-media-chips" class="bc-media-chips"></div>
             </div>
 
             <!-- Text Formatting Toolbar -->
@@ -629,8 +650,10 @@ a{color:inherit;text-decoration:none}
 
               <!-- Message Bubble -->
               <div class="tg-bubble">
-                <!-- Media Preview -->
+                <!-- Single Media Preview -->
                 <img id="tg-img-prev" class="tg-media-preview" alt="Broadcast Media Preview">
+                <!-- Multi-image Album Grid -->
+                <div id="tg-album-grid" class="tg-album-grid"></div>
                 <video id="tg-vid-prev" class="tg-media-preview" controls></video>
                 <div id="tg-doc-prev" style="display:none;background:rgba(0,0,0,.25);padding:8px;border-radius:8px;margin-bottom:8px;font-size:.78rem;color:var(--cyan)">
                   📄 Document Attachment
@@ -1139,6 +1162,7 @@ function showGroupMember(chatId, userId, userName, groupTitle){
 // ── Universal Broadcast & Recall Engine ──
 var currentBcMediaType = 'text';
 var currentModalBroadcastId = '';
+var attachedMediaList = []; // Array of { url: string, fileId?: string, name?: string }
 
 function setBcMediaType(type, el){
   currentBcMediaType = type;
@@ -1154,8 +1178,8 @@ function setBcMediaType(type, el){
   } else {
     wrap.style.display = 'block';
     if(type === 'photo'){
-      lbl.innerHTML = '🖼️ Direct Photo / Image URL';
-      inp.placeholder = 'https://example.com/banner.jpg';
+      lbl.innerHTML = '🖼️ Photo / Album Images (Upload Local Files or Paste URLs)';
+      inp.placeholder = 'Paste direct Image URL(s)... Enter 1 URL per line for multiple images!';
     } else if(type === 'video'){
       lbl.innerHTML = '🎬 Direct Video (MP4) URL';
       inp.placeholder = 'https://example.com/video.mp4';
@@ -1173,10 +1197,107 @@ function setBcMediaType(type, el){
   updateBcPreview();
 }
 
-function clearBcMedia(){
+function handleBcFileUpload(event){
+  var files = event.target.files;
+  if(!files || !files.length) return;
+
+  var maxFiles = 10;
+  if(attachedMediaList.length + files.length > maxFiles){
+    alert('⚠️ Telegram supports up to 10 images in a single broadcast album!');
+  }
+
+  var filesToUpload = Array.from(files).slice(0, maxFiles - attachedMediaList.length);
+  
+  var statusChip = document.createElement('div');
+  statusChip.className = 'bc-media-chip';
+  statusChip.id = 'bc-upload-status';
+  statusChip.innerHTML = '<span>⏳ Uploading ' + filesToUpload.length + ' image(s) to Telegram...</span>';
+  $('bc-media-chips').appendChild(statusChip);
+
+  var uploadPromises = filesToUpload.map(function(file){
+    return new Promise(function(resolve){
+      var reader = new FileReader();
+      reader.onload = function(e){
+        var base64 = e.target.result;
+        fetch('/api/admin/media-upload?key=' + KEY, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ imageBase64: base64, filename: file.name })
+        })
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          if(d.success){
+            resolve({ url: d.previewUrl || base64, fileId: d.fileId, name: file.name });
+          } else {
+            console.warn('Upload error:', d.error);
+            // Fallback: use raw data URL
+            resolve({ url: base64, name: file.name });
+          }
+        })
+        .catch(function(err){
+          console.warn('Upload exception:', err);
+          resolve({ url: base64, name: file.name });
+        });
+      };
+      reader.readAsDataURL(file);
+    });
+  });
+
+  Promise.all(uploadPromises).then(function(results){
+    var st = $('bc-upload-status');
+    if(st) st.remove();
+    results.forEach(function(res){
+      if(res && res.url){
+        attachedMediaList.push(res);
+      }
+    });
+    event.target.value = ''; // Reset input
+    renderBcMediaChips();
+    updateBcPreview();
+  });
+}
+
+function handleBcMediaUrlInput(){
+  updateBcPreview();
+}
+
+function renderBcMediaChips(){
+  var c = $('bc-media-chips');
+  if(!c) return;
+  if(!attachedMediaList.length){
+    c.innerHTML = '';
+    return;
+  }
+
+  var html = '';
+  attachedMediaList.forEach(function(item, idx){
+    var previewSrc = item.url;
+    var nameStr = item.name || ('Image #' + (idx + 1));
+    html += '<div class="bc-media-chip">' +
+      '<img src="' + esc(previewSrc) + '" alt="preview" onerror="this.src=\'/mascot.png\'">' +
+      '<span>' + esc(nameStr) + '</span>' +
+      '<span class="rm" onclick="removeBcMediaChip(' + idx + ')" title="Remove image">✕</span>' +
+      '</div>';
+  });
+  c.innerHTML = html;
+}
+
+function removeBcMediaChip(idx){
+  attachedMediaList.splice(idx, 1);
+  renderBcMediaChips();
+  updateBcPreview();
+}
+
+function clearAllBcMedia(){
+  attachedMediaList = [];
   var inp = $('bc-media-url');
   if(inp) inp.value = '';
+  renderBcMediaChips();
   updateBcPreview();
+}
+
+function clearBcMedia(){
+  clearAllBcMedia();
 }
 
 function insertTag(openTag, closeTag){
@@ -1213,10 +1334,32 @@ function insertTemplate(type){
   updateBcPreview();
 }
 
+function getActiveBroadcastMediaUrls(){
+  var urls = [];
+  // 1. Attached files / Telegram file IDs
+  attachedMediaList.forEach(function(m){
+    if(m.fileId) urls.push(m.fileId);
+    else if(m.url) urls.push(m.url);
+  });
+
+  // 2. URLs entered in textarea (split by newlines or commas)
+  var rawUrls = ($('bc-media-url') ? $('bc-media-url').value.trim() : '');
+  if(rawUrls){
+    var lines = rawUrls.split(/[\n,]+/);
+    lines.forEach(function(l){
+      var clean = l.trim();
+      if(clean && clean.startsWith('http') && urls.indexOf(clean) === -1){
+        urls.push(clean);
+      }
+    });
+  }
+  return urls;
+}
+
 function updateBcPreview(){
   var rawMsg = ($('bc-msg') ? $('bc-msg').value : '') || '';
   var target = ($('bc-target') ? $('bc-target').value : 'all');
-  var mediaUrl = ($('bc-media-url') ? $('bc-media-url').value.trim() : '');
+  var allMediaUrls = getActiveBroadcastMediaUrls();
   var btnText = ($('bc-btn-text') ? $('bc-btn-text').value.trim() : '');
   var btnUrl = ($('bc-btn-url') ? $('bc-btn-url').value.trim() : '');
 
@@ -1240,10 +1383,9 @@ function updateBcPreview(){
   // Render HTML in preview box
   var captionPrev = $('tg-caption-prev');
   if(captionPrev){
-    if(!rawMsg && !mediaUrl){
+    if(!rawMsg && allMediaUrls.length === 0){
       captionPrev.innerHTML = '<span style="color:#8ba2b5;font-style:italic">Your broadcast message preview will appear here in real-time...</span>';
     } else {
-      // Safe rendering of allowed HTML tags
       var sanitized = rawMsg
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -1263,29 +1405,55 @@ function updateBcPreview(){
     }
   }
 
-  // Media Previews
+  // Media Previews (Single vs Multi-image Album Grid)
   var imgPrev = $('tg-img-prev');
+  var albumGrid = $('tg-album-grid');
   var vidPrev = $('tg-vid-prev');
   var docPrev = $('tg-doc-prev');
 
   if(imgPrev) imgPrev.style.display = 'none';
+  if(albumGrid) albumGrid.style.display = 'none';
   if(vidPrev) vidPrev.style.display = 'none';
   if(docPrev) docPrev.style.display = 'none';
 
-  if(mediaUrl){
-    if(currentBcMediaType === 'photo' || currentBcMediaType === 'animation'){
-      if(imgPrev){
-        imgPrev.src = mediaUrl;
-        imgPrev.style.display = 'block';
+  if(allMediaUrls.length > 0){
+    if(currentBcMediaType === 'photo' || currentBcMediaType === 'text'){
+      if(allMediaUrls.length === 1){
+        if(imgPrev){
+          imgPrev.src = allMediaUrls[0];
+          imgPrev.style.display = 'block';
+        }
+      } else {
+        // Multi-image Album Grid
+        if(albumGrid){
+          var gridClass = 'tg-album-grid ';
+          if(allMediaUrls.length === 2) gridClass += 'g-2';
+          else if(allMediaUrls.length === 3) gridClass += 'g-3';
+          else gridClass += 'g-4';
+
+          albumGrid.className = gridClass;
+          var gridHtml = '';
+          allMediaUrls.slice(0, 4).forEach(function(u){
+            gridHtml += '<img src="' + esc(u) + '" class="tg-album-item" onerror="this.src=\'/mascot.png\'">';
+          });
+          albumGrid.innerHTML = gridHtml;
+          albumGrid.style.display = 'grid';
+        }
       }
     } else if(currentBcMediaType === 'video'){
       if(vidPrev){
-        vidPrev.src = mediaUrl;
+        vidPrev.src = allMediaUrls[0];
         vidPrev.style.display = 'block';
+      }
+    } else if(currentBcMediaType === 'animation'){
+      if(imgPrev){
+        imgPrev.src = allMediaUrls[0];
+        imgPrev.style.display = 'block';
       }
     } else if(currentBcMediaType === 'document' || currentBcMediaType === 'audio'){
       if(docPrev){
-        docPrev.textContent = (currentBcMediaType === 'document' ? '📄 Document File: ' : '🎵 Audio Track: ') + mediaUrl.substring(mediaUrl.lastIndexOf('/') + 1);
+        var fn = allMediaUrls[0].substring(allMediaUrls[0].lastIndexOf('/') + 1) || 'file';
+        docPrev.textContent = (currentBcMediaType === 'document' ? '📄 Document File: ' : '🎵 Audio Track: ') + fn;
         docPrev.style.display = 'block';
       }
     }
@@ -1425,21 +1593,22 @@ function deleteBroadcast(broadcastId){
 function sendBroadcast(){
   var msg = ($('bc-msg') ? $('bc-msg').value.trim() : '');
   var target = ($('bc-target') ? $('bc-target').value : 'all');
-  var mediaUrl = ($('bc-media-url') ? $('bc-media-url').value.trim() : '');
+  var allMediaUrls = getActiveBroadcastMediaUrls();
   var btnText = ($('bc-btn-text') ? $('bc-btn-text').value.trim() : '');
   var btnUrl = ($('bc-btn-url') ? $('bc-btn-url').value.trim() : '');
   var pinMessage = ($('bc-pin-msg') ? $('bc-pin-msg').checked : false);
 
-  if(!msg && !mediaUrl){
-    return alert('Please enter a broadcast message or direct media URL!');
+  if(!msg && allMediaUrls.length === 0){
+    return alert('Please enter a broadcast message or attach at least 1 image/media item!');
   }
 
-  if(currentBcMediaType !== 'text' && !mediaUrl){
-    return alert('Please provide a valid HTTPS Media URL for the selected media type!');
-  }
+  var isMultiAlbum = (allMediaUrls.length > 1);
+  var mediaTypeToSend = isMultiAlbum ? 'photo' : (currentBcMediaType === 'text' && allMediaUrls.length > 0 ? 'photo' : currentBcMediaType);
 
-  var targetName = (target === 'all' ? 'ALL Users + Groups (DMs & GCs)' : (target === 'users' ? 'User DMs Only' : 'Group Chats Only'));
-  if(!confirm('📢 CONFIRM BROADCAST\n\nDestination: ' + targetName + '\nMedia: ' + currentBcMediaType.toUpperCase() + '\n\nDo you want to dispatch this broadcast now?')){
+  var targetName = (target === 'all' ? 'ALL Users + Groups (DMs & GCs Together)' : (target === 'users' ? 'User DMs Only' : 'Group Chats Only'));
+  var mediaDescription = isMultiAlbum ? ('PHOTO ALBUM (' + allMediaUrls.length + ' Images Together)') : mediaTypeToSend.toUpperCase();
+
+  if(!confirm('📢 CONFIRM BROADCAST\n\nDestination: ' + targetName + '\nPayload: ' + mediaDescription + '\n\nDo you want to dispatch this broadcast now?')){
     return;
   }
 
@@ -1453,8 +1622,9 @@ function sendBroadcast(){
     body: JSON.stringify({
       message: msg,
       target: target,
-      mediaType: currentBcMediaType,
-      mediaUrl: mediaUrl || undefined,
+      mediaType: mediaTypeToSend,
+      mediaUrls: allMediaUrls.length > 0 ? allMediaUrls : undefined,
+      mediaUrl: allMediaUrls.length === 1 ? allMediaUrls[0] : undefined,
       buttonText: btnText || undefined,
       buttonUrl: btnUrl || undefined,
       pinMessage: pinMessage

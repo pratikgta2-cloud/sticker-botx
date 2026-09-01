@@ -10,6 +10,7 @@ import fetchGroupLinkHandler from "./_admin/fetch-group-link.js";
 import liveChatHandler from "./_admin/live-chat.js";
 import logsHandler from "./_admin/logs.js";
 import mediaProxyHandler from "./_admin/media-proxy.js";
+import mediaUploadHandler from "./_admin/media-upload.js";
 import statsHandler from "./_admin/stats.js";
 import syncBlocksHandler from "./_admin/sync-blocks.js";
 import toggleBotHandler from "./_admin/toggle-bot.js";
@@ -39,6 +40,7 @@ const routes: Record<string, (req: VercelRequest, res: VercelResponse) => any> =
   "live-chat": liveChatHandler,
   "logs": logsHandler,
   "media-proxy": mediaProxyHandler,
+  "media-upload": mediaUploadHandler,
   "member-manage": memberManageHandler,
   "stats": statsHandler,
   "sync-blocks": syncBlocksHandler,
