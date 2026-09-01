@@ -24,27 +24,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const buffer = Buffer.from(cleanBase64, "base64");
 
     const targetOwner = OWNER_ID || 8703900525;
-    const sent = await bot.api.sendPhoto(targetOwner, new InputFile(buffer, filename), {
-      caption: "📎 Broadcast Attachment Uploaded",
-      disable_notification: true,
-    });
+    try {
+      const sent = await bot.api.sendPhoto(targetOwner, new InputFile(buffer, filename), {
+        caption: "📎 Broadcast Attachment Uploaded",
+        disable_notification: true,
+      });
 
-    const photoArray = sent.photo;
-    const bestPhoto = photoArray[photoArray.length - 1];
-    const fileId = bestPhoto.file_id;
+      const photoArray = sent.photo;
+      const bestPhoto = photoArray[photoArray.length - 1];
+      const fileId = bestPhoto.file_id;
 
-    // Delete upload notification from owner DM to keep chat clean
-    bot.api.deleteMessage(targetOwner, sent.message_id).catch(() => {});
+      bot.api.deleteMessage(targetOwner, sent.message_id).catch(() => {});
 
-    return res.status(200).json({
-      success: true,
-      fileId,
-      width: bestPhoto.width,
-      height: bestPhoto.height,
-      previewUrl: `/api/admin/media-proxy?fileId=${fileId}`
-    });
+      return res.status(200).json({
+        success: true,
+        fileId,
+        width: bestPhoto.width,
+        height: bestPhoto.height,
+        previewUrl: `/api/admin/media-proxy?fileId=${fileId}`
+      });
+    } catch (uploadToTgErr: any) {
+      // Fallback: Return raw data URL so broadcast-trigger parses it directly as InputFile
+      return res.status(200).json({
+        success: true,
+        fileId: imageBase64,
+        previewUrl: imageBase64
+      });
+    }
   } catch (err: any) {
     console.error("Media upload error:", err);
-    return res.status(500).json({ error: err.message || "Failed to upload image" });
+    return res.status(500).json({ error: err.message || "Failed to process image" });
   }
 }
