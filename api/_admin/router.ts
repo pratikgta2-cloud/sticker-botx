@@ -3,6 +3,7 @@ import accessKeysHandler from "./access-keys.js";
 import aiConsoleHandler from "./ai-console.js";
 import broadcastLogsHandler from "./broadcast-logs.js";
 import broadcastTriggerHandler from "./broadcast-trigger.js";
+import broadcastDeleteHandler from "./broadcast-delete.js";
 import consolidateStyleHandler from "./consolidate-style.js";
 import fetchGroupLinkHandler from "./fetch-group-link.js";
 import liveChatHandler from "./live-chat.js";
@@ -19,6 +20,7 @@ const routes: Record<string, (req: VercelRequest, res: VercelResponse) => any> =
   "ai-console": aiConsoleHandler,
   "broadcast-logs": broadcastLogsHandler,
   "broadcast-trigger": broadcastTriggerHandler,
+  "broadcast-delete": broadcastDeleteHandler,
   "consolidate-style": consolidateStyleHandler,
   "fetch-group-link": fetchGroupLinkHandler,
   "live-chat": liveChatHandler,

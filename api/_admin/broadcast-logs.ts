@@ -20,7 +20,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (broadcastId) {
       // Get detailed per-user logs for a specific broadcast
       const logs = await sql`
-        SELECT telegram_id, first_name, username, status, error_reason, created_at
+        SELECT id, telegram_id, message_id, first_name, username, status, error_reason, media_type, caption, created_at
         FROM broadcast_logs
         WHERE broadcast_id = ${broadcastId}
         ORDER BY status ASC, created_at ASC
@@ -33,13 +33,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           broadcast_id,
           MIN(created_at) as started_at,
           COUNT(*) FILTER (WHERE status = 'delivered')::integer as delivered,
+          COUNT(*) FILTER (WHERE status = 'deleted')::integer as deleted,
           COUNT(*) FILTER (WHERE status = 'blocked')::integer as blocked,
           COUNT(*) FILTER (WHERE status = 'failed')::integer as failed,
-          COUNT(*)::integer as total
+          COUNT(*)::integer as total,
+          MAX(media_type) as media_type,
+          MAX(caption) as caption
         FROM broadcast_logs
         GROUP BY broadcast_id
         ORDER BY MIN(created_at) DESC
-        LIMIT 10
+        LIMIT 25
       `;
       return res.status(200).json({ broadcasts });
     }

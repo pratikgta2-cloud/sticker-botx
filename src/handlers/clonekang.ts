@@ -1,5 +1,6 @@
 import { Context } from "grammy";
 import { packQueue, formatPackTitle } from "../services/pack-queue.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 const PACK_NAME_MAX = 64;
 const BATCH_SIZE = 50;
@@ -81,7 +82,7 @@ export async function cloneKangHandler(ctx: Context) {
   const replyToId = ctx.message?.reply_to_message?.message_id;
 
   if (!reply || !reply.sticker) {
-    await ctx.reply("❌ Reply to a sticker from a pack with /clonekang to clone it!", {
+    await replyEphemeral(ctx, "❌ Reply to a sticker from a pack with /clonekang to clone it!", {
       reply_to_message_id: replyToId,
     });
     return;
@@ -91,7 +92,7 @@ export async function cloneKangHandler(ctx: Context) {
   const originalSetName = targetSticker.set_name;
 
   if (!originalSetName) {
-    await ctx.reply("❌ This sticker does not belong to a pack and cannot be cloned!", {
+    await replyEphemeral(ctx, "❌ This sticker does not belong to a pack and cannot be cloned!", {
       reply_to_message_id: replyToId,
     });
     return;

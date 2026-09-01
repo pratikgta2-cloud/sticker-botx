@@ -5,6 +5,7 @@ import { enhancePrompt } from "../services/prompt-enhancer.js";
 import { setCachedImage } from "../services/image-cache.js";
 import { afterGenKeyboard } from "../utils/keyboard.js";
 import { getLangForContext } from "../utils/i18n.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 export async function genHandler(ctx: Context) {
   const user = ctx.from!;
@@ -13,7 +14,8 @@ export async function genHandler(ctx: Context) {
   const lang = await getLangForContext(ctx);
 
   if (!prompt) {
-    await ctx.reply(
+    await replyEphemeral(
+      ctx,
       `🎨 IMAGE GENERATION\n` +
       `━━━━━━━━━━━━━━━━━━━━━\n\n` +
       `Usage: /gen <prompt>\n\n` +

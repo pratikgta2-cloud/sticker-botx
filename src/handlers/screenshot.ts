@@ -8,6 +8,7 @@ import {
   ScreenshotOptions,
   ScreenshotResult,
 } from "../services/website-screenshot.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 function escapeHtml(text: string): string {
   return text
@@ -73,7 +74,8 @@ export async function screenshotHandler(ctx: Context) {
   }
 
   if (!cleanUrl) {
-    await ctx.reply(
+    await replyEphemeral(
+      ctx,
       `🌐 <b>Website Screenshot &amp; Preview</b> 📸\n` +
       `━━━━━━━━━━━━━━━━━━━━━\n\n` +
       `Kisi bhi website ka live, high-resolution screenshot lo!\n\n` +
@@ -88,7 +90,7 @@ export async function screenshotHandler(ctx: Context) {
       `<i>Zero key required • Instant render • Vercel serverless powered ⚡</i>`,
       {
         parse_mode: "HTML",
-        reply_parameters: ctx.message?.message_id ? { message_id: ctx.message.message_id } : undefined,
+        reply_to_message_id: ctx.message?.message_id,
       }
     );
     return;

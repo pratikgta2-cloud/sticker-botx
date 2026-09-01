@@ -2,6 +2,7 @@ import { Context, InputFile } from "grammy";
 import { FakeMessage, generateFakeChat, getColorForUser } from "../services/fakechat-card.js";
 import { getUserByUsername } from "../db/index.js";
 import { BOT_TOKEN } from "../config.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 interface ParsedSegment {
   username: string;
@@ -99,7 +100,8 @@ export async function fakechatHandler(ctx: Context) {
   const lang = await getLangForContext(ctx);
 
   if (!input) {
-    await ctx.reply(
+    await replyEphemeral(
+      ctx,
       "💬 FAKE CHAT STICKER\n━━━━━━━━━━━━━━━━━━━━━\n\n" +
       "Usage:\n/fakechat @user1: msg | @user2: msg | @user1: msg\n\n" +
       "Example:\n/fakechat @pratik: hey what's up | @rohit: all good | @pratik: let's game",
@@ -111,7 +113,8 @@ export async function fakechatHandler(ctx: Context) {
   const segments = parseFakeChatInput(input);
 
   if (segments.length < 2) {
-    await ctx.reply(
+    await replyEphemeral(
+      ctx,
       lang === "en"
         ? "❌ Please provide at least 2 messages!\n/fakechat @user1: msg | @user2: msg"
         : "❌ Kam se kam 2 messages do!\n/fakechat @user1: msg | @user2: msg",
@@ -123,7 +126,7 @@ export async function fakechatHandler(ctx: Context) {
   }
 
   if (segments.length > 8) {
-    await ctx.reply(lang === "en" ? "❌ Maximum 8 messages allowed!" : "❌ Max 8 messages allowed!", {
+    await replyEphemeral(ctx, lang === "en" ? "❌ Maximum 8 messages allowed!" : "❌ Max 8 messages allowed!", {
       reply_to_message_id: replyToId,
     });
     return;

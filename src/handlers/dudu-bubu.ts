@@ -4,6 +4,7 @@ import { join } from "path";
 import { tmpdir } from "os";
 import { BOT_TOKEN } from "../config.js";
 import { getDubuSticker } from "../services/dudu-bubu-sticker.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 const cacheDir = join(tmpdir(), "dubu_stickers");
 
@@ -46,7 +47,8 @@ export async function dubuHandler(ctx: Context) {
   const replyToId = ctx.message?.reply_to_message?.message_id;
 
   if (!text) {
-    await ctx.reply(
+    await replyEphemeral(
+      ctx,
       `🐻🐼 DUBU CARTOON STICKER\n` +
       `━━━━━━━━━━━━━━━━━━━━━\n\n` +
       `Usage: /dubu <emoji or action>\n\n` +

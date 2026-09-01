@@ -1,6 +1,7 @@
 import { Context, InputFile } from "grammy";
 import { generateTextSticker, getFontCount } from "../services/text-sticker.js";
 import { getLangForContext } from "../utils/i18n.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 const MAX_TEXT_LENGTH = 100;
 
@@ -80,7 +81,8 @@ export async function txtHandler(ctx: Context) {
 
   if (text.length > MAX_TEXT_LENGTH) {
     const lang = await getLangForContext(ctx);
-    await ctx.reply(
+    await replyEphemeral(
+      ctx,
       lang === "en"
         ? `❌ Text is too long! (${text.length}/${MAX_TEXT_LENGTH} chars)\n\nPlease provide shorter text so it fits the sticker canvas.`
         : `❌ Text bahut lamba hai! (${text.length}/${MAX_TEXT_LENGTH} chars)\n\nChota text do, sticker mein fit hona chahiye.`,
@@ -142,7 +144,7 @@ export async function txtsHandler(ctx: Context) {
     `🔥 *${getFontCount()} Custom TTF Fonts Loaded!* (Auto-selected & Anti-Repeat)\n` +
     `💡 *Tip:* Type \`/txt Hello World\` for auto AI design selection!`;
 
-  await ctx.reply(catalogMsg, {
+  await replyEphemeral(ctx, catalogMsg, {
     parse_mode: "Markdown",
     reply_to_message_id: replyToId
   });

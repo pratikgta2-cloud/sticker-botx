@@ -1,5 +1,6 @@
 import { Context, InputFile } from "grammy";
 import { renderCodeSticker } from "../services/code-render.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 export async function carbonHandler(ctx: Context) {
   const text = ctx.message?.text?.trim();
@@ -7,7 +8,8 @@ export async function carbonHandler(ctx: Context) {
 
   const code = text.split(/\s+/).slice(1).join(" ");
   if (!code) {
-    await ctx.reply(
+    await replyEphemeral(
+      ctx,
       "💻 *Carbon Code Sticker*\n\n" +
       "`/carbon <code>` — Code ko beautiful sticker mein convert karo\n\n" +
       "Examples:\n" +
@@ -20,7 +22,7 @@ export async function carbonHandler(ctx: Context) {
   }
 
   if (code.length > 500) {
-    await ctx.reply("❌ Code too long! Max 500 characters.");
+    await replyEphemeral(ctx, "❌ Code too long! Max 500 characters.");
     return;
   }
 

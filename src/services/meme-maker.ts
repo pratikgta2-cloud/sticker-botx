@@ -482,10 +482,10 @@ async function drawClassicStyledText(
   const formatted = applyCaseTransform(text, options.textCase);
   const maxWidth = canvasWidth - 40;
   const color = options.color && options.color.trim() ? options.color.trim() : "#FFFFFF";
-  const baseFont = Math.max(36, Math.floor(canvasWidth / 10.5));
+  const baseFont = Math.max(28, Math.floor(canvasWidth / 12));
 
   const emojiImg = await prepareEmojiGraphemes(formatted, baseFont);
-  const fontSize = fitFontSize(ctx, formatted, maxWidth, baseFont, 24, options, emojiImg);
+  const fontSize = fitFontSize(ctx, formatted, maxWidth, baseFont, 18, options, emojiImg);
   ctx.font = resolveFont(fontSize, options);
 
   const lines = wrapTextRuns(ctx, formatted, maxWidth, fontSize, options, emojiImg);
@@ -845,7 +845,12 @@ async function drawTweetCardLayout(
 
 async function toPngBuffer(imageBuffer: Buffer): Promise<Buffer> {
   try {
+    if (imageBuffer.length > 2 && imageBuffer[0] === 0x1f && imageBuffer[1] === 0x8b) {
+      const { renderTgsFirstFrame } = await import("./tgs-renderer.js");
+      return await renderTgsFirstFrame(imageBuffer);
+    }
     return await sharp(imageBuffer, { animated: false })
+      .resize(512, 512, { fit: "inside", withoutEnlargement: false })
       .ensureAlpha()
       .png({ compressionLevel: 6 })
       .toBuffer();

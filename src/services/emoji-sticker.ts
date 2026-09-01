@@ -128,10 +128,12 @@ Rules for the description:
 
   try {
     const aiProviders = [
+      PROVIDERS.sambanova("Meta-Llama-3.1-8B-Instruct"),
+      PROVIDERS.cerebras(),
+      PROVIDERS.groq("llama-3.1-8b-instant"),
+      PROVIDERS.gemini("gemini-2.0-flash"),
       PROVIDERS.mistral(),
-      PROVIDERS.groq(),
-      PROVIDERS.cloudflare(),
-      PROVIDERS.cerebras()
+      PROVIDERS.cloudflare()
     ];
 
     const response = await callAIRace(aiProviders, messages, {

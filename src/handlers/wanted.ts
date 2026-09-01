@@ -2,6 +2,7 @@ import { Context, InputFile } from "grammy";
 import { generateWantedPoster } from "../services/wanted-poster.js";
 import { imageToSticker } from "../services/sticker.js";
 import { getLangForContext } from "../utils/i18n.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 async function getPhotoBuffer(ctx: Context): Promise<Buffer | null> {
   const msg = ctx.message;
@@ -10,6 +11,18 @@ async function getPhotoBuffer(ctx: Context): Promise<Buffer | null> {
   if (msg?.reply_to_message?.photo) {
     const photo = msg.reply_to_message.photo[msg.reply_to_message.photo.length - 1];
     const file = await ctx.api.getFile(photo.file_id);
+    const url = `https://api.telegram.org/file/bot${ctx.api.token}/${file.file_path}`;
+    const res = await fetch(url);
+    return Buffer.from(await res.arrayBuffer());
+  }
+
+  // 1b. Check if replying to a sticker (static, video, or animated .tgs)
+  if (msg?.reply_to_message?.sticker) {
+    const sticker = msg.reply_to_message.sticker;
+    const fileId = sticker.is_animated
+      ? (sticker.thumbnail?.file_id || (sticker as any).thumb?.file_id || sticker.file_id)
+      : sticker.file_id;
+    const file = await ctx.api.getFile(fileId);
     const url = `https://api.telegram.org/file/bot${ctx.api.token}/${file.file_path}`;
     const res = await fetch(url);
     return Buffer.from(await res.arrayBuffer());
@@ -72,9 +85,9 @@ export async function wantedHandler(ctx: Context) {
   try {
     const photoBuffer = await getPhotoBuffer(ctx);
     if (!photoBuffer) {
-      await ctx.api.editMessageText(
-        ctx.chat!.id,
-        statusMsg.message_id,
+      await ctx.api.deleteMessage(ctx.chat!.id, statusMsg.message_id).catch(() => {});
+      await replyEphemeral(
+        ctx,
         lang === "en"
           ? "❌ Photo not found! Reply to a photo with /wanted or set a public profile picture."
           : "❌ Photo nahi mili! Kisi photo pe reply karke /wanted lagao ya profile photo set karo."

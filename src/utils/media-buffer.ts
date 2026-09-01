@@ -48,28 +48,34 @@ function isVideoDocument(msg: Message): boolean {
   );
 }
 
-/** True when the message holds moving media (GIF / video / animated or video sticker). */
+/** True when the message holds moving media (GIF / video / animated video sticker). */
 export function isAnimatedMedia(msg?: Message): boolean {
   if (!msg) return false;
   if (msg.animation || msg.video || msg.video_note) return true;
-  if (msg.sticker?.is_animated || msg.sticker?.is_video) return true;
+  if (msg.sticker?.is_video) return true;
   if (isVideoDocument(msg)) return true;
-  if (msg.document?.file_name?.match(/\.tgs$/i)) return true;
   return false;
 }
 
-/** True when the message holds a still image. */
+/** True when the message holds a still image or raster-renderable sticker. */
 export function hasStaticMedia(msg?: Message): boolean {
-  if (!msg || isAnimatedMedia(msg)) return false;
+  if (!msg) return false;
   if (msg.sticker) return true;
   if (msg.photo && msg.photo.length > 0) return true;
+  if (isAnimatedMedia(msg)) return false;
   return isImageDocument(msg);
 }
 
 /** The file_id of whatever media the message carries, largest photo size preferred. */
 export function mediaFileId(msg?: Message): string | null {
   if (!msg) return null;
-  if (msg.sticker) return msg.sticker.file_id;
+  if (msg.sticker) {
+    if (msg.sticker.is_animated) {
+      const thumbId = msg.sticker.thumbnail?.file_id || (msg.sticker as any).thumb?.file_id;
+      if (thumbId) return thumbId;
+    }
+    return msg.sticker.file_id;
+  }
   if (msg.animation) return msg.animation.file_id;
   if (msg.video) return msg.video.file_id;
   if (msg.video_note) return msg.video_note.file_id;
@@ -84,7 +90,13 @@ export function mediaFileId(msg?: Message): string | null {
  */
 export function mediaUniqueId(msg?: Message): string | null {
   if (!msg) return null;
-  if (msg.sticker) return msg.sticker.file_unique_id;
+  if (msg.sticker) {
+    if (msg.sticker.is_animated) {
+      const thumbUId = msg.sticker.thumbnail?.file_unique_id || (msg.sticker as any).thumb?.file_unique_id;
+      if (thumbUId) return thumbUId;
+    }
+    return msg.sticker.file_unique_id;
+  }
   if (msg.animation) return msg.animation.file_unique_id;
   if (msg.video) return msg.video.file_unique_id;
   if (msg.video_note) return msg.video_note.file_unique_id;
@@ -104,7 +116,7 @@ export async function getMediaBuffer(ctx: Context, opts: MediaOptions = {}): Pro
   const targetMsg = msg.reply_to_message || msg;
   const allowAnimated = opts.includeAnimated === true;
 
-  // Animated media first when allowed — a video sticker also matches `sticker`.
+  // Animated video media first when allowed — a video sticker also matches `sticker`.
   if (allowAnimated) {
     if (targetMsg.sticker?.is_video) {
       const buf = await downloadByFileId(ctx, targetMsg.sticker.file_id, "video sticker");
@@ -128,8 +140,15 @@ export async function getMediaBuffer(ctx: Context, opts: MediaOptions = {}): Pro
     }
   }
 
-  // 1. Sticker (static, or animated when the caller did not opt in)
+  // 1. Sticker (static, video, or animated Lottie .tgs with thumbnail fallback)
   if (targetMsg.sticker) {
+    if (targetMsg.sticker.is_animated) {
+      const thumbId = targetMsg.sticker.thumbnail?.file_id || (targetMsg.sticker as any).thumb?.file_id;
+      if (thumbId) {
+        const buf = await downloadByFileId(ctx, thumbId, "animated sticker thumbnail");
+        if (buf) return buf;
+      }
+    }
     const buf = await downloadByFileId(ctx, targetMsg.sticker.file_id, "sticker");
     if (buf) return buf;
   }

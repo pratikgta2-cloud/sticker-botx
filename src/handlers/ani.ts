@@ -10,6 +10,7 @@ import { decodeSource, LottieUnsupportedError } from "../services/anim-source.js
 import { cacheKey, getCached, setCached, dropCached, consumeQuota, refundQuota } from "../services/anim-cache.js";
 import { generateImage, downloadImage } from "../services/image-gen.js";
 import { processStickerImage } from "../services/emoji-text-fallback.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 import sharp from "sharp";
 
 const OWNER_ID = 8703900525;
@@ -119,26 +120,15 @@ export async function aniHandler(ctx: Context) {
   const hasMedia = animatedTarget || staticTarget;
 
   if (!hasMedia && !prompt) {
-    await ctx.reply(HELP_TEXT, { parse_mode: "Markdown", reply_to_message_id: replyToId });
-    return;
-  }
-
-  // Lottie (.tgs) stickers cannot be decoded without a Lottie renderer.
-  const lottie = target?.sticker?.is_animated === true || msg.sticker?.is_animated === true;
-  if (lottie) {
-    await ctx.reply(
-      "🪄 Ye Telegram ka *Lottie* animated sticker hai (.tgs) — iska format vector JSON hai, " +
-      "jise decode karne ke liye alag renderer chahiye jo free/serverless nahi chalta.\n\n" +
-      "✅ Chalega: photo, static sticker, *video sticker* (.webm), GIF, video.",
-      { parse_mode: "Markdown", reply_to_message_id: replyToId }
-    );
+    await replyEphemeral(ctx, HELP_TEXT, { parse_mode: "Markdown", reply_to_message_id: replyToId });
     return;
   }
 
   const isOwner = ctx.from?.id === OWNER_ID;
   const quota = await consumeQuota(ctx.from?.id ?? 0, isOwner);
   if (!quota.allowed) {
-    await ctx.reply(
+    await replyEphemeral(
+      ctx,
       `⏳ Aaj ka /ani limit khatam (${quota.limit}/day). Kal phir try karo!`,
       { reply_to_message_id: replyToId }
     );

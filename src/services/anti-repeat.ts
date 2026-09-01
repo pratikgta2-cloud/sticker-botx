@@ -1,5 +1,5 @@
 import { sql } from "../db/index.js";
-import { callAIWithFallback, PROVIDERS, ChatMessage } from "./ai-client.js";
+import { callAIRace, callAIWithFallback, PROVIDERS, ChatMessage } from "./ai-client.js";
 import { sanitizeBotReply } from "../utils/text-sanitizer.js";
 
 /**
@@ -98,14 +98,24 @@ export async function generateAntiRepeatResponse(
       finalMessages.push({ role: "user", content: avoidInstruction });
     }
 
-    // 2. Generate response
+    // 2. Generate response via instant race
     console.log(`[Anti-Repeat] Generating response for chat ${chatId} (Attempt: ${currentRetry + 1}/${maxRetries + 1}, Temp: ${currentTemperature.toFixed(2)})`);
-    const rawOutput = await callAIWithFallback(
-      aiProvidersList,
-      finalMessages,
-      { temperature: currentTemperature, maxTokens: aiCallConfig.maxTokens },
-      agent
-    );
+    let rawOutput = "";
+    try {
+      rawOutput = await callAIRace(
+        aiProvidersList,
+        finalMessages,
+        { temperature: currentTemperature, maxTokens: aiCallConfig.maxTokens },
+        agent
+      );
+    } catch {
+      rawOutput = await callAIWithFallback(
+        aiProvidersList,
+        finalMessages,
+        { temperature: currentTemperature, maxTokens: aiCallConfig.maxTokens },
+        agent
+      );
+    }
     outputText = sanitizeBotReply(rawOutput) || rawOutput;
 
     // If there is no logs history, accept the response immediately

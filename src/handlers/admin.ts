@@ -1,5 +1,5 @@
 import { Context, InlineKeyboard } from "grammy";
-import { getUserStats, getAllUsers, getAllGroupChats, getUserChats, getUserByUsername, setActive, saveBroadcastLog } from "../db/index.js";
+import { getUserStats, getAllUsers, getAllGroupChats, getUserChats, getUserByUsername, setActive, saveBroadcastLog, getBroadcastRecipientsForDelete, markBroadcastLogDeleted } from "../db/index.js";
 
 const OWNER_ID = 8703900525;
 
@@ -79,33 +79,62 @@ export async function adminHandler(ctx: Context) {
 /**
  * Safely dispatches a broadcast message or media to a target chatId.
  * Handles photo/video/sticker/document replies, Markdown, and fallback to plain text if Markdown parsing fails.
+ * Returns the sent message_id and media type so it can be recalled later.
  */
 async function sendSafeBroadcastMessage(
   ctx: Context,
   targetChatId: number,
   reply: any,
   broadcastText: string
-): Promise<boolean> {
+): Promise<{ success: boolean; messageId: number; mediaType: string }> {
   if (reply) {
-    await ctx.api.copyMessage(targetChatId, ctx.chat!.id, reply.message_id);
-    return true;
+    let mediaType = "media";
+    if (reply.photo) mediaType = "photo";
+    else if (reply.video) mediaType = "video";
+    else if (reply.animation) mediaType = "animation";
+    else if (reply.document) mediaType = "document";
+    else if (reply.sticker) mediaType = "sticker";
+    else if (reply.audio) mediaType = "audio";
+    else if (reply.voice) mediaType = "voice";
+
+    if (broadcastText) {
+      try {
+        const sent = await ctx.api.copyMessage(targetChatId, ctx.chat!.id, reply.message_id, {
+          caption: broadcastText,
+          parse_mode: "Markdown",
+        });
+        return { success: true, messageId: sent.message_id, mediaType };
+      } catch (err: any) {
+        const errStr = String(err).toLowerCase();
+        if (errStr.includes("can't parse") || errStr.includes("parse_mode")) {
+          const sent = await ctx.api.copyMessage(targetChatId, ctx.chat!.id, reply.message_id, {
+            caption: broadcastText,
+          });
+          return { success: true, messageId: sent.message_id, mediaType };
+        }
+        throw err;
+      }
+    } else {
+      const sent = await ctx.api.copyMessage(targetChatId, ctx.chat!.id, reply.message_id);
+      return { success: true, messageId: sent.message_id, mediaType };
+    }
   }
 
-  if (!broadcastText) return false;
+  if (!broadcastText) throw new Error("Empty message");
 
   try {
-    await ctx.api.sendMessage(targetChatId, broadcastText, {
+    const sent = await ctx.api.sendMessage(targetChatId, broadcastText, {
       parse_mode: "Markdown",
-      link_preview_options: { is_disabled: true },
+      link_preview_options: { is_disabled: false },
     });
-    return true;
+    return { success: true, messageId: sent.message_id, mediaType: "text" };
   } catch (err: any) {
     const errStr = String(err).toLowerCase();
     if (errStr.includes("can't parse entities") || errStr.includes("parse_mode")) {
-      await ctx.api.sendMessage(targetChatId, broadcastText, {
-        link_preview_options: { is_disabled: true },
+      const sent = await ctx.api.sendMessage(targetChatId, broadcastText, {
+        link_preview_options: { is_disabled: false },
       });
-      return true;
+      return { success: true, messageId: sent.message_id, mediaType: "text" };
     }
     throw err;
   }
@@ -149,9 +178,10 @@ export async function broadcastHandler(ctx: Context) {
       `*Commands:*\n` +
       `• \`/broadcast <text>\` (Send to All DMs + Groups)\n` +
       `• \`/broadcast:groups <text>\` (Send ONLY to Groups)\n` +
-      `• \`/broadcast:users <text>\` (Send ONLY to User DMs)\n\n` +
+      `• \`/broadcast:users <text>\` (Send ONLY to User DMs)\n` +
+      `• \`/recall <broadcast_id>\` (Recall / Delete from all recipients)\n\n` +
       `*Media Forwarding:*\n` +
-      `• Reply to ANY photo, video, sticker, or document with \`/broadcast\`, \`/broadcast:groups\`, or \`/broadcast:users\`.`,
+      `• Reply to ANY photo, video, sticker, or document with \`/broadcast [custom caption]\` to send media + text together across GC and DM!`,
       { parse_mode: "Markdown" }
     );
     return;
@@ -175,6 +205,7 @@ export async function broadcastHandler(ctx: Context) {
     ).catch(() => {});
 
     const broadcastId = `bc_${Date.now()}`;
+    const captionSnippet = (broadcastText || (reply ? "Media broadcast" : "")).substring(0, 150);
 
     let userSuccess = 0;
     let userBlocked = 0;
@@ -189,18 +220,18 @@ export async function broadcastHandler(ctx: Context) {
         if (targetChatId === OWNER_ID) continue;
 
         try {
-          await sendSafeBroadcastMessage(ctx, targetChatId, reply, broadcastText);
+          const res = await sendSafeBroadcastMessage(ctx, targetChatId, reply, broadcastText);
           userSuccess++;
-          saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'delivered').catch(() => {});
+          saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'delivered', null, res.messageId, res.mediaType, captionSnippet).catch(() => {});
         } catch (err: any) {
           const errorMsg = String(err).toLowerCase();
           if (errorMsg.includes("blocked") || errorMsg.includes("deactivated")) {
             userBlocked++;
-            saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'blocked', errorMsg.substring(0, 200)).catch(() => {});
+            saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'blocked', errorMsg.substring(0, 200), null, null, captionSnippet).catch(() => {});
             try { await setActive(targetChatId, false); } catch {}
           } else {
             userFail++;
-            saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'failed', errorMsg.substring(0, 200)).catch(() => {});
+            saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'failed', errorMsg.substring(0, 200), null, null, captionSnippet).catch(() => {});
           }
         }
         await new Promise((r) => setTimeout(r, 20));
@@ -211,13 +242,13 @@ export async function broadcastHandler(ctx: Context) {
     if (groupChats.length > 0) {
       for (const chatId of groupChats) {
         try {
-          await sendSafeBroadcastMessage(ctx, chatId, reply, broadcastText);
+          const res = await sendSafeBroadcastMessage(ctx, chatId, reply, broadcastText);
           groupSuccess++;
-          saveBroadcastLog(broadcastId, chatId, `Group_${chatId}`, null, 'delivered').catch(() => {});
+          saveBroadcastLog(broadcastId, chatId, `Group_${chatId}`, null, 'delivered', null, res.messageId, res.mediaType, captionSnippet).catch(() => {});
         } catch (err: any) {
           groupFail++;
           const errorMsg = String(err).toLowerCase();
-          saveBroadcastLog(broadcastId, chatId, `Group_${chatId}`, null, 'failed', errorMsg.substring(0, 200)).catch(() => {});
+          saveBroadcastLog(broadcastId, chatId, `Group_${chatId}`, null, 'failed', errorMsg.substring(0, 200), null, null, captionSnippet).catch(() => {});
         }
         await new Promise((r) => setTimeout(r, 20));
       }
@@ -225,6 +256,7 @@ export async function broadcastHandler(ctx: Context) {
 
     const reportText =
       `✅ *Broadcast Dispatch Complete!* [Mode: ${targetMode.toUpperCase()}]\n\n` +
+      `🆔 Broadcast ID: \`${broadcastId}\`\n\n` +
       `👤 *Users (DMs):*\n` +
       `• Sent: *${userSuccess}*\n` +
       `• Blocked: *${userBlocked}*\n` +
@@ -233,10 +265,20 @@ export async function broadcastHandler(ctx: Context) {
       `• Sent: *${groupSuccess}*\n` +
       `• Failed: *${groupFail}*`;
 
+    const keyboard = new InlineKeyboard()
+      .text("🗑️ Recall This Broadcast", `admin_recall_${broadcastId}`)
+      .row()
+      .text("❌ Dismiss", "admin_close");
+
     try {
-      await ctx.api.editMessageText(ctx.chat!.id, statusMsg.message_id, reportText, { parse_mode: "Markdown" });
+      await ctx.api.editMessageText(ctx.chat!.id, statusMsg.message_id, reportText, {
+        parse_mode: "Markdown",
+        reply_markup: keyboard,
+      });
     } catch {
-      await ctx.api.editMessageText(ctx.chat!.id, statusMsg.message_id, reportText);
+      await ctx.api.editMessageText(ctx.chat!.id, statusMsg.message_id, reportText, {
+        reply_markup: keyboard,
+      });
     }
   } catch (err: any) {
     console.error("Broadcast failed:", err);
@@ -363,18 +405,18 @@ export async function adminCallbackHandler(ctx: Context) {
         const targetChatId = Number(u.telegram_id);
         if (targetChatId === OWNER_ID) continue;
         try {
-          await sendSafeBroadcastMessage(ctx, targetChatId, null, BROADCAST_MESSAGE);
+          const res = await sendSafeBroadcastMessage(ctx, targetChatId, null, BROADCAST_MESSAGE);
           userSuccess++;
-          saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'delivered').catch(() => {});
+          saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'delivered', null, res.messageId, res.mediaType, "Paw Paw Bot Feature Intro").catch(() => {});
         } catch (err) {
           const errorMsg = String(err).toLowerCase();
           if (errorMsg.includes("blocked") || errorMsg.includes("deactivated")) {
             userBlocked++;
-            saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'blocked', errorMsg.substring(0, 200)).catch(() => {});
+            saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'blocked', errorMsg.substring(0, 200), null, 'text', "Paw Paw Bot Feature Intro").catch(() => {});
             try { await setActive(targetChatId, false); } catch {}
           } else {
             userFail++;
-            saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'failed', errorMsg.substring(0, 200)).catch(() => {});
+            saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'failed', errorMsg.substring(0, 200), null, 'text', "Paw Paw Bot Feature Intro").catch(() => {});
           }
         }
         await new Promise((resolve) => setTimeout(resolve, 20));
@@ -383,9 +425,9 @@ export async function adminCallbackHandler(ctx: Context) {
       // Groups
       for (const chatId of groupChats) {
         try {
-          await sendSafeBroadcastMessage(ctx, chatId, null, BROADCAST_MESSAGE);
+          const res = await sendSafeBroadcastMessage(ctx, chatId, null, BROADCAST_MESSAGE);
           groupSuccess++;
-          saveBroadcastLog(broadcastId, chatId, `Group_${chatId}`, null, 'delivered').catch(() => {});
+          saveBroadcastLog(broadcastId, chatId, `Group_${chatId}`, null, 'delivered', null, res.messageId, res.mediaType, "Paw Paw Bot Feature Intro").catch(() => {});
         } catch {
           groupFail++;
         }
@@ -394,6 +436,7 @@ export async function adminCallbackHandler(ctx: Context) {
 
       const reportMsg =
         `✅ **Broadcast to All Completed!** 🐱🐾\n\n` +
+        `🆔 Broadcast ID: \`${broadcastId}\`\n\n` +
         `👤 **Users (DMs):**\n` +
         `• Sent: **${userSuccess}**\n` +
         `• Blocked: **${userBlocked}**\n` +
@@ -402,10 +445,15 @@ export async function adminCallbackHandler(ctx: Context) {
         `• Sent: **${groupSuccess}**\n` +
         `• Failed: **${groupFail}**`;
 
+      const recallKb = new InlineKeyboard()
+        .text("🗑️ Recall This Broadcast", `admin_recall_${broadcastId}`)
+        .row()
+        .text("❌ Dismiss", "admin_close");
+
       try {
-        await ctx.editMessageText(reportMsg, { parse_mode: "Markdown" });
+        await ctx.editMessageText(reportMsg, { parse_mode: "Markdown", reply_markup: recallKb });
       } catch {
-        await ctx.editMessageText(reportMsg);
+        await ctx.editMessageText(reportMsg, { reply_markup: recallKb });
       }
       await ctx.answerCallbackQuery({ text: "Broadcast Completed!" });
     } else if (queryData === "admin_confirm_broadcast") {
@@ -423,18 +471,18 @@ export async function adminCallbackHandler(ctx: Context) {
         if (targetChatId === OWNER_ID) continue;
 
         try {
-          await sendSafeBroadcastMessage(ctx, targetChatId, null, BROADCAST_MESSAGE);
+          const res = await sendSafeBroadcastMessage(ctx, targetChatId, null, BROADCAST_MESSAGE);
           successCount++;
-          saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'delivered').catch(() => {});
+          saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'delivered', null, res.messageId, res.mediaType, "Introduction Broadcast").catch(() => {});
         } catch (err) {
           const errorMsg = String(err).toLowerCase();
           if (errorMsg.includes("blocked") || errorMsg.includes("deactivated")) {
             blockedCount++;
-            saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'blocked', errorMsg.substring(0, 200)).catch(() => {});
+            saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'blocked', errorMsg.substring(0, 200), null, 'text', "Introduction Broadcast").catch(() => {});
             try { await setActive(targetChatId, false); } catch {}
           } else {
             failCount++;
-            saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'failed', errorMsg.substring(0, 200)).catch(() => {});
+            saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'failed', errorMsg.substring(0, 200), null, 'text', "Introduction Broadcast").catch(() => {});
           }
         }
         await new Promise((resolve) => setTimeout(resolve, 20));
@@ -442,16 +490,26 @@ export async function adminCallbackHandler(ctx: Context) {
 
       const introMsg =
         `✅ **Introduction Broadcast Completed!**\n\n` +
+        `🆔 Broadcast ID: \`${broadcastId}\`\n\n` +
         `• Sent successfully: **${successCount}**\n` +
         `• Blocked/Deleted accounts: **${blockedCount}** (marked inactive)\n` +
         `• Other transmission failures: **${failCount}**`;
 
+      const introKb = new InlineKeyboard()
+        .text("🗑️ Recall This Broadcast", `admin_recall_${broadcastId}`)
+        .row()
+        .text("❌ Dismiss", "admin_close");
+
       try {
-        await ctx.editMessageText(introMsg, { parse_mode: "Markdown" });
+        await ctx.editMessageText(introMsg, { parse_mode: "Markdown", reply_markup: introKb });
       } catch {
-        await ctx.editMessageText(introMsg);
+        await ctx.editMessageText(introMsg, { reply_markup: introKb });
       }
       await ctx.answerCallbackQuery({ text: "Broadcast Completed!" });
+    } else if (queryData?.startsWith("admin_recall_")) {
+      const broadcastId = queryData.replace("admin_recall_", "");
+      await ctx.answerCallbackQuery({ text: "Starting recall process..." });
+      await performBroadcastRecall(ctx, broadcastId);
     } else if (queryData === "admin_close") {
       if (ctx.chat?.id && ctx.callbackQuery?.message?.message_id) {
         await ctx.api.deleteMessage(ctx.chat.id, ctx.callbackQuery.message.message_id).catch(() => {});
@@ -462,6 +520,105 @@ export async function adminCallbackHandler(ctx: Context) {
     console.error("Admin callback error:", err);
     await ctx.answerCallbackQuery({ text: `Error: ${err.message || err}` });
   }
+}
+
+/**
+ * Performs universal broadcast message deletion / recall across all DMs and groups
+ */
+export async function performBroadcastRecall(ctx: Context, broadcastId: string) {
+  const statusMsg = await ctx.reply(`🗑️ Initializing recall for \`${broadcastId}\`...`, { parse_mode: "Markdown" });
+  const recipients = await getBroadcastRecipientsForDelete(broadcastId);
+
+  if (!recipients || recipients.length === 0) {
+    await ctx.api.editMessageText(
+      ctx.chat!.id,
+      statusMsg.message_id,
+      `❌ No active delivered messages found to recall for \`${broadcastId}\`. (They may already be deleted).`,
+      { parse_mode: "Markdown" }
+    ).catch(() => {});
+    return;
+  }
+
+  let deletedCount = 0;
+  let failCount = 0;
+
+  for (let i = 0; i < recipients.length; i++) {
+    const r = recipients[i];
+    const targetChatId = Number(r.telegram_id);
+    const messageId = Number(r.message_id);
+
+    if (targetChatId && messageId) {
+      try {
+        await ctx.api.deleteMessage(targetChatId, messageId);
+        deletedCount++;
+        markBroadcastLogDeleted(r.id, "Recalled via Telegram bot").catch(() => {});
+      } catch (err: any) {
+        const errStr = String(err?.message || err).toLowerCase();
+        if (
+          errStr.includes("message to delete not found") ||
+          errStr.includes("message can't be deleted") ||
+          errStr.includes("chat not found")
+        ) {
+          deletedCount++;
+          markBroadcastLogDeleted(r.id, "Already deleted / gone").catch(() => {});
+        } else {
+          failCount++;
+        }
+      }
+    }
+
+    if (i > 0 && i % 25 === 0) {
+      await ctx.api.editMessageText(
+        ctx.chat!.id,
+        statusMsg.message_id,
+        `🗑️ Deleting broadcast messages: ${deletedCount}/${recipients.length}...`
+      ).catch(() => {});
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 35));
+  }
+
+  const report =
+    `✅ *Broadcast Recall Complete!* 🗑️\n\n` +
+    `• Broadcast ID: \`${broadcastId}\`\n` +
+    `• Successfully Deleted: *${deletedCount}*\n` +
+    `• Failed to Delete: *${failCount}*\n` +
+    `• Total Processed: *${recipients.length}*`;
+
+  await ctx.api.editMessageText(
+    ctx.chat!.id,
+    statusMsg.message_id,
+    report,
+    { parse_mode: "Markdown" }
+  ).catch(() => {});
+}
+
+/**
+ * Handler for /recall or /broadcast_delete command
+ * Syntax: /recall <broadcast_id>
+ */
+export async function recallBroadcastHandler(ctx: Context) {
+  const userId = ctx.from?.id;
+  if (!isAdmin(userId)) return;
+
+  const rawText = ctx.message?.text || "";
+  const parts = rawText.trim().split(/\s+/);
+  const broadcastId = parts[1];
+
+  if (!broadcastId) {
+    await ctx.reply(
+      `🗑️ *BROADCAST RECALL CONTROL*\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `*Usage:*\n` +
+      `• \`/recall <broadcast_id>\`\n` +
+      `• \`/broadcast_delete <broadcast_id>\`\n\n` +
+      `_Deletes the specified broadcast message from all recipient DMs and Groups._`,
+      { parse_mode: "Markdown" }
+    );
+    return;
+  }
+
+  await performBroadcastRecall(ctx, broadcastId);
 }
 
 /**

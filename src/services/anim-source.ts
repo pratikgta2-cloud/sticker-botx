@@ -18,6 +18,8 @@ import { resolveFfmpegPath } from "./anim-encode.js";
  * GIF/MP4, which libvpx cannot open.
  */
 
+import { isTgsBuffer, decodeTgsFrames, renderTgsFirstFrame } from "./tgs-renderer.js";
+
 export const MAX_SOURCE_FRAMES = 45;
 const SAMPLE_FPS = 15;
 const MAX_SECONDS = 3;
@@ -63,6 +65,15 @@ function extractArgs(inputPath: string, outPattern: string, useLibvpx: boolean):
 }
 
 async function decodeAnimated(input: Buffer): Promise<Buffer[]> {
+  if (isTgsBuffer(input)) {
+    try {
+      const decoded = await decodeTgsFrames(input, MAX_SOURCE_FRAMES, SAMPLE_FPS);
+      if (decoded.frames.length > 0) return decoded.frames;
+    } catch (err) {
+      console.warn("[AniSource] decodeTgsFrames failed, falling back to ffmpeg/raster:", err);
+    }
+  }
+
   const bin = resolveFfmpegPath();
   const dir = join(tmpdir(), `anisrc_${Date.now()}_${Math.floor(Math.random() * 1e6)}`);
   fs.mkdirSync(dir, { recursive: true });
@@ -196,7 +207,16 @@ export async function decodeSource(
     };
   }
 
-  const single = opts.crop === false ? input : await autoCrop(input);
+  let rawSingle = input;
+  if (isTgsBuffer(rawSingle)) {
+    try {
+      rawSingle = await renderTgsFirstFrame(rawSingle);
+    } catch (err) {
+      console.warn("[AniSource] renderTgsFirstFrame failed:", err);
+    }
+  }
+
+  const single = opts.crop === false ? rawSingle : await autoCrop(rawSingle);
   const meta = await sharp(single).metadata();
   return {
     frames: [single],

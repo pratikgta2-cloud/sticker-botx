@@ -5,9 +5,11 @@ import { isUnregBlocked } from "../config.js";
 import { getLangForContext } from "../utils/i18n.js";
 
 const aiProviders = [
-  PROVIDERS.groq("llama-3.3-70b-versatile"),
+  PROVIDERS.sambanova("Meta-Llama-3.1-8B-Instruct"),
+  PROVIDERS.cerebras("llama-3.3-70b"),
+  PROVIDERS.groq("llama-3.1-8b-instant"),
+  PROVIDERS.gemini("gemini-2.0-flash"),
   PROVIDERS.cloudflare(),
-  PROVIDERS.cerebras("gemma-4-31b"),
   PROVIDERS.mistral("mistral-small-latest"),
 ];
 
@@ -61,15 +63,48 @@ export async function tagAllHandler(ctx: Context) {
     return;
   }
 
-  // Fetch all members EXCEPT opted-out users (/unreg)
-  const rawMembers = await getTaggedMembers(ctx.chat.id);
+  // Fetch all members EXCEPT opted-out users (/unreg) + also fetch Telegram chat administrators
+  const [rawMembers, chatAdmins] = await Promise.all([
+    getTaggedMembers(ctx.chat.id),
+    ctx.api.getChatAdministrators(ctx.chat.id).catch(() => []),
+  ]);
   const botId = ctx.me?.id;
 
   const memberMap = new Map<number, { userId: number; name: string; username?: string }>();
+
+  // 1. Add DB members
   for (const m of rawMembers) {
     if (m.userId && m.userId > 0 && m.userId !== botId && m.userId !== 777000 && m.userId !== 1087968824) {
       if (!memberMap.has(m.userId)) {
         memberMap.set(m.userId, m);
+      }
+    }
+  }
+
+  // 2. Add Telegram Chat Administrators (if not opted out and not bot)
+  for (const admin of chatAdmins) {
+    const u = admin.user;
+    if (u && !u.is_bot && u.id > 0 && u.id !== botId && u.id !== 777000 && u.id !== 1087968824) {
+      if (!memberMap.has(u.id)) {
+        memberMap.set(u.id, {
+          userId: u.id,
+          name: u.first_name || u.username || "Admin",
+          username: u.username || undefined,
+        });
+      }
+    }
+  }
+
+  // 3. Add replied user if any
+  if (ctx.message?.reply_to_message?.from) {
+    const replyUser = ctx.message.reply_to_message.from;
+    if (!replyUser.is_bot && replyUser.id > 0 && replyUser.id !== botId) {
+      if (!memberMap.has(replyUser.id)) {
+        memberMap.set(replyUser.id, {
+          userId: replyUser.id,
+          name: replyUser.first_name || replyUser.username || "User",
+          username: replyUser.username || undefined,
+        });
       }
     }
   }
@@ -83,16 +118,6 @@ export async function tagAllHandler(ctx: Context) {
         username: ctx.from.username || undefined,
       },
     ];
-    if (ctx.message?.reply_to_message?.from) {
-      const replyUser = ctx.message.reply_to_message.from;
-      if (replyUser.id !== ctx.from.id && !replyUser.is_bot && replyUser.id !== botId) {
-        members.push({
-          userId: replyUser.id,
-          name: replyUser.first_name || replyUser.username || "User",
-          username: replyUser.username || undefined,
-        });
-      }
-    }
   }
 
   // Get optional message after command
@@ -152,13 +177,11 @@ export async function tagAllHandler(ctx: Context) {
 
   // 2. Batch members in 5s with clean, structured list formatting
   const BATCH_SIZE = 5;
-  const totalBatches = Math.ceil(members.length / BATCH_SIZE);
 
   for (let i = 0; i < members.length; i += BATCH_SIZE) {
-    const batchIndex = Math.floor(i / BATCH_SIZE) + 1;
     const batch = members.slice(i, i + BATCH_SIZE);
 
-    const batchLines = batch.map((m, idx) => {
+    const batchLines = batch.map((m) => {
       const emoji = BULLET_EMOJIS[Math.floor(Math.random() * BULLET_EMOJIS.length)];
       return `<a href="tg://user?id=${m.userId}">${emoji}</a>`;
     });
@@ -169,14 +192,18 @@ export async function tagAllHandler(ctx: Context) {
       prefix += `: <i>${escapeHTML(userMessage)}</i>`;
     }
     const batchMsg = `${prefix}\n${batchMsgText}`;
+
+    // Send real message so Telegram fires mention notifications to all tagged users in batch
     await ctx.reply(batchMsg, {
       parse_mode: "HTML",
       ...replyParams,
+    }).catch((err) => {
+      console.error("[TagAll] Batch send error:", err?.message || err);
     });
 
-    // 400ms delay between batches for smooth Telegram notifications
+    // 350ms delay between batches for smooth Telegram notifications & avoiding rate-limits
     if (i + BATCH_SIZE < members.length) {
-      await new Promise((resolve) => setTimeout(resolve, 400));
+      await new Promise((resolve) => setTimeout(resolve, 350));
     }
   }
 }

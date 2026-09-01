@@ -2,6 +2,7 @@ import { VercelRequest, VercelResponse } from "@vercel/node";
 import aiConsoleHandler from "./_admin/ai-console.js";
 import broadcastLogsHandler from "./_admin/broadcast-logs.js";
 import broadcastTriggerHandler from "./_admin/broadcast-trigger.js";
+import broadcastDeleteHandler from "./_admin/broadcast-delete.js";
 import consolidateStyleHandler from "./_admin/consolidate-style.js";
 import dbQueryHandler from "./_admin/db-query.js";
 import dbDuplicateHandler from "./_admin/db-duplicate.js";
@@ -30,6 +31,7 @@ const routes: Record<string, (req: VercelRequest, res: VercelResponse) => any> =
   "auto-wrap": autoWrapHandler,
   "broadcast-logs": broadcastLogsHandler,
   "broadcast-trigger": broadcastTriggerHandler,
+  "broadcast-delete": broadcastDeleteHandler,
   "consolidate-style": consolidateStyleHandler,
   "db-query": dbQueryHandler,
   "db-duplicate": dbDuplicateHandler,

@@ -1,6 +1,7 @@
 import { Context, InputFile } from "grammy";
 import { upscaleImage, parseUpscaleCommand, convertStickerHd } from "../services/image-upscaler.js";
 import { getMediaBuffer } from "../utils/media-buffer.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 const MODE_LABEL: Record<string, string> = {
   general: "Real-ESRGAN",
@@ -72,7 +73,7 @@ export async function upscaleHandler(ctx: Context) {
 
   const mediaBuffer = await getMediaBuffer(ctx);
   if (!mediaBuffer) {
-    await ctx.reply(helpMenu(), {
+    await replyEphemeral(ctx, helpMenu(), {
       parse_mode: "Markdown",
       reply_to_message_id: replyToId,
     });

@@ -9,11 +9,21 @@ import {
   getRandomTemplateId,
   getTemplateIds,
 } from "../services/faceswap-engine.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 async function resolvePhotoUrl(ctx: Context): Promise<string | null> {
   if (ctx.message?.reply_to_message?.photo) {
     const photoArray = ctx.message.reply_to_message.photo;
     const fileId = photoArray[photoArray.length - 1].file_id;
+    const file = await ctx.api.getFile(fileId);
+    return `https://api.telegram.org/file/bot${ctx.api.token}/${file.file_path}`;
+  }
+
+  if (ctx.message?.reply_to_message?.sticker) {
+    const sticker = ctx.message.reply_to_message.sticker;
+    const fileId = sticker.is_animated
+      ? (sticker.thumbnail?.file_id || (sticker as any).thumb?.file_id || sticker.file_id)
+      : sticker.file_id;
     const file = await ctx.api.getFile(fileId);
     return `https://api.telegram.org/file/bot${ctx.api.token}/${file.file_path}`;
   }
@@ -39,7 +49,7 @@ export async function faceSwapHandler(ctx: Context) {
   const lang = await getLangForContext(ctx);
 
   if (arg === "list" || arg === "help" || arg === "styles" || arg === "all") {
-    await ctx.reply(getTemplateListText(), {
+    await replyEphemeral(ctx, getTemplateListText(), {
       reply_to_message_id: replyToId,
       parse_mode: "Markdown",
     });
@@ -54,7 +64,8 @@ export async function faceSwapHandler(ctx: Context) {
     if (!info) {
       const suggestion = getTemplateIds()
         .find((id) => id.includes(arg) || arg.includes(id));
-      await ctx.reply(
+      await replyEphemeral(
+        ctx,
         lang === "en"
           ? `❌ Template \`${arg}\` not found!\n\n` +
             (suggestion ? `🤔 Did you mean: \`/faceswap ${suggestion}\`\n\n` : "") +

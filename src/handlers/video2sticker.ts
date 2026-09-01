@@ -2,12 +2,14 @@ import { Context, InputFile } from "grammy";
 import { BOT_TOKEN } from "../config.js";
 import { convertToVideoSticker } from "../services/video-sticker.js";
 import { getLangForContext } from "../utils/i18n.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 export async function video2stickerHandler(ctx: Context) {
   const replyTo = ctx.message?.reply_to_message;
 
   if (!replyTo) {
-    await ctx.reply(
+    await replyEphemeral(
+      ctx,
       "🎬 *Video to Animated Sticker*\n\n" +
       "Reply to a video or GIF with `/video2sticker` to convert it to an animated sticker!\n\n" +
       "Limits: max 3 seconds, auto-resized to 512x512 WebM.",
@@ -30,12 +32,12 @@ export async function video2stickerHandler(ctx: Context) {
   }
 
   if (!fileId) {
-    await ctx.reply("❌ Please reply to a video or GIF with `/video2sticker`.", { parse_mode: "Markdown" });
+    await replyEphemeral(ctx, "❌ Please reply to a video or GIF with `/video2sticker`.", { parse_mode: "Markdown" });
     return;
   }
 
   if (duration > 10) {
-    await ctx.reply("⚠️ Video is too long! Max 10 seconds supported.");
+    await replyEphemeral(ctx, "⚠️ Video is too long! Max 10 seconds supported.");
     return;
   }
 

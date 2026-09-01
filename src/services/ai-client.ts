@@ -1,7 +1,7 @@
 import {
   GROQ_API_KEY, GROQ_API_KEY_BACKUP, GROQ_API_KEY_BACKUP2, GROQ_API_KEY_BACKUP3,
   MISTRAL_API_KEY, CEREBRAS_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY,
-  CLOUDFLARE_API_KEY, CLOUDFLARE_ACCOUNT_ID,
+  CLOUDFLARE_API_KEY, CLOUDFLARE_ACCOUNT_ID, SAMBANOVA_API_KEY,
 } from "../config.js";
 
 export interface AIProvider {
@@ -48,6 +48,12 @@ export const PROVIDERS = {
     key: CLOUDFLARE_API_KEY || "",
     model,
   }),
+  sambanova: (model = "Meta-Llama-3.3-70B-Instruct"): AIProvider => ({
+    name: "SambaNova",
+    url: "https://api.sambanova.ai/v1/chat/completions",
+    key: SAMBANOVA_API_KEY || "",
+    model,
+  }),
   pollinations: (model = "openai"): AIProvider => ({
     name: "Pollinations",
     url: "https://text.pollinations.ai/openai",
@@ -58,16 +64,15 @@ export const PROVIDERS = {
 
 export const VISION_PROVIDERS: AIProvider[] = [
   PROVIDERS.gemini("gemini-2.0-flash"),
-  PROVIDERS.mistral("pixtral-12b-2409"),
+  PROVIDERS.sambanova("Llama-3.2-11B-Vision-Instruct"),
   PROVIDERS.groq("llama-3.2-11b-vision-preview"),
-  PROVIDERS.mistral("pixtral-large-latest"),
-  PROVIDERS.gemini("gemini-1.5-flash"),
+  PROVIDERS.mistral("pixtral-12b-2409"),
   PROVIDERS.pollinations("openai"),
 ];
 
 export type ChatMessage = { role: string; content: string | any[] };
 
-const REQUEST_TIMEOUT_MS = 7000;
+const REQUEST_TIMEOUT_MS = 4500;
 
 async function callGemini(
   provider: AIProvider,

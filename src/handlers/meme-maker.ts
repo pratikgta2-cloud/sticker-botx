@@ -14,6 +14,7 @@ import {
   MemeCase,
 } from "../services/meme-maker.js";
 import { resolveFfmpegPath } from "../services/anim-encode.js";
+import { isTgsBuffer, renderTgsMeme, renderTgsFirstFrame } from "../services/tgs-renderer.js";
 import { FxFilterType } from "../services/image-fx.js";
 import { generateMemeText } from "../services/meme.js";
 import { getChatHistory } from "../services/chat-history.js";
@@ -21,6 +22,7 @@ import { imageToSticker } from "../services/sticker.js";
 import { saveDbMemeSession, getDbMemeSession, deleteDbMemeSession } from "../db/index.js";
 import { addMemeStickerToPack } from "./kang.js";
 import { callAIRace, PROVIDERS } from "../services/ai-client.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 const MEME_ADVANCED_HELP = `🎭 <b>MEME MAKER STUDIO 2.0</b> 🎛️
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -257,7 +259,7 @@ export function parseMemeFlags(input: string): ParsedMeme {
 }
 
 type ImageData =
-  | { ok: true; buffer: Buffer; isSticker: boolean; isVideo: boolean }
+  | { ok: true; buffer: Buffer; isSticker: boolean; isVideo: boolean; isAnimated?: boolean }
   | { ok: false; reason: "animated" | "none" };
 
 /** promisified execFile */
@@ -384,6 +386,22 @@ async function renderMemeResult(
   bottom: string,
   options: MemeOptions
 ): Promise<{ buffer: Buffer; isVideo: boolean }> {
+  if (isTgsBuffer(imageData.buffer) || imageData.isAnimated) {
+    try {
+      const webm = await renderTgsMeme(imageData.buffer, top, bottom, options);
+      return { buffer: webm, isVideo: true };
+    } catch (err) {
+      console.error("[MemeMaker] TGS animated render failed, falling back to static first frame:", err);
+      try {
+        const frame = await renderTgsFirstFrame(imageData.buffer);
+        const meme = await createMeme(frame, top, bottom, options);
+        return { buffer: await imageToSticker(meme), isVideo: false };
+      } catch (err2) {
+        console.error("[MemeMaker] TGS first frame fallback failed:", err2);
+      }
+    }
+  }
+
   if (imageData.isVideo) {
     try {
       const overlay = await createMemeOverlay(512, 512, top, bottom, options);
@@ -396,6 +414,7 @@ async function renderMemeResult(
       return { buffer: await imageToSticker(meme), isVideo: false };
     }
   }
+
   const meme = await createMeme(imageData.buffer, top, bottom, options);
   return { buffer: await imageToSticker(meme), isVideo: false };
 }
@@ -405,13 +424,15 @@ async function getImageFromReply(ctx: Context): Promise<ImageData> {
 
   if (msg?.reply_to_message?.sticker) {
     const sticker = msg.reply_to_message.sticker;
-    if (sticker.is_animated) return { ok: false, reason: "animated" };
     const file = await ctx.api.getFile(sticker.file_id);
+    const buf = await fetchFile(file.file_path, ctx.api.token);
     if (sticker.is_video) {
-      const buf = await fetchFile(file.file_path, ctx.api.token);
-      return { ok: true, buffer: buf, isSticker: true, isVideo: true };
+      return { ok: true, buffer: buf, isSticker: true, isVideo: true, isAnimated: false };
     }
-    return { ok: true, buffer: await fetchFile(file.file_path, ctx.api.token), isSticker: true, isVideo: false };
+    if (sticker.is_animated) {
+      return { ok: true, buffer: buf, isSticker: true, isVideo: false, isAnimated: true };
+    }
+    return { ok: true, buffer: buf, isSticker: true, isVideo: false, isAnimated: false };
   }
 
   if (msg?.reply_to_message?.photo) {
@@ -485,7 +506,7 @@ export async function runMemeMaker(ctx: Context, cmd: "mmg" | "mms" | "mmgs" | "
   const { text, options, showHelp } = parseMemeFlags(raw);
 
   if (showHelp) {
-    await ctx.reply(MEME_ADVANCED_HELP, { parse_mode: "HTML" });
+    await replyEphemeral(ctx, MEME_ADVANCED_HELP, { parse_mode: "HTML" });
     return;
   }
 
@@ -508,10 +529,8 @@ export async function runMemeMaker(ctx: Context, cmd: "mmg" | "mms" | "mmgs" | "
     const imageData = await getImageFromReply(ctx);
 
     if (!imageData.ok) {
-      if (imageData.reason === "animated") {
-        return ctx.reply("🪄 Lottie (.tgs) animated stickers unsupported. Static photo ya video sticker pe use karein!");
-      }
-      return ctx.reply(
+      return replyEphemeral(
+        ctx,
         `🎭 <b>MEME MAKER STUDIO 2.0</b> 💬\n` +
         `Kisi photo/sticker ko reply karein:\n` +
         `• <code>/mmfs &lt;text&gt;</code> — Interactive button studio\n` +
@@ -540,7 +559,8 @@ export async function runMemeMaker(ctx: Context, cmd: "mmg" | "mms" | "mmgs" | "
           bottomText = aiText.bottom;
         }
       } else {
-        return ctx.reply(
+        return replyEphemeral(
+          ctx,
           `🎭 <b>Meme text provide karein:</b>\n` +
           `• <code>/${cmd} Top text | Bottom text</code>\n` +
           `• ya <code>/mmfs</code> use karke button se text set karein!`,
@@ -565,7 +585,8 @@ export async function runMemeMaker(ctx: Context, cmd: "mmg" | "mms" | "mmgs" | "
         chatId: ctx.chat!.id,
         stickerMsgId: sent.message_id,
         imageBuffer: imageData.buffer,
-        isVideo: imageData.isVideo,
+        isVideo: result.isVideo,
+        isAnimated: imageData.isAnimated || isTgsBuffer(imageData.buffer),
         top: topText,
         bottom: bottomText,
         options,
@@ -608,6 +629,7 @@ export interface MemeSession {
   controlMsgId?: number;
   imageBuffer: Buffer;
   isVideo: boolean;
+  isAnimated?: boolean;
   top: string;
   bottom: string;
   options: MemeOptions;
@@ -1021,12 +1043,13 @@ async function openMemeWizard(ctx: Context, session: MemeSession): Promise<void>
 
 async function renderSticker(ctx: Context, session: MemeSession): Promise<void> {
   const result = await renderMemeResult(
-    { ok: true, buffer: session.imageBuffer, isSticker: true, isVideo: session.isVideo },
+    { ok: true, buffer: session.imageBuffer, isSticker: true, isVideo: session.isVideo, isAnimated: session.isAnimated },
     session.top,
     session.bottom,
     session.options
   );
   session.lastStickerBuffer = result.buffer;
+  session.isVideo = result.isVideo;
 
   const sent = await ctx.api.sendSticker(
     session.chatId,
@@ -1398,7 +1421,7 @@ export async function memeWizardCallbackHandler(ctx: Context) {
         if (action === "kang") {
           await ctx.answerCallbackQuery({ text: "➕ Sticker pack me add ho raha hai..." });
           const resBuf = session.lastStickerBuffer || (await renderMemeResult(
-            { ok: true, buffer: session.imageBuffer, isSticker: true, isVideo: session.isVideo },
+            { ok: true, buffer: session.imageBuffer, isSticker: true, isVideo: session.isVideo, isAnimated: session.isAnimated },
             session.top,
             session.bottom,
             session.options
