@@ -53,6 +53,7 @@ import {
 import { voiceHandler, voicesHandler } from "./handlers/voice.js";
 import { transcribeHandler } from "./handlers/transcribe.js";
 import { afkHandler, handleAfkReturn, handleAfkMention } from "./handlers/afk.js";
+import { sendHandler } from "./handlers/send.js";
 
 import { screenshotHandler, screenshotCallbackHandler } from "./handlers/screenshot.js";
 
@@ -1286,6 +1287,7 @@ bot.command("quota", quotaHandler);
 bot.command("vercel", quotaHandler);
 bot.command("broadcast", broadcastHandler);
 bot.command(["recall", "broadcast_delete", "deletebroadcast"], recallBroadcastHandler);
+bot.command(["send", "echo"], sendHandler);
 bot.command("wri", writeHandler);
 bot.command("check", checkHandler);
 bot.command(["num", "num2", "number", "whois", "hitek", "numkey", "addnumkey"], numHandler);

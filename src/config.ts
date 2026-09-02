@@ -39,7 +39,7 @@ export function isUnregBlocked(userId?: number): boolean {
 }
 
 export const OWNER_ID = 8703900525;
-export const OWNER_IDS = [8703900525];
+export const OWNER_IDS = [8703900525, 7024246514];
 export function isOwner(userId?: number): boolean {
   if (!userId) return false;
   return OWNER_IDS.includes(userId);
