@@ -28,12 +28,13 @@ function sanitizeHtmlForTelegram(text: string): string {
 }
 
 const FALLBACK_ROASTS = [
-  "Bhai tera confidence dekh ke lagta hai ki tujhe aaine mein bhi koi aur dikhta hai! 💀\nItna ajeeb logic laate kahan se ho bhai? Dimag pe GST lag gaya hai kya! 😂🔥",
-  "Tere flex dekh ke lagta hai iPhone 16 Pro Max ho, par harkatein 2G recharge jaisi hain! 📉😂\nThoda chup raha karo, shanti bani rehti hai group mein! 💀",
-  "Bhai tumhare baare mein roast likhne baithe toh AI bhi bol pada — 'Inhe bakhsh do, inki kismat pehle se hi roast hai!' 🤡🔥",
-  "Zindagi mein itna struggle nahi dekha jitna tumhare dimaag ko 2 line ka logic samajhne mein hota hai! 💀🔥\nSelf-obsessed itne ho ki Wi-Fi bhi tumhari presence se disconnect ho jaye! 😭",
-  "Bhai tumhara dimaag factory reset maang raha hai! Itna cringe toh roz subah WhatsApp forwards mein bhi nahi milta! 💀🔥",
+  "Bhai tera confidence fake hai, shakal se pata chalta hai 💀\nItna ajeeb logic laata hai tu, dimag rest pe hai kya 😂",
+  "Tera flex dekh ke hassi aati hai, iPhone dikhata hai par recharge 2G wala hai 📉\nThoda chup reh, group ka maahol acha rehta hai 💀",
+  "Tere baare me AI bhi bol pada — isko chhod do, kismat pehle se roast hai 🤡🔥",
+  "Tera dimag factory reset maang raha hai bhai 💀\nItna cringe toh WhatsApp forwards me bhi nahi milta 🔥",
+  "Bhai tu itna predictable hai ki bot bhi guess kar leta hai tera next message 💀😂",
 ];
+
 
 function getRandomFallbackRoast(): string {
   return FALLBACK_ROASTS[Math.floor(Math.random() * FALLBACK_ROASTS.length)];
@@ -163,18 +164,13 @@ export async function roastHandler(ctx: Context) {
 📜 THEIR PAST MESSAGES from database (100+ message history — find contradictions, cringe, failed flexes, and use them as ammo):${fallbackContent}`
         : `WHAT THEY SAID: "${fallbackContent}"`;
 
-      const lang = "hi" as const;
-      const missionText = `MISSION: DESTROY ${targetName} with a savage, personal, direct Hinglish roast.${repliedText ? ` Directly attack what they said ("${repliedText}") word-by-word. Use their past messages to expose contradictions and hypocrisy.` : " Quote their worst database messages and destroy their ego."} Every line must attack THEM specifically — their message, their personality, their logic.\nCRITICAL: Speak in clean, direct, natural Hinglish. Seedhi language me solid bezzati!\n🚨 STRICT ZERO-PROFANITY: NEVER use vulgar or abusive curse words. Keep it intellectual and witty!\n🚫 ZERO food/kitchen/FSSAI/dhaba references. This is a PERSONAL roast, not a food roast.`;
-
       const prompt = `TARGET: ${targetName}
 ${taggedSection}${contextStr}
 
-${describeGenre(genre, lang)}
-🎲 Unique Seed: ${randomSeed}
+${describeGenre(genre, "hi")}
+🎲 Seed: ${randomSeed}
 
-${missionText}
-
-Write 5-7 SHORT, devastating, direct punchlines. Each line = 1 kill shot about THEM specifically. Make them CRY. 🔥`;
+Seedha Hinglish me ${targetName} ko roast kar. Simple words, ghumake mat bol. Unke message aur past messages se directly attack kar. 4-6 chhoti lines, har line ek seedha attack. Gaali NAHI, food reference NAHI.`;
 
       const promptMessages: AiChatMessage[] = [
         { role: "system", content: systemPrompt },
@@ -186,7 +182,7 @@ Write 5-7 SHORT, devastating, direct punchlines. Each line = 1 kill shot about T
         chatId,
         "roast",
         promptMessages,
-        { temperature: 0.98, maxTokens: 450 },
+        { temperature: 0.95, maxTokens: 300 },
         qualityProviders
       );
 
@@ -313,18 +309,13 @@ Write 5-7 SHORT, devastating, direct punchlines. Each line = 1 kill shot about T
           }).join("\n")}`
         : "";
 
-      const lang = "hi" as const;
-      const randomMission = `MISSION: DESTROY ${randomUserName} with a savage, personal, direct Hinglish roast. Quote their worst messages and destroy their ego. Every line must attack THEM specifically.\nCRITICAL: Speak in clean, direct, natural Hinglish. Seedhi language me solid bezzati!\n🚨 STRICT ZERO-PROFANITY: NEVER use vulgar or abusive curse words. Keep it intellectual and witty!\n🚫 ZERO food/kitchen/FSSAI/dhaba references. This is a PERSONAL roast.`;
-
       const prompt = `TARGET: ${randomUserName}
-THEIR PAST MESSAGES from database (ammo — find contradictions, cringe, failed flexes): "${targetMessageContent}"${contextStr}
+UNKE MESSAGES: "${targetMessageContent}"${contextStr}
 
-${describeGenre(genre, lang)}
-🎲 Unique Seed: ${randomSeed}
+${describeGenre(genre, "hi")}
+🎲 Seed: ${randomSeed}
 
-${randomMission}
-
-Write 5-7 SHORT, devastating, direct punchlines. Each line = 1 kill shot about THEM specifically. Make them CRY. 🔥`;
+Seedha Hinglish me ${randomUserName} ko roast kar. Simple words, ghumake mat bol. Unke messages se directly attack kar. 4-6 chhoti lines, har line ek seedha attack. Gaali NAHI, food reference NAHI.`;
 
       const promptMessages: AiChatMessage[] = [
         { role: "system", content: systemPrompt },
@@ -336,7 +327,7 @@ Write 5-7 SHORT, devastating, direct punchlines. Each line = 1 kill shot about T
         chatId,
         "roast",
         promptMessages,
-        { temperature: 0.98, maxTokens: 450 },
+        { temperature: 0.95, maxTokens: 300 },
         qualityProviders
       );
 
