@@ -12,12 +12,12 @@ export async function psychoHandler(ctx: Context) {
   const msg = ctx.message;
   const chatId = ctx.chat?.id;
 
-  const lang = await getLangForContext(ctx);
-  const isEn = lang === "en";
+  const lang = "hi" as const;
+  const isEn = false;
 
   if (!chatId || ctx.chat?.type === "private") {
     await ctx.reply(
-      isEn ? "🍽️ This command only works in group chats!" : "🍽️ Ye command sirf groups mein kaam karti hai!",
+      isEn ? "🧠 This command only works in group chats!" : "🧠 Ye command sirf groups mein kaam karti hai!",
       { reply_to_message_id: msg?.reply_to_message?.message_id }
     );
     return;
@@ -26,7 +26,6 @@ export async function psychoHandler(ctx: Context) {
   let targetUserId: number | null = null;
   let targetName = "Unknown";
   let explicitReplyId = msg?.reply_to_message?.message_id;
-  // The exact message that got tagged — the food profile is built AROUND it.
   const taggedMessage = msg?.reply_to_message?.text || msg?.reply_to_message?.caption || "";
 
   // If replying to someone, use that user
@@ -34,8 +33,8 @@ export async function psychoHandler(ctx: Context) {
     if (msg.reply_to_message.from.id === ctx.me?.id || msg.reply_to_message.from.is_bot) {
       await ctx.reply(
         isEn
-          ? "🍽️ *My Food Psychological Profile?!* I am a 5-star Michelin dessert 🐱🍨! Try profiling someone else's taste buds!"
-          : "🍽️ *Mera Food Psycho Profile?!* Main 100% pure desi ghee wali royal kheer hu 🐱🍨! Kisi baasi snack ka dimaag read karo!",
+          ? "🧠 *My Psycho Profile?!* I'm pure code running on logic — nothing to analyze here! Try profiling someone else 🐱🔍"
+          : "🧠 *Mera Psycho Profile?!* Main pure code hoon — yahan analyze karne ko kuch nahi! Kisi aur ka dimaag padho 🐱🔍",
         {
           parse_mode: "Markdown",
           reply_parameters: explicitReplyId ? { message_id: explicitReplyId } : undefined,
@@ -62,8 +61,8 @@ export async function psychoHandler(ctx: Context) {
   if (!targetUserId) {
     await ctx.reply(
       isEn
-        ? "🍽️ Reply to someone's message or mention @username!\nUsage: /psycho @username"
-        : "🍽️ Kisi ke message pe reply karo ya @username do!\nUsage: /psycho @username",
+        ? "🧠 Reply to someone's message or mention @username!\nUsage: /psycho @username"
+        : "🧠 Kisi ke message pe reply karo ya @username do!\nUsage: /psycho @username",
       {
         reply_to_message_id: msg?.message_id,
       }
@@ -76,9 +75,9 @@ export async function psychoHandler(ctx: Context) {
 
   if (targetUserId === OWNER_ID && ctx.from?.id !== OWNER_ID) {
     await ctx.reply(
-      isEn
-        ? "👨‍🍳 *The Boss's Food Profile?!* They are the 7-star Executive Head Chef — their culinary taste is unquestionable! 🫡🍲"
-        : "👨‍🍳 *Malik ka Food Profile?!* Wo toh 7-star Head Chef hain — unka taste questionable nahi ho sakta! 🫡🍲",
+        isEn
+          ? "🧠 *The Boss's Psycho Profile?!* Their mind is 7-star genius level — unquestionable! 🫡"
+          : "🧠 *Malik ka Psycho Profile?!* Unka dimaag toh 7-star genius level hai — question hi nahi ho sakta! 🫡",
       {
         parse_mode: "Markdown",
         reply_to_message_id: targetReplyId
@@ -89,7 +88,7 @@ export async function psychoHandler(ctx: Context) {
 
   if (targetUserId === ctx.me.id) {
     await ctx.reply(
-      isEn ? "🤖 The bot cannot have a food profile! I am pure digital code 😏" : "🤖 Bot ka Food Psycho Profile nahi ban sakta! Main toh digital rasmalai hoon 😏",
+      isEn ? "🤖 The bot cannot have a psycho profile! I am pure digital code 😏" : "🤖 Bot ka Psycho Profile nahi ban sakta! Main toh digital code hoon 😏",
       { reply_to_message_id: targetReplyId }
     );
     return;
@@ -105,11 +104,11 @@ export async function psychoHandler(ctx: Context) {
   let userMessages = Array.from(new Set([...dbArchive, ...liveMsgs]));
 
   if (userMessages.length === 0) {
-    userMessages = [`${targetName} request food psychological analysis in ${ctx.chat?.title || "Group"}`];
+    userMessages = [`${targetName} psycho analysis request in ${ctx.chat?.title || "Group"}`];
   }
 
   const messagesForAI = userMessages.filter((m) => m !== taggedMessage).slice(-100);
-  const statusMsg = await ctx.reply(isEn ? `🧪 Cooking Food Psycho Profile for ${targetName}... 🍽️` : `🧪 ${targetName} ka Food Psycho Profile cook ho raha hai... 🍽️`, {
+  const statusMsg = await ctx.reply(isEn ? `🧠 Analyzing ${targetName}'s psyche... 🔍` : `🧠 ${targetName} ka psychological analysis ho raha hai... 🔍`, {
     reply_to_message_id: targetReplyId
   });
 
@@ -120,7 +119,7 @@ export async function psychoHandler(ctx: Context) {
     const profile = await generatePsychoProfile(targetName, messagesForAI, {
       taggedMessage: taggedMessage || undefined,
       contextBlock,
-    }, lang);
+    }, lang, chatId);
     await ctx.reply(profile, { parse_mode: "HTML", reply_to_message_id: targetReplyId });
     await ctx.api.deleteMessage(chatId, statusMsg.message_id);
 
@@ -131,7 +130,7 @@ export async function psychoHandler(ctx: Context) {
     try {
       await ctx.api.deleteMessage(chatId, statusMsg.message_id);
     } catch {}
-    await ctx.reply(isEn ? "🍽️ Failed to generate Food Psycho Profile! Try again later." : "🍽️ Food Psycho Profile nahi ban paya! Kitchen thodi der baad dubara try karega.", {
+    await ctx.reply(isEn ? "🧠 Failed to generate Psycho Analysis! Try again later." : "🧠 Psycho Analysis nahi ban paya! Thodi der baad dubara try karo.", {
       reply_to_message_id: targetReplyId,
     });
   }

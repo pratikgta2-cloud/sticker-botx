@@ -38,8 +38,8 @@ function formatMentions(text: string): string {
 
 export async function judgeHandler(ctx: Context) {
   const replyToId = ctx.message?.reply_to_message?.message_id || ctx.message?.message_id;
-  const lang = await getLangForContext(ctx);
-  const isEn = lang === "en";
+  const lang = "hi" as const;
+  const isEn = false;
 
   if (!ctx.chat || ctx.chat.type === "private") {
     await ctx.reply(

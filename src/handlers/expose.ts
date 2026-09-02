@@ -12,8 +12,8 @@ export async function exposeHandler(ctx: Context) {
   const msg = ctx.message;
   const chatId = ctx.chat?.id;
 
-  const lang = await getLangForContext(ctx);
-  const isEn = lang === "en";
+  const lang = "hi" as const;
+  const isEn = false;
 
   if (!chatId || ctx.chat?.type === "private") {
     await ctx.reply(
@@ -26,7 +26,6 @@ export async function exposeHandler(ctx: Context) {
   let targetUserId: number | undefined;
   let targetName = "Unknown";
   let targetReplyId = msg?.reply_to_message?.message_id || msg?.message_id;
-  // The exact message that got tagged — the food safety raid is built AROUND it.
   const taggedMessage = msg?.reply_to_message?.text || msg?.reply_to_message?.caption || "";
 
   // 1. Reply
@@ -34,8 +33,8 @@ export async function exposeHandler(ctx: Context) {
     if (msg.reply_to_message.from.id === ctx.me?.id || msg.reply_to_message.from.is_bot) {
       await ctx.reply(
         isEn
-          ? "🚨 *Expose me?!* My code operates on 100% clean 5-star organic standards! Try exposing someone else 🐱🍲"
-          : "🚨 *Mujhe hi FSSAI raid karoge?!* Meri kitchen mein 100% organic 5-star standard hai! Kisi milawati dhaba wale ko expose karo 🐱🍲",
+          ? "🚨 *Expose me?!* I operate on 100% transparency! Try exposing someone else 🐱🔍"
+          : "🚨 *Mujhe expose karoge?!* Mera record 100% clean hai! Kisi aur ko expose karo 🐱🔍",
         {
           parse_mode: "Markdown",
           reply_parameters: targetReplyId ? { message_id: targetReplyId } : undefined,
@@ -70,9 +69,9 @@ export async function exposeHandler(ctx: Context) {
   // Owner is off-limits (unless the owner is exposing himself)
   if (targetUserId === OWNER_ID && ctx.from?.id !== OWNER_ID) {
     await ctx.reply(
-      isEn
-        ? "🚨 *Exposing the Boss?!* Their record is pristine and certified platinum — even auditors get royal hospitality! 🐱🫡🍲"
-        : "🚨 *Malik ki kitchen pe raid?!* Unka kitchen toh FSSAI Platinum certified hai — inspector ko bhi royal treat dete hain! 🐱🫡🍲",
+        isEn
+          ? "🚨 *Exposing the Boss?!* Their record is pristine and certified platinum — even investigators bow down! 🐱🫡"
+          : "🚨 *Malik ko expose karoge?!* Unka record toh platinum certified hai — investigator bhi salute karta hai! 🐱🫡",
       {
         parse_mode: "Markdown",
         reply_to_message_id: targetReplyId,
@@ -114,11 +113,11 @@ export async function exposeHandler(ctx: Context) {
   let userMessages = Array.from(new Set([...dbArchive, ...liveMsgs]));
 
   if (userMessages.length === 0) {
-    userMessages = [`${targetName} food safety inspection request in ${ctx.chat?.title || "Group"}`];
+    userMessages = [`${targetName} expose investigation request in ${ctx.chat?.title || "Group"}`];
   }
 
   const messagesForAI = userMessages.filter((m) => m !== taggedMessage).slice(-100);
-  const statusMsg = await ctx.reply(isEn ? `🚨 Conducting investigative expose on ${targetName}... 🔍` : `🚨 ${targetName} ke kitchen pe FSSAI raid pad rahi hai... 🔍`, {
+  const statusMsg = await ctx.reply(isEn ? `🚨 Conducting investigative exposé on ${targetName}... 🔍` : `🚨 ${targetName} ka exposé investigation chal raha hai... 🔍`, {
     reply_to_message_id: targetReplyId
   });
 
@@ -129,7 +128,7 @@ export async function exposeHandler(ctx: Context) {
     const expose = await generateExpose(targetName, messagesForAI, {
       taggedMessage: taggedMessage || undefined,
       contextBlock,
-    }, lang);
+    }, lang, chatId);
     await ctx.reply(expose, { parse_mode: "HTML", reply_to_message_id: targetReplyId });
     await ctx.api.deleteMessage(chatId, statusMsg.message_id);
 
@@ -140,7 +139,7 @@ export async function exposeHandler(ctx: Context) {
     try {
       await ctx.api.deleteMessage(chatId, statusMsg.message_id);
     } catch {}
-    await ctx.reply("🚨 FSSAI Raid report nahi ban payi! Thodi der baad inspection dubara hogi.", {
+    await ctx.reply(isEn ? "🚨 Exposé investigation failed! Try again later." : "🚨 Exposé report nahi ban payi! Thodi der baad dubara try karo.", {
       reply_to_message_id: targetReplyId,
     });
   }

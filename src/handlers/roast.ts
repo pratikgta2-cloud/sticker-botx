@@ -13,11 +13,11 @@ import { filterProfanityAndToxicity } from "../utils/text-sanitizer.js";
 const OWNER_ID = 8703900525;
 
 const ROAST_LOADING_MSGS = [
-  "🍳 Kadhai garam ho rahi hai, deep fry hone wale ho...",
-  "🍲 Dhaba kitchen mein aapka order lag chuka hai...",
-  "🔪 Chef ne chhuri tez kar li hai, katne ki baari...",
-  "🔥 Tandoor ka taap badh raha hai, roast ready ho raha hai...",
-  "🌶️ Masale aur Mirchi peesi ja rahi hai, tadka lagne wala hai..."
+  "🎯 Target lock ho gaya... destruction loading...",
+  "🔥 Roast calibrate ho raha hai... bohot bura hone wala hai...",
+  "💀 Evidence collect ho rahi hai... roast incoming...",
+  "⚡ Savage mode activated... punchlines loading...",
+  "🎤 Mic check... destruction sequence initiated..."
 ];
 
 export async function roastHandler(ctx: Context) {
@@ -116,31 +116,28 @@ export async function roastHandler(ctx: Context) {
       // 1. Assemble system prompt (Modes + Memories + Genres)
       const { systemPrompt } = await assembleContext(chatId, targetUserId, ROAST_SYSTEM);
 
-      // 2. Pick a never-repeating food genre combo (persona × format × spice)
+      // 2. Pick a never-repeating roast genre combo (persona × format × twist × domain)
       const genre = pickRoastGenre(chatId);
       const randomSeed = Math.floor(Math.random() * 1000000);
-      console.log(`[Roast] food_genre=${genre.key}`);
+      console.log(`[Roast] roast_style=${genre.key}`);
 
       const contextStr = chatContext.length > 0
-        ? `\n\nRecent chat (kitchen context):\n${chatContext.slice(-120).map((m) => {
+        ? `\n\nRecent chat context:\n${chatContext.slice(-120).map((m) => {
             const identity = m.username ? `@${m.username}` : (m.userId ? `ID: ${m.userId}` : "");
             const suffix = identity ? ` (${identity})` : "";
             return `${m.name}${suffix}: ${m.text}`;
           }).join("\n")}`
         : "";
 
-      // The tagged message is the main dish; past messages from DB are rotten ingredients/ammo.
       const taggedSection = repliedText
-        ? `🎯 TAGGED ORDER / DISH — THE MAIN DISH (they served THIS exact disastrous message):
+        ? `🎯 TARGET MESSAGE (they said THIS — read it, quote it, destroy every word):
 "${repliedText}"
 
-📜 THEIR OWN PAST MESSAGES from the group database archive (100+ message history ammo — use the most embarrassing ones as callbacks):${fallbackContent}`
+📜 THEIR PAST MESSAGES from database (100+ message history — find contradictions, cringe, failed flexes, and use them as ammo):${fallbackContent}`
         : `WHAT THEY SAID: "${fallbackContent}"`;
 
-      const lang = await getLangForContext(ctx);
-      const missionText = lang === "en"
-        ? `MISSION: DESTROY ${targetName} with an authentic, direct, and savage roast in clean English.${repliedText ? ` Directly attack what they said ("${repliedText}") in sharp language. Connect their past messages as callbacks and ammo.` : " Quote their worst database messages and destroy their ego."} Make it feel like an authentic, hilarious, brutal group roast with sharp food metaphors.\nCRITICAL: Speak in clean, direct, natural English. Pure savage comedy in English with zero Hindi words!\n🚨 STRICT ZERO-PROFANITY / NO-GAALI: NEVER use vulgar, sexual, or abusive curse words under any circumstances (no lund, chutiya, gaand, bhosadi, bhenchod, etc.). Keep it intellectual, witty, food-themed comedy!`
-        : `MISSION: DESTROY ${targetName} with an authentic, direct, and savage Hinglish roast.${repliedText ? ` Directly attack what they said ("${repliedText}") in straight, sharp language. Connect their past messages as callbacks and ammo.` : " Quote their worst database messages and destroy their ego."} Make it feel like an authentic, hilarious, brutal group roast with sharp food metaphors.\nCRITICAL: Speak in clean, direct, natural Hinglish. Seedhi aur sidhe language me solid bezzati!\n🚨 STRICT ZERO-PROFANITY / NO-GAALI: NEVER use vulgar, sexual, or abusive curse words under any circumstances (no lund, chutiya, gaand, bhosadi, bhenchod, etc.). Keep it intellectual, witty, food-themed comedy!`;
+      const lang = "hi" as const;
+      const missionText = `MISSION: DESTROY ${targetName} with a savage, personal, direct Hinglish roast.${repliedText ? ` Directly attack what they said ("${repliedText}") word-by-word. Use their past messages to expose contradictions and hypocrisy.` : " Quote their worst database messages and destroy their ego."} Every line must attack THEM specifically — their message, their personality, their logic.\nCRITICAL: Speak in clean, direct, natural Hinglish. Seedhi language me solid bezzati!\n🚨 STRICT ZERO-PROFANITY: NEVER use vulgar or abusive curse words. Keep it intellectual and witty!\n🚫 ZERO food/kitchen/FSSAI/dhaba references. This is a PERSONAL roast, not a food roast.`;
 
       const prompt = `TARGET: ${targetName}
 ${taggedSection}${contextStr}
@@ -150,7 +147,7 @@ ${describeGenre(genre, lang)}
 
 ${missionText}
 
-Write 5-7 SHORT, devastating, direct punchlines. Straight language, pure savage comedy. 🔥`;
+Write 5-7 SHORT, devastating, direct punchlines. Each line = 1 kill shot about THEM specifically. Make them CRY. 🔥`;
 
       const promptMessages: AiChatMessage[] = [
         { role: "system", content: systemPrompt },
@@ -173,7 +170,7 @@ Write 5-7 SHORT, devastating, direct punchlines. Straight language, pure savage 
         .replace(/<\/?a[^>]*>/g, (m) => m.toLowerCase());
       cleanedRoast = filterProfanityAndToxicity(cleanedRoast);
 
-      const finalMessage = `${userTag} 🍳🔥\n\n${cleanedRoast}`;
+      const finalMessage = `${userTag} 🎯🔥\n\n${cleanedRoast}`;
       await ctx.reply(finalMessage, {
         reply_to_message_id: targetReplyId,
         parse_mode: "HTML",
@@ -246,10 +243,10 @@ Write 5-7 SHORT, devastating, direct punchlines. Straight language, pure savage 
       // 1. Assemble system prompt (Modes + Memories + Genres)
       const { systemPrompt } = await assembleContext(chatId, randomUserId, ROAST_SYSTEM);
 
-      // 2. Pick a never-repeating food genre combo (persona × format × spice)
+      // 2. Pick a never-repeating roast genre combo (persona × format × twist × domain)
       const genre = pickRoastGenre(chatId);
       const randomSeed = Math.floor(Math.random() * 1000000);
-      console.log(`[Roast] food_genre=${genre.key}`);
+      console.log(`[Roast] roast_style=${genre.key}`);
 
       const contextStr = chatContext.length > 0
         ? `\n\nRecent chat:\n${chatContext.slice(-120).map((m) => {
@@ -259,20 +256,18 @@ Write 5-7 SHORT, devastating, direct punchlines. Straight language, pure savage 
           }).join("\n")}`
         : "";
 
-      const lang = await getLangForContext(ctx);
-      const randomMission = lang === "en"
-        ? `MISSION: DESTROY ${randomUserName} with an authentic, direct, and savage roast in clean English. Quote their worst database messages and destroy their ego. Make it feel like an authentic, hilarious, brutal group roast with sharp food metaphors.\nCRITICAL: Speak in clean, direct, natural English. Pure savage comedy in English with zero Hindi words!\n🚨 STRICT ZERO-PROFANITY / NO-GAALI: NEVER use vulgar, sexual, or abusive curse words under any circumstances (no lund, chutiya, gaand, bhosadi, bhenchod, etc.). Keep it intellectual, witty, food-themed comedy!`
-        : `MISSION: DESTROY ${randomUserName} with an authentic, direct, and savage Hinglish roast. Quote their worst database messages and destroy their ego. Make it feel like an authentic, hilarious, brutal group roast with sharp food metaphors.\nCRITICAL: Speak in clean, direct, natural Hinglish. Seedhi aur sidhe language me solid bezzati!\n🚨 STRICT ZERO-PROFANITY / NO-GAALI: NEVER use vulgar, sexual, or abusive curse words under any circumstances (no lund, chutiya, gaand, bhosadi, bhenchod, etc.). Keep it intellectual, witty, food-themed comedy!`;
+      const lang = "hi" as const;
+      const randomMission = `MISSION: DESTROY ${randomUserName} with a savage, personal, direct Hinglish roast. Quote their worst messages and destroy their ego. Every line must attack THEM specifically.\nCRITICAL: Speak in clean, direct, natural Hinglish. Seedhi language me solid bezzati!\n🚨 STRICT ZERO-PROFANITY: NEVER use vulgar or abusive curse words. Keep it intellectual and witty!\n🚫 ZERO food/kitchen/FSSAI/dhaba references. This is a PERSONAL roast.`;
 
       const prompt = `TARGET: ${randomUserName}
-THEIR OWN PAST MESSAGES from the group database archive (100+ message history ammo): "${targetMessageContent}"${contextStr}
+THEIR PAST MESSAGES from database (ammo — find contradictions, cringe, failed flexes): "${targetMessageContent}"${contextStr}
 
 ${describeGenre(genre, lang)}
 🎲 Unique Seed: ${randomSeed}
 
 ${randomMission}
 
-Write 5-7 SHORT, devastating, direct punchlines. Straight language, pure savage comedy. 🔥`;
+Write 5-7 SHORT, devastating, direct punchlines. Each line = 1 kill shot about THEM specifically. Make them CRY. 🔥`;
 
       const promptMessages: AiChatMessage[] = [
         { role: "system", content: systemPrompt },
@@ -294,7 +289,7 @@ Write 5-7 SHORT, devastating, direct punchlines. Straight language, pure savage 
         .replace(/<\/?a[^>]*>/g, (m) => m.toLowerCase());
       cleanedRoast = filterProfanityAndToxicity(cleanedRoast);
 
-      const finalMessage = `${userTag} 🍳🔥\n\n${cleanedRoast}`;
+      const finalMessage = `${userTag} 🎯🔥\n\n${cleanedRoast}`;
       await ctx.reply(finalMessage, {
         reply_to_message_id: targetReplyId,
         parse_mode: "HTML",

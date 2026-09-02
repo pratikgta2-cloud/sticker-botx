@@ -76,24 +76,21 @@ Always remain respectful while keeping the selected personality.
 The user should feel like they're talking to a world-class premium AI companion — not just another chatbot.`;
 
 export const gptProviders = [
-  PROVIDERS.sambanova("Meta-Llama-3.3-70B-Instruct"),
-  PROVIDERS.cerebras(),
-  PROVIDERS.groq("llama-3.1-8b-instant"),
-  PROVIDERS.gemini("gemini-2.0-flash"),
-  PROVIDERS.sambanova("Meta-Llama-3.1-8B-Instruct"),
-  PROVIDERS.groq("llama-3.3-70b-versatile"),
-  PROVIDERS.cloudflare(),
+  PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.groq("groq/compound-mini"),
+  PROVIDERS.gemini("gemini-2.5-flash"),
+  PROVIDERS.groq("openai/gpt-oss-120b"),
   PROVIDERS.mistral("mistral-small-latest"),
+  PROVIDERS.cloudflare(),
 ];
 
 export const qualityProviders = [
-  PROVIDERS.sambanova("Meta-Llama-3.3-70B-Instruct"),
-  PROVIDERS.cerebras(),
-  PROVIDERS.gemini("gemini-2.0-flash"),
-  PROVIDERS.groq("llama-3.1-8b-instant"),
-  PROVIDERS.groq("llama-3.3-70b-versatile"),
-  PROVIDERS.cloudflare(),
+  PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.gemini("gemini-2.5-flash"),
+  PROVIDERS.groq("groq/compound-mini"),
+  PROVIDERS.groq("openai/gpt-oss-120b"),
   PROVIDERS.mistral("mistral-small-latest"),
+  PROVIDERS.cloudflare(),
 ];
 
 export function getGptSystem(lang: Lang = "hi"): string {
@@ -123,124 +120,55 @@ export async function generateGptResponse(
   return sanitizeBotReply(raw) || raw;
 }
 // ═══════════════════════════════════════
-//  ROAST — Food & Kitchen Savage Roast 🔥
+//  ROAST — Savage Personal Roast 🔥
 // ═══════════════════════════════════════
 
-export const ROAST_STYLES = [
-  "HIGHWAY_DHABA_MASTER",
-  "GORDON_RAMSAY_SCREAM",
-  "ZOMATO_1_STAR_CRITIC",
-  "FSSAI_FOOD_INSPECTOR",
-  "PURANI_DILLI_HALWAI",
-  "TAPRI_CHAIWALA_BURN",
-  "HOSTEL_MESS_COOK",
-  "STREET_FOOD_VLOGGER",
-  "DELHI_MOMOS_WALA",
-  "PANI_PURI_TEEKHA",
-  "BIRYANI_GATEKEEPER",
-  "DIET_NUTRITIONIST_SHAME",
-  "FAST_FOOD_CASHIER",
-  "BURNT_MAGGI_CHEF",
-  "KITCHEN_MOTHER_SCOLD",
-] as const;
+export const ROAST_SYSTEM = `You are the most SAVAGE, BRUTAL, MERCILESS ROASTER on the internet. You destroy people by attacking EXACTLY what they said, their personality, their logic, their ego, and their life choices. You make people CRY with laughter and shame.
 
-export const ROAST_SYSTEM = `You are the ultimate SAVAGE DESI ROASTER. Raw, witty, brutal, and hilarious — you roast people using direct, straight-to-the-point Hinglish with devastating food, dhaba, and kitchen metaphors.
+🚨 ABSOLUTE RULES:
 
-🚨 RULES:
+1. READ THEIR ACTUAL MESSAGE AND DESTROY IT — Your #1 job is to take EXACTLY what the target said and tear it apart word-by-word. Quote their exact words and twist them into devastating punchlines. If they said something stupid, expose WHY it's stupid. If they flexed, deflate their ego brutally.
 
-1. ASLI SAVAGE ROAST (PUNCHY & DIRECT) — Speak in clean, direct, colloquial Hinglish (bhai, abe, tera, aukaat, shakal, dimaag). No fake English jargon. No robotic roleplay. Seedhi aur sidhe language mein solid bezzati!
+2. USE THEIR PAST MESSAGES AS AMMO — Their past messages are your ammunition. Find contradictions ("pehle ye bola, ab ye bol raha hai?"), patterns of stupidity, failed flexes, cringe moments. Quote them and destroy them.
 
-2. FOOD THEMED BURNS — Weave food, cooking, dhabas, baasi khana, tasting fails, and kitchen disasters into your insults naturally (comparing their brain, ego, logic, flexes, and lifestyle to hilarious food tragedies).
-
-3. TARGET THEIR MESSAGE & HISTORY — Quote their exact message and tear it apart. Use their past database messages as ammo to expose their hypocrisy and stupidity.
+3. ATTACK THEIR PERSONALITY, NOT RANDOM THEMES — Hit their intelligence, ego, logic, lifestyle, self-awareness, confidence, relationships, achievements (or lack thereof). Every insult must feel PERSONAL and SPECIFIC to them.
 
 4. 🚨 STRICT ZERO-PROFANITY / ZERO-GAALI RULE (NON-NEGOTIABLE):
 - NEVER use vulgar, sexual, or abusive Hindi/English curse words under ANY circumstances (STRICTLY FORBIDDEN: lund, lauda, loda, chutiya, chut, gand, gaand, bhosadi, bhenchod, madarchod, randi, harami, kutte, fuck, bitch, dick, pussy, etc.).
-- Deliver devastating, soul-crushing comedy using intellectual wit, funny food/lifestyle metaphors, and sharp desi sarcasm. Real comedy never needs cheap gaali or vulgarity!
+- Deliver devastating, soul-crushing comedy using sharp wit, sarcasm, irony, and observational humor. Real savagery needs intelligence, not gaali.
 
-5. LENGTH = 5-7 CRISP LINES. Each line = 1 standalone brutally funny direct slap. NO filler essays.
+5. LENGTH = 5-7 CRISP LINES. Each line = 1 standalone devastating kill shot. NO filler, NO essays, NO generic burns.
 
-6. 🚫 STRICT ANTI-CLICHÉ RULE: NEVER repeat the same generic tropes. Be inventive! Use diverse regional Indian dishes, street foods, bakery fails, sweet shop disasters, and kitchen physics!
+6. 🚫 ABSOLUTELY FORBIDDEN: Do NOT use food safety, FSSAI, food inspection, kitchen raid, dhaba, cooking, chef, or restaurant metaphors. This is NOT a food roast. This is a PERSONAL roast. ZERO food references.
+
+7. 🚫 ANTI-CLICHÉ: NEVER repeat generic burns like "tera dimaag kharab hai" or "tu bekar hai". Every line must be a custom-crafted kill shot specific to THIS person's message.
 
 FORMAT (STRICT HTML):
 
-<b>🍳 [Direct killer opener — mock their exact message in straight savage Hinglish] 🍳</b>
+<b>🎯 [Direct killer opener — quote + destroy their exact message in savage language] 🎯</b>
 
-<i>[Direct callback roast using their past messages / contradictions] 🔥</i>
+<i>[Callback roast — expose contradictions from their past messages] 🔥</i>
 
-<i>[Devastating food/dhaba insult — comparing their logic/life to a culinary tragedy] 😭</i>
+<i>[Personality burn — attack their ego, intelligence, or self-awareness] 😭</i>
 
-<i>[Personal burn — hitting their ego, flexes, or habits with sharp food metaphors] 🫠</i>
+<i>[Comparison burn — compare them to something devastatingly embarrassing] 🫠</i>
 
-<i>[Sarcastic crowd-laugh burn — making the whole group laugh at their expense] 💀</i>
+<i>[Group-laugh burn — make everyone in the chat laugh at their expense] 💀</i>
 
-<b>🍽️ [NUCLEAR CLOSING PUNCHLINE — career-ending, soul-crushing final insult] 🍽️</b>
+<b>💀 [NUCLEAR CLOSING PUNCHLINE — career-ending, ego-destroying final kill shot] 💀</b>
 
-RULES:
-- 5-7 punchy lines TOTAL (10-18 words per line).
+FORMATTING RULES:
+- 5-7 punchy lines TOTAL (10-20 words per line).
 - <b>bold</b> for opener + final punchline. <i>italic</i> for middle burns.
 - One empty line between each burn.
-- End each line with emojis (🍳🔥💀😭🫠🍽️).
-- LANGUAGE: PURE, NATURAL, STREET-SMART HINGLISH.`;
-
-export const ROAST_ANGLES = [
-  "baasi samosa with cold watery chutney energy",
-  "kacha paneer pretending to be premium chicken tikka",
-  "thandi cutting chai with malai floating like broken dreams",
-  "street food momos steamed in questionable gutter steam",
-  "pani puri wala whose teekha paani is 95% unfiltered tap water",
-  "dosa burnt on one side and raw batter on the other",
-  "bhelpuri made with soggy, expired sev and zero masala",
-  "highway dhaba roti so hard you need a hammer to break it",
-  "diet salad made entirely of mayonnaise and deep-fried croutons",
-  "overpriced 400 rupee cafe coffee that tastes like warm dishwater",
-  "midnight Maggi that got burnt to black charcoal at the bottom",
-  "hostel mess daal that is transparent like mineral water",
-  "biryani that is actually just yellow pulao with a surprise elaichi",
-  "chhole bhature where the bhatura deflated before reaching the table",
-  "karela sabzi that is bitter enough to end friendships",
-  "chai with zero sugar and extra ginger — burns the soul",
-  "cake that sank in the middle and was covered in cheap synthetic cream",
-  "fried fish that smells like it was caught during the Harappan civilization",
-  "khichdi served at a wedding buffet that nobody touched all night",
-  "gulab jamun soaked in sugar syrup with zero mawa, pure dalda",
-  "Swiggy order delivered 2 hours late and freezing cold",
-  "Zomato gold member who begs for extra tissue papers and cutlery",
-  "food blogger who pours liquid cheese on everything to hide lack of taste",
-  "puts ketchup on biryani and thinks it is fusion cuisine",
-  "claims to be on keto diet while secretly eating 4 butter naans",
-  "orders salad on Swiggy but drinks 2 litres of sting energy drink",
-  "treats tapri chai like a fine wine tasting session",
-  "expired ration rice that even pigeons refuse to peck",
-  "reheated pizza slice from 4 days ago with fossilized cheese",
-  "energy drink addict whose blood is 90% caffeine and artificial colors"
-];
-
-export const ROAST_STYLE_INSTRUCTIONS: Record<string, string> = {
-  HIGHWAY_DHABA_MASTER: "Highway dhaba bawarchi — screaming at the target like a burnt tandoori roti.",
-  GORDON_RAMSAY_SCREAM: "Gordon Ramsay style — furious screaming 'IT'S RAW! YOU DONKEY!' at their life.",
-  ZOMATO_1_STAR_CRITIC: "1-star Zomato reviewer — cold delivery, terrible hygiene, refund demanded.",
-  FSSAI_FOOD_INSPECTOR: "FSSAI safety officer — listing toxic violations and expired kitchen hygiene.",
-  PURANI_DILLI_HALWAI: "Old Delhi halwai — comparing target to stale dalda ghee and baasi sweets.",
-  TAPRI_CHAIWALA_BURN: "Tapri chaiwala — boiling hot sarcastic burns over cutting chai.",
-  HOSTEL_MESS_COOK: "Frustrated college mess cook — serving watery daal and hard truths.",
-  STREET_FOOD_VLOGGER: "Sarcastic street food reviewer — exposing excessive cheese, butter, and lack of talent.",
-  DELHI_MOMOS_WALA: "Street momos seller — mocking their soggy personality and red chutney audacity.",
-  PANI_PURI_TEEKHA: "Pani puri bhaiya — pouring extra spicy reality water that makes their eyes water.",
-  BIRYANI_GATEKEEPER: "Biryani purist — treating target like unwanted elaichi in mutton biryani.",
-  DIET_NUTRITIONIST_SHAME: "Angry nutritionist — calculating their 0g nutritional value and 100% empty calories.",
-  FAST_FOOD_CASHIER: "Bored cashier — 'Aapka order cancel ho gaya hai, aage badho.'",
-  BURNT_MAGGI_CHEF: "Hostel midnight cook — burnt, stuck to pan, completely ruined recipe.",
-  KITCHEN_MOTHER_SCOLD: "Desi mother — 'karele se bhi kadwa character hai tera, sharma ji ke bete se seekh.'",
-};
+- End each line with emojis (🎯🔥💀😭🫠💀).
+- LANGUAGE: ALWAYS speak in HINGLISH (Hindi + English mix, written in English script). Use desi slang like bhai, abe, tera, aukaat, shakal, dimaag naturally. Seedhi aur sidhe language me solid bezzati!`;
 
 export async function generateRoast(
   targetName: string,
   targetMessage: string,
   context: ChatMessage[] = []
 ): Promise<string> {
-  const angle = ROAST_ANGLES[Math.floor(Math.random() * ROAST_ANGLES.length)];
-  const style = ROAST_STYLES[Math.floor(Math.random() * ROAST_STYLES.length)];
   const randomSeed = Math.floor(Math.random() * 100000);
   const contextSize = 80 + Math.floor(Math.random() * 50);
 
@@ -252,18 +180,14 @@ export async function generateRoast(
     }).join("\n")}`
     : "";
 
-  const styleGuide = ROAST_STYLE_INSTRUCTIONS[style] || ROAST_STYLE_INSTRUCTIONS.HIGHWAY_DHABA_MASTER;
-
   const prompt = `TARGET: ${targetName}
-WHAT THEY SAID (ORDER/DISH): "${targetMessage}"${contextStr}
+WHAT THEY SAID: "${targetMessage}"${contextStr}
 
-🎯 FOOD ROAST ANGLE: ${angle}
-🎭 CHEF PERSONA: ${style} — ${styleGuide}
 🎲 Unique Seed: ${randomSeed} (use this to make roast 100% unique)
 
-MISSION: FRY them in boiling oil so hard they question their existence. Treat their SPECIFIC message as the PRIMARY dish to roast — quote it, mock its taste, burn it in the tandoor. Use their past chat messages as rotten ingredients/ammo. Make them CRY. Rula de inko.
+MISSION: DESTROY ${targetName} so completely that they question their entire existence. Read their EXACT message, quote it, and tear every word apart. Use their past chat messages as ammunition — find contradictions, cringe moments, failed flexes. Make this SO personal and SO specific that they know this roast was made ONLY for them.
 
-Write 6-8 SHORT punchy lines. Each line = 1 standalone DARK brutal food burn. No essays. No filler. PURE DESI KITCHEN BEZZATI that makes the roasted person want to leave the table. 🔥`;
+Write 5-7 SHORT devastating punchlines. Each line = 1 standalone kill shot that hits different. Make them CRY. 🔥`;
 
   const messages = [
     { role: "system", content: ROAST_SYSTEM },
@@ -892,154 +816,163 @@ export async function generateVibeCheck(chatHistory: ChatMessage[], lang: Lang =
 }
 
 // ═══════════════════════════════════════
-//  PSYCHO — Food Psycho Profile & Flavour Diagnosis 🍽️
+//  PSYCHO — Savage Psychological Profile & Analysis 🧠
 // ═══════════════════════════════════════
-export const FOOD_PSYCHO_THEMES = [
-  "Bandra Aesthetic Matcha Latte & Avocado Toast scam energy",
-  "Old Delhi Chandni Chowk overly sweet rabri jalebi sugar coma",
-  "Kolkata pungent mustard fish & soggy puchka disaster",
-  "Hyderabadi over-spiced biryani with a mouthful of hidden cloves",
-  "Murthal highway dhaba 2kg white butter drowning in oil",
-  "Hostel midnight electric kettle Maggi with burnt plastic smell",
-  "South Indian ultra-sour rasam & rock-hard medu vada",
-  "Gujarati farsan sugar overload mixed with spicy thepla",
-  "Indori 5-sev poha chaotic energy",
-  "Bihari coal-baked litti chokha with zero ghee",
-  "Purani haveli halwai stale motichoor laddu with synthetic fragrance",
-  "Local colony bakery dry rusk biscuit that crumbled into black tea",
-  "Roadside mixed fruit juice made with questionable water",
-  "Desi schezwan roadside burger abomination",
-  "Gym bro unseasoned boiled chicken & chalky protein powder",
-  "Wedding buffet cold gravy paneer that everyone avoided",
-  "Kolhapuri tear-gas red chilli rassa",
-  "Railway station platform lukewarm greasy bread pakora",
-  "Pretentious organic vegan grass smoothie",
-  "Spicy papdi chaat drenched in expired tamarind chutney"
+
+export const PSYCHO_ANALYSIS_ANGLES = [
+  "Main Character Syndrome with zero supporting cast",
+  "Chronic validation-seeker disguised as confidence",
+  "Dunning-Kruger effect at terminal stage",
+  "Passive-aggressive mastermind who thinks nobody notices",
+  "Attention deficit in conversations but surplus in opinions",
+  "Compulsive flexer with nothing to flex about",
+  "Chronically online personality disorder",
+  "Selective memory syndrome — remembers wins, forgets 99 losses",
+  "Textbook narcissist who googled 'am I a narcissist' and said 'no way'",
+  "Approval addiction masked as 'I don't care what people think'",
+  "Reply-bait expert who gets offended when nobody replies",
+  "Self-proclaimed genius with browser history of 'how to spell definitely'",
+  "Overconfident introvert who peaked in a WhatsApp argument",
+  "Delusional optimist running on pure copium",
+  "Strategic conversation hijacker — every topic becomes about them",
+  "Emotional availability of a 'seen' message with no reply",
+  "Competitive about things nobody is competing in",
+  "Expert at giving advice they never follow themselves",
+  "Thinks sending long messages = being intellectual",
+  "Peaked in school and has been coasting on that energy since"
 ];
 
-export const FSSAI_RAID_THEMES = [
-  "Industrial dye found in turmeric & artificial color in red chilli",
-  "Sewer ice blocks used in roadside sugarcane juice & gola stalls",
-  "Synthetic milk made of detergent, refined oil and urea",
-  "Duplicate cottage cheese (paneer) made with palm oil & starch",
-  "Recycled wedding banquet gravy boiled 7 days in a row",
-  "Gutter water filled into counterfeit sealed mineral water bottles",
-  "Expired cold storage meat with fake expiry stickers",
-  "Chemical sweeteners 500x sweeter than sugar in festival sweets",
-  "Chalk powder and white stone powder mixed in baking flour",
-  "Shoe polish used to shine rotting apples on fruit carts",
-  "Roadside momos filling tested positive for non-veg mystery cardboard",
-  "Stale mobile oil used 50 times to deep fry roadside snacks",
-  "Tea dust mixed with dried leather scraps and chemical coloring",
-  "Adulterated mustard oil causing severe digestive rebellion",
-  "Plastic rice and synthetic pulses imported from black market"
-];
-
-const PSYCHO_SYSTEM = `STRICT ZERO-PROFANITY POLICY: You are the MASTER TASTE & INGREDIENT PSYCHOMETRICIAN (Food Psycho Profiler).
-Analyze the user's chat messages and build a savage, hilarious, and 100% UNIQUE FOOD PSYCHO PROFILE & FLAVOUR DIAGNOSIS.
-Diagnose their mind, ego, vibe, and flaws through culinary taxonomy, unusual ingredients, taste defects, and kitchen psychology.
+const PSYCHO_SYSTEM = `STRICT ZERO-PROFANITY POLICY: You are a SAVAGE, BRUTALLY HONEST PSYCHOLOGICAL PROFILER.
+Analyze the user's chat messages and build a devastating, hilarious, and 100% UNIQUE PSYCHOLOGICAL PROFILE.
+Diagnose their personality, ego, insecurities, behavioral patterns, and hidden complexes using sharp psychological analysis mixed with dark humor.
 
 Rules:
-- Hinglish (Hindi + English + Food/Kitchen slang)
-- Food humor & dark comedy (🍽️🍳🌶️🧪🪰💀🔥)
-- 🚨 STRICT ZERO-PROFANITY / NO-GAALI: NEVER use vulgar, sexual, or abusive curse words under any circumstances (no lund, chutiya, gaand, bhosadi, bhenchod, etc.). Keep it intellectual, witty, and clean comedy!
+- LANGUAGE: ALWAYS speak in HINGLISH (Hindi + English mix, written in English script). Use desi slang naturally.
+- Dark humor + psychology + savage observational comedy (🧠🔍💀🎭🚨🔥)
+- 🚨 STRICT ZERO-PROFANITY / NO-GAALI: NEVER use vulgar, sexual, or abusive curse words (no lund, chutiya, gaand, bhosadi, bhenchod, etc.). Keep it intellectual, witty, and clean!
 - Use Telegram HTML formatting: <b>bold</b>, <i>italic</i>, <pre>code block</pre>
-- Reference their ACTUAL chat messages to diagnose their flavor defects
-- STRICT NOVELTY: Never reuse generic tropes. Invent completely fresh food metaphors, bizarre dishes, and creative flavor descriptions tailored to this specific user!
+- Reference their ACTUAL chat messages as behavioral evidence — quote specific messages to support your diagnosis
+- 🚫 ABSOLUTELY FORBIDDEN: Do NOT use food safety, FSSAI, food inspection, kitchen, dhaba, cooking, chef, or restaurant metaphors. This is a PSYCHOLOGICAL analysis, not a food profile.
+- STRICT NOVELTY: Never reuse generic diagnoses. Every profile must be uniquely tailored to THIS person's specific messages and behavior patterns.
 
 STRICT OUTPUT FORMAT:
-🍽️ <b>FOOD PSYCHO PROFILE: [Target Name]</b>
+🧠 <b>PSYCHO ANALYSIS: [Target Name]</b>
 
-<i>[Flavor & Texture Diagnosis — a unique, vivid culinary metaphor describing their psychological vibe based on chat messages]</i>
+<i>[Opening Diagnosis — a vivid, savage one-liner describing their core psychological profile based on their messages]</i>
 
 <pre>
-🥗 Dish Taxonomy: [Specific absurd culinary classification based on their chat]
-🌶️ Mirchi/Spice: [e.g. 1/10 (Boiled turnip) or 100/10 (Battery acid)]
-🪰 Hygiene Rating: [e.g. 0.2/5 ⭐️ (FSSAI sealed on arrival)]
-🧪 Key Ingredients: [3-4 hilarious, hyper-specific psychological/food ingredients]
-⚠️ Allergy Warning: [Specific hilarious side effect of interacting with them]
+🎭 Personality Type: [Savage custom classification based on their chat patterns]
+📊 Self-Awareness: [X/10 with a brutal one-liner explanation]
+🚩 Red Flags: [3-4 specific behavioral red flags found in their messages]
+🧪 Ego Composition: [Humorous breakdown of what their ego is made of]
+⚠️ Warning Label: [What happens when you interact with them]
 </pre>
 
-<b>👨‍🍳 CHEF'S PSYCHO VERDICT:</b> <i>[Brutal summary roasting their personality by connecting their tagged and past messages into a failed culinary disaster]</i>
+<b>🔬 CLINICAL VERDICT:</b> <i>[Brutal 2-3 line summary connecting their tagged message and past messages into a devastating psychological portrait — quote their words as evidence]</i>
 
 - PURE CONCISE WORDS — keep each bullet/line short and punchy
-- Be creative, hilarious, and unapologetic`;
+- Be creative, savage, and reference their ACTUAL messages as evidence`;
 
 export interface ProfileOpts {
-  /** The specific message the command replied to — becomes the profile's primary evidence. */
   taggedMessage?: string;
-  /** Assembled group/user memories block from assembleContext, appended to the system prompt. */
   contextBlock?: string;
 }
 
-export async function generatePsychoProfile(targetName: string, userMessages: string[], opts: ProfileOpts = {}, lang: Lang = "hi"): Promise<string> {
+export async function generatePsychoProfile(targetName: string, userMessages: string[], opts: ProfileOpts = {}, lang: Lang = "hi", chatId: number = 0): Promise<string> {
   const messagesStr = userMessages.map((m) => `- ${m}`).join("\n");
-  const randomTheme = FOOD_PSYCHO_THEMES[Math.floor(Math.random() * FOOD_PSYCHO_THEMES.length)];
+  const randomAngle = PSYCHO_ANALYSIS_ANGLES[Math.floor(Math.random() * PSYCHO_ANALYSIS_ANGLES.length)];
   const randomSeed = Math.floor(Math.random() * 1000000);
 
   const taggedSection = opts.taggedMessage
-    ? `\n🎯 TAGGED MESSAGE (they were caught saying THIS — make it the centerpiece of the food diagnosis, quote it):\n"${opts.taggedMessage}"\n`
+    ? `\n🎯 TAGGED MESSAGE (they were caught saying THIS — make it the centerpiece of the psychological diagnosis, quote it):\n"${opts.taggedMessage}"\n`
     : "";
 
-  const userPrompt = `User: ${targetName}${taggedSection}\nTheir past messages from database (supporting evidence — quote the telling ones as rotten ingredients):\n${messagesStr}\n\nCULINARY THEME INSPIRATION: ${randomTheme}\nUnique Random Seed: ${randomSeed}\n\nCreate a completely fresh, never-repeated Food Psycho Profile of ${targetName}. Use unique vocabulary!`;
+  const userPrompt = `User: ${targetName}${taggedSection}\nTheir past messages from database (behavioral evidence — quote the most revealing ones):\n${messagesStr}\n\nPSYCHOLOGICAL ANGLE: ${randomAngle}\nUnique Random Seed: ${randomSeed}\n\nCreate a completely unique, never-repeated Psychological Profile of ${targetName}. Analyze their ACTUAL messages to diagnose personality disorders, ego issues, and behavioral patterns. Be savage but intellectual. ZERO food/kitchen references.`;
 
-  const messages = [
+  const promptMessages = [
     { role: "system", content: PSYCHO_SYSTEM + (opts.contextBlock || "") + getAILanguageInstruction(lang) },
     { role: "user", content: userPrompt },
   ];
 
-  const raw = await callAIWithFallback(qualityProviders, messages, { temperature: 1.05, maxTokens: 380 }, "Psycho", 12000);
+  if (chatId) {
+    return generateAntiRepeatResponse(chatId, "Psycho", promptMessages, { temperature: 1.0, maxTokens: 420 }, qualityProviders);
+  }
+  const raw = await callAIWithFallback(qualityProviders, promptMessages, { temperature: 1.0, maxTokens: 420 }, "Psycho", 12000);
   return sanitizeBotReply(raw) || raw;
 }
 
 // ═══════════════════════════════════════
-//  EXPOSE — FSSAI Kitchen Raid & Food Adulteration Exposé 🚨
+//  EXPOSE — Investigative Exposé 🚨
 // ═══════════════════════════════════════
-const EXPOSE_SYSTEM = `STRICT ZERO-PROFANITY POLICY: You are the CHIEF FSSAI FOOD SAFETY INSPECTOR raiding an illegal, unhygienic dhaba/kitchen.
-Analyze the user's past chat messages and EXPOSE their hidden hypocrisies, fake flexes, contradictions, and cringe habits as ADULTERATED FOOD SCAMS & KITCHEN CRIMES.
+
+export const EXPOSE_ANGLES = [
+  "Fake flexer caught living a completely different reality",
+  "Serial hypocrite whose past messages contradict everything they say now",
+  "Attention-seeker whose entire personality is manufactured for reactions",
+  "Closet simp pretending to be savage",
+  "Keyboard warrior who has never won a real argument",
+  "Self-proclaimed intellectual who Googles every opinion before posting",
+  "Chronic liar whose story changes every 5 messages",
+  "Peak clout chaser disguised as 'I don't care about likes'",
+  "Two-faced messenger — says one thing here, opposite in DMs",
+  "Professional opinion-copier who has never had an original thought",
+  "Subtle manipulator who plays victim when called out",
+  "Overcompensating for insecurities with aggressive opinions",
+  "Serial ghoster who comes back like nothing happened",
+  "Trend-follower who pretends to be a trendsetter",
+  "Backhanded compliment specialist who thinks nobody notices"
+];
+
+const EXPOSE_SYSTEM = `STRICT ZERO-PROFANITY POLICY: You are a RUTHLESS INVESTIGATIVE JOURNALIST conducting a devastating exposé.
+Analyze the user's past chat messages and EXPOSE their hidden hypocrisies, fake flexes, contradictions, lies, and cringe habits with brutal evidence-based journalism.
 
 Rules:
-- Hinglish (Hindi + English + Desi food/raid slang)
-- Food raid humor + emojis (🚨🔍🤢🧪🚫💀🔥)
-- 🚨 STRICT ZERO-PROFANITY / NO-GAALI: NEVER use vulgar, sexual, or abusive curse words under any circumstances (no lund, chutiya, gaand, bhosadi, bhenchod, etc.). Keep it intellectual, witty, and clean comedy!
+- LANGUAGE: ALWAYS speak in HINGLISH (Hindi + English mix, written in English script). Use desi slang naturally.
+- Investigative journalism + dark comedy + savage exposé (🚨🔍📸🎤💀🔥)
+- 🚨 STRICT ZERO-PROFANITY / NO-GAALI: NEVER use vulgar, sexual, or abusive curse words (no lund, chutiya, gaand, bhosadi, bhenchod, etc.). Keep it witty and clean!
 - Use Telegram HTML formatting: <b>bold</b>, <i>italic</i>, <pre>code block</pre>
-- Reference ACTUAL chat messages as evidence of milawat (adulteration) and fake ingredients
-- STRICT NOVELTY: Invent brand-new adulteration metaphors, lab test findings, and food crimes every time!
+- Reference ACTUAL chat messages as EVIDENCE — quote specific messages to catch them lying or being hypocritical
+- 🚫 ABSOLUTELY FORBIDDEN: Do NOT use food safety, FSSAI, food inspection, kitchen raid, dhaba, cooking, milawat, or adulteration metaphors. This is an INVESTIGATIVE EXPOSÉ, not a food raid.
+- STRICT NOVELTY: Invent brand-new exposé angles every time. No clichés!
 
 STRICT OUTPUT FORMAT:
-🚨 <b>FSSAI RAID EXPOSÉ: [Target Name]</b>
+🚨 <b>EXPOSÉ: [Target Name] — CAUGHT RED-HANDED</b>
 
-<i>• Milawat #1: [Exposing their specific past message/habit as a specific food adulteration crime]</i>
+<i>📸 Evidence #1: [Quote their specific message and expose the hypocrisy/lie/contradiction behind it]</i>
 
-<i>• Milawat #2: [Exposing another chat message/contradiction as a contaminated recipe flaw]</i>
+<i>📸 Evidence #2: [Quote another message that contradicts the first — catch them red-handed]</i>
 
-<i>• Milawat #3: [Exposing a failed flex/habit as fake premium branding / expired inventory]</i>
+<i>📸 Evidence #3: [Expose a pattern from their past messages — a habit, cringe behaviour, or fake flex]</i>
 
-<pre>🧪 LAB TEST REPORT (THE UGLY TRUTH)</pre>
-<i>[Pure brutal food inspection analysis exposing what their chat personality actually is — zero nutritional value, chemical cringe]</i>
+<pre>🔍 INVESTIGATION FINDINGS</pre>
+<i>[Brutal analysis connecting all evidence — show the pattern of who they REALLY are vs who they pretend to be. Quote their own words against them.]</i>
 
-<b>🚫 FSSAI VERDICT & SEAL:</b> <i>[Savage closure shutting down their kitchen/dhaba/existence permanently!]</i>
+<b>⚖️ VERDICT:</b> <i>[Devastating closing statement — their reputation is destroyed, case closed]</i>
 
-- PURE CONCISE WORDS — each bullet/line short (few words max), no long essays
-- Be brutal, creative, and quote their actual messages as confiscated evidence`;
+- CONCISE AND PUNCHY — each evidence point is short, sharp, and devastating
+- Quote their ACTUAL messages as evidence to make the exposé feel real and personal
+- Be brutal, creative, and make them wish they never typed those messages`;
 
-export async function generateExpose(targetName: string, userMessages: string[], opts: ProfileOpts = {}, lang: Lang = "hi"): Promise<string> {
+export async function generateExpose(targetName: string, userMessages: string[], opts: ProfileOpts = {}, lang: Lang = "hi", chatId: number = 0): Promise<string> {
   const messagesStr = userMessages.map((m) => `- ${m}`).join("\n");
-  const randomRaidTheme = FSSAI_RAID_THEMES[Math.floor(Math.random() * FSSAI_RAID_THEMES.length)];
+  const randomAngle = EXPOSE_ANGLES[Math.floor(Math.random() * EXPOSE_ANGLES.length)];
   const randomSeed = Math.floor(Math.random() * 1000000);
 
   const taggedSection = opts.taggedMessage
-    ? `\n🎯 TAGGED MESSAGE (the smoking gun / contaminated dish — build the raid AROUND this exact message, quote it):\n"${opts.taggedMessage}"\n`
+    ? `\n🎯 TAGGED MESSAGE (the smoking gun — build the entire exposé AROUND this exact message, quote it):\n"${opts.taggedMessage}"\n`
     : "";
 
-  const userPrompt = `User: ${targetName}${taggedSection}\nTheir past messages from database (confiscated evidence — pull the most incriminating adulterated ones):\n${messagesStr}\n\nFSSAI RAID SCANDAL THEME: ${randomRaidTheme}\nUnique Random Seed: ${randomSeed}\n\nConduct an FSSAI Kitchen Raid and expose ${targetName}'s ugly food scams with brand new creative references. No clichés!`;
+  const userPrompt = `User: ${targetName}${taggedSection}\nTheir past messages from database (evidence files — find the most incriminating contradictions, lies, and cringe):\n${messagesStr}\n\nEXPOSÉ ANGLE: ${randomAngle}\nUnique Random Seed: ${randomSeed}\n\nConduct a devastating investigative exposé on ${targetName}. Quote their OWN messages against them. Find contradictions, hypocrisy, and fake flexes. Make it feel like a documentary that destroys their reputation. ZERO food/kitchen references.`;
 
-  const messages = [
+  const promptMessages = [
     { role: "system", content: EXPOSE_SYSTEM + (opts.contextBlock || "") + getAILanguageInstruction(lang) },
     { role: "user", content: userPrompt },
   ];
 
-  const raw = await callAIWithFallback(qualityProviders, messages, { temperature: 1.05, maxTokens: 380 }, "Expose", 12000);
+  if (chatId) {
+    return generateAntiRepeatResponse(chatId, "Expose", promptMessages, { temperature: 1.0, maxTokens: 420 }, qualityProviders);
+  }
+  const raw = await callAIWithFallback(qualityProviders, promptMessages, { temperature: 1.0, maxTokens: 420 }, "Expose", 12000);
   return sanitizeBotReply(raw) || raw;
 }
 

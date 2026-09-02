@@ -12,7 +12,7 @@ export interface AIProvider {
 }
 
 export const PROVIDERS = {
-  groq: (model = "llama-3.3-70b-versatile"): AIProvider => ({
+  groq: (model = "qwen/qwen3.8-27b"): AIProvider => ({
     name: "Groq",
     url: "https://api.groq.com/openai/v1/chat/completions",
     key: GROQ_API_KEY || "",
@@ -24,13 +24,13 @@ export const PROVIDERS = {
     key: MISTRAL_API_KEY || "",
     model,
   }),
-  cerebras: (model = "llama-3.3-70b"): AIProvider => ({
+  cerebras: (model = "gpt-oss-120b"): AIProvider => ({
     name: "Cerebras",
     url: "https://api.cerebras.ai/v1/chat/completions",
     key: CEREBRAS_API_KEY || "",
     model,
   }),
-  gemini: (model = "gemini-2.0-flash"): AIProvider => ({
+  gemini: (model = "gemini-2.5-flash"): AIProvider => ({
     name: "Gemini",
     url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
     key: GEMINI_API_KEY || "",
@@ -63,7 +63,7 @@ export const PROVIDERS = {
 };
 
 export const VISION_PROVIDERS: AIProvider[] = [
-  PROVIDERS.gemini("gemini-2.0-flash"),
+  PROVIDERS.gemini("gemini-2.5-flash"),
   PROVIDERS.sambanova("Llama-3.2-11B-Vision-Instruct"),
   PROVIDERS.groq("llama-3.2-11b-vision-preview"),
   PROVIDERS.mistral("pixtral-12b-2409"),
