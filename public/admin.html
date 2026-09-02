@@ -604,6 +604,9 @@ a{color:inherit;text-decoration:none}
                 <button type="button" class="bc-tb-btn" onclick="insertLink()" title="Add Link">🔗 Link</button>
                 <button type="button" class="bc-tb-btn" onclick="insertTemplate('announcement')" title="Template: New Update">📢 Update</button>
                 <button type="button" class="bc-tb-btn" onclick="insertTemplate('features')" title="Template: Features List">🐾 Features</button>
+                <button type="button" class="bc-tb-btn" id="bc-ai-gen-btn" onclick="generateBroadcastWithAI()" title="AI Polish & Format" style="background:linear-gradient(135deg,#ff79c6,#bd93f9);color:#fff;font-weight:700;border:none;padding:3px 12px;margin-left:auto;display:inline-flex;align-items:center;gap:5px;cursor:pointer;border-radius:6px;box-shadow:0 0 12px rgba(255,121,198,.35)">
+                  <span>✨ Generate with AI</span>
+                </button>
               </div>
               <textarea class="inp" id="bc-msg" rows="5" placeholder="Type your broadcast message or media caption here... HTML tags & emojis supported!" oninput="updateBcPreview()" style="font-family:inherit;font-size:.84rem;line-height:1.45"></textarea>
             </div>
@@ -1332,6 +1335,47 @@ function insertTemplate(type){
     ta.value = '🐱 <b>Paw Paw Bot Super Powers</b> 🐾\n━━━━━━━━━━━━━━━━━━━━━\n\n🎨 <b>Creative Tools:</b>\n• <code>/gen &lt;prompt&gt;</code> — AI Image Generation\n• <code>/txt &lt;text&gt;</code> — Custom Text Stickers\n• <code>/emoji &lt;text&gt;</code> — Emoji Stickers\n\n🎭 <b>Group Fun:</b>\n• <code>/roast</code> — Savage AI Roasts\n• <code>/vibe</code> — Chat Vibe Analysis\n• <code>/quote</code> — Quotly Card Maker\n\n📢 <i>Add me to your groups for maximum fun!</i>';
   }
   updateBcPreview();
+}
+
+function generateBroadcastWithAI(){
+  var msgEl = $('bc-msg');
+  var currentText = (msgEl ? msgEl.value.trim() : '');
+  if(!currentText){
+    alert("Pehle message box me apne rough update points ya text likhein, fir 'Generate with AI' dabayein!");
+    if(msgEl) msgEl.focus();
+    return;
+  }
+
+  var genBtn = $('bc-ai-gen-btn');
+  var originalHtml = genBtn ? genBtn.innerHTML : '';
+  if(genBtn){
+    genBtn.disabled = true;
+    genBtn.innerHTML = '<span>⏳ Generating...</span>';
+  }
+
+  fetch('/api/admin/broadcast-generate?key=' + KEY, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: currentText })
+  })
+  .then(function(r){ return r.json(); })
+  .then(function(data){
+    if(data.success && data.formatted){
+      msgEl.value = data.formatted;
+      updateBcPreview();
+    } else {
+      alert('❌ Generation failed: ' + (data.error || 'Unknown error'));
+    }
+  })
+  .catch(function(err){
+    alert('❌ Network error while generating: ' + (err.message || err));
+  })
+  .finally(function(){
+    if(genBtn){
+      genBtn.disabled = false;
+      genBtn.innerHTML = originalHtml;
+    }
+  });
 }
 
 function getActiveBroadcastMediaUrls(){
