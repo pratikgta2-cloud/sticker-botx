@@ -28,11 +28,10 @@ function sanitizeHtmlForTelegram(text: string): string {
 }
 
 const FALLBACK_ROASTS = [
-  "Bhai tera confidence fake hai, shakal se pata chalta hai 💀\nItna ajeeb logic laata hai tu, dimag rest pe hai kya 😂",
-  "Tera flex dekh ke hassi aati hai, iPhone dikhata hai par recharge 2G wala hai 📉\nThoda chup reh, group ka maahol acha rehta hai 💀",
-  "Tere baare me AI bhi bol pada — isko chhod do, kismat pehle se roast hai 🤡🔥",
-  "Tera dimag factory reset maang raha hai bhai 💀\nItna cringe toh WhatsApp forwards me bhi nahi milta 🔥",
-  "Bhai tu itna predictable hai ki bot bhi guess kar leta hai tera next message 💀😂",
+  "<b>Bhai tu group me bolta hai toh lagta hai kisi ne silence ki bezzati kar di</b> 💀\n\n<i>Teri aukaat aur tere messages dono out of coverage rehte hain</i> 😭\n\n<i>Itna fake confidence lata kahan se hai, aine me khud ko dekh ke sharm nahi aati?</i> 🫠\n\n<b>Group me sab tera mazaak udaate hain jab tu offline rehta hai</b> ⚰️",
+  "<b>Tere hone na hone se kisi ko ratti bhar fark nahi padta, bas notification barbad hoti hai</b> 💀\n\n<i>Har message me attention aise maangta hai jaise bhikari chillar maange</i> 😭\n\n<i>Dimag me 2G connection hai aur baatein billionaire wali karta hai</i> 🤡\n\n<b>Thoda chup rehna seekh le, shayad koi galti se teri izzat kar le</b> 🔥",
+  "<b>Tere messages dekh ke AI bhi confuse hai ki tu insaan hai ya bhagwan ka failed project</b> 💀\n\n<i>Flex aise karta hai jaise Ambani ka rishtedar ho, jabki aukaat 10 rupaye ke recharge ki bhi nahi</i> 😭\n\n<i>Teri baaton ka logic dhoondhne NASA ko bhi 100 saal lagenge</i> 🫠\n\n<b>Bhagwan ne shakal aur akal dono dete waqt tujhe skip kar diya tha</b> ⚰️",
+  "<b>Bhai tu group ka woh member hai jisko koi personally yaad tak nahi karta</b> 💀\n\n<i>Jitna effort yahan cool banne me laga raha hai, utna career pe lagata toh aaj roti kha raha hota</i> 😭\n\n<i>Tera har dialogue ek suicide attempt jaisa flop hota hai</i> 🤡\n\n<b>Bas kar bhai, phone lock kar aur kone me jaake thoda ro le</b> ⚰️"
 ];
 
 
@@ -167,10 +166,12 @@ export async function roastHandler(ctx: Context) {
       const prompt = `TARGET: ${targetName}
 ${taggedSection}${contextStr}
 
-${describeGenre(genre, "hi")}
 🎲 Seed: ${randomSeed}
 
-Seedha Hinglish me ${targetName} ko roast kar. Simple words, ghumake mat bol. Unke message aur past messages se directly attack kar. 4-6 chhoti lines, har line ek seedha attack. Gaali NAHI, food reference NAHI.`;
+Bhai ${targetName} ko ekdum BRUTAL, SAVAGE aur MERCILESS roast kar Hinglish me. Aisa roast ki unki aatma tak hil jaye aur ro pade.
+Unke messages aur unke fake attitude ko seedha attack kar.
+Har line ek deadly psychological slap honi chahiye. Unki aukaat aur unke cringe ka sach muh pe bol.
+Simple desi Hinglish words me seedha waar. Zero faaltu kahani, zero example. 4-6 lines of pure emotional damage.`;
 
       const promptMessages: AiChatMessage[] = [
         { role: "system", content: systemPrompt },
@@ -312,10 +313,12 @@ Seedha Hinglish me ${targetName} ko roast kar. Simple words, ghumake mat bol. Un
       const prompt = `TARGET: ${randomUserName}
 UNKE MESSAGES: "${targetMessageContent}"${contextStr}
 
-${describeGenre(genre, "hi")}
 🎲 Seed: ${randomSeed}
 
-Seedha Hinglish me ${randomUserName} ko roast kar. Simple words, ghumake mat bol. Unke messages se directly attack kar. 4-6 chhoti lines, har line ek seedha attack. Gaali NAHI, food reference NAHI.`;
+Bhai ${randomUserName} ko ekdum BRUTAL, SAVAGE aur MERCILESS roast kar Hinglish me. Aisa roast ki unki aatma tak hil jaye aur ro pade.
+Unke messages aur unke cringe behavior ko seedha attack kar.
+Har line ek deadly psychological slap honi chahiye. Unki aukaat aur unke cringe ka sach muh pe bol.
+Simple desi Hinglish words me seedha waar. Zero faaltu kahani, zero example. 4-6 lines of pure emotional damage.`;
 
       const promptMessages: AiChatMessage[] = [
         { role: "system", content: systemPrompt },
