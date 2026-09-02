@@ -175,11 +175,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       await bot.handleUpdate(req.body);
     }
 
-    // Quick non-blocking flush of pending DB writes before closing response (max 200ms)
+    // Quick non-blocking flush of pending DB writes before closing response (max 40ms)
     if (pendingDbWrites.size > 0) {
       await Promise.race([
         Promise.allSettled(Array.from(pendingDbWrites)),
-        new Promise((resolve) => setTimeout(resolve, 200))
+        new Promise((resolve) => setTimeout(resolve, 40))
       ]);
     }
 
