@@ -71,6 +71,20 @@ export function resolveLanguageCode(input?: string): string | undefined {
   return LANGUAGE_ALIASES[clean] || clean;
 }
 
+function normalizeAudioFilename(filename: string): string {
+  if (!filename) return "audio.ogg";
+  const clean = filename.trim();
+  if (clean.toLowerCase().endsWith(".oga")) {
+    return clean.replace(/\.oga$/i, ".ogg");
+  }
+  const ext = clean.split(".").pop()?.toLowerCase();
+  const allowed = ["flac", "mp3", "mp4", "mpeg", "mpga", "m4a", "ogg", "opus", "wav", "webm"];
+  if (!ext || !allowed.includes(ext)) {
+    return `${clean}.ogg`;
+  }
+  return clean;
+}
+
 export async function transcribeAudio(
   audioBuffer: Buffer,
   filename = "audio.ogg",
@@ -80,14 +94,23 @@ export async function transcribeAudio(
     throw new Error("GROQ_API_KEY is not configured.");
   }
 
+  const safeFilename = normalizeAudioFilename(filename);
+  const mimeType = safeFilename.endsWith(".mp3")
+    ? "audio/mpeg"
+    : safeFilename.endsWith(".wav")
+    ? "audio/wav"
+    : safeFilename.endsWith(".m4a")
+    ? "audio/mp4"
+    : "audio/ogg";
+
   let lastError: any = null;
 
   for (let i = 0; i < GROQ_KEYS.length; i++) {
     const key = GROQ_KEYS[i];
     try {
       const formData = new FormData();
-      const blob = new Blob([new Uint8Array(audioBuffer)], { type: "audio/ogg" });
-      formData.append("file", blob, filename);
+      const blob = new Blob([new Uint8Array(audioBuffer)], { type: mimeType });
+      formData.append("file", blob, safeFilename);
       formData.append("model", "whisper-large-v3-turbo");
       formData.append("response_format", "verbose_json");
 
