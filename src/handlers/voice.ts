@@ -8,7 +8,7 @@ function isHindiText(text: string): boolean {
   // Check for Devanagari Unicode block
   if (/[\u0900-\u097F]/.test(text)) return true;
   // Common Hinglish words check
-  const hinglishTokens = /\b(bhai|kya|nahi|hoga|karein|bolo|sun|haan|yaar|kaise|achha|theek|kuch|tera|mera|hum|aap|tu)\b/i;
+  const hinglishTokens = /\b(bhai|kya|nahi|hoga|karein|bolo|sun|haan|yaar|kaise|achha|theek|kuch|tera|mera|hum|aap|tu|chal|aaj|raha|rahi|wala|wali|mat|dekh|baat|oye|suno|karo)\b/i;
   return hinglishTokens.test(text);
 }
 
@@ -42,16 +42,17 @@ export async function voiceHandler(ctx: Context) {
 
   if (!speakText) {
     await ctx.reply(
-      `🗣️ <b>Text-to-Speech Voice Synthesizer</b> 🐾\n` +
+      `🗣️ <b>Natural Human Text-to-Speech Engine</b> 🎙️\n` +
       `━━━━━━━━━━━━━━━━━━━━━\n` +
-      `Text ko voice note me convert karein ya kisi message par reply karein:\n\n` +
-      `• <code>/say &lt;text&gt;</code> — Natural voice note\n` +
-      `• <code>/say swara &lt;text&gt;</code> — Hindi Swara voice\n` +
-      `• <code>/say madhur &lt;text&gt;</code> — Hindi Madhur male voice\n` +
-      `• <code>/say cute &lt;text&gt;</code> — Cute anime voice\n` +
-      `• <code>/say funny &lt;text&gt;</code> — Funny effect voice\n` +
-      `• <code>/voices</code> — Sabhi 28+ voices ki list\n\n` +
-      `💡 <i>Reply mode: Kisi bhi text message par <code>/say</code> reply karein!</i>`,
+      `Text ko realistic human voice me sunne ke liye message par reply karein ya text likhein:\n\n` +
+      `• <code>/say &lt;text&gt;</code> — Natural Hinglish Voice (Auto Human Emotion)\n` +
+      `• <code>/say swara &lt;text&gt;</code> — Swara (Hindi Female — Warm & Lifelike)\n` +
+      `• <code>/say madhur &lt;text&gt;</code> — Madhur (Hindi Male — Deep & Expressive)\n` +
+      `• <code>/say neerja &lt;text&gt;</code> — Neerja (Indian English / Hinglish Expressive)\n` +
+      `• <code>/say google &lt;text&gt;</code> — Google Translate Voice\n` +
+      `• <code>/say ana &lt;text&gt;</code> — Cute Anime Voice\n` +
+      `• <code>/voices</code> — Sabhi voices ki poori list\n\n` +
+      `💡 <i>Tip: Kisi ke message par reply karke bhi <code>/say</code> likh sakte ho!</i>`,
       {
         parse_mode: "HTML",
         reply_parameters: ctx.message?.message_id ? { message_id: ctx.message.message_id } : undefined,
@@ -65,15 +66,14 @@ export async function voiceHandler(ctx: Context) {
     speakText = speakText.slice(0, 500);
   }
 
-  // Smart voice selection if user didn't specify voice:
-  // If Hindi/Hinglish, default to Swara (Hindi Neural)
-  if (!voiceName && isHindiText(speakText)) {
-    voiceName = "swara";
+  // Default to Swara for Hindi/Hinglish, or Neerja for English
+  if (!voiceName) {
+    voiceName = isHindiText(speakText) ? "swara" : "neerja";
   }
 
   const preview = speakText.length > 40 ? `${speakText.slice(0, 40)}...` : speakText;
   const targetReplyId = ctx.message?.reply_to_message?.message_id || ctx.message?.message_id;
-  const statusMsg = await ctx.reply(`🎙️ <i>Voice generating: "${preview}"...</i>`, {
+  const statusMsg = await ctx.reply(`🎙️ <i>Generating realistic voice: "${preview}"...</i>`, {
     parse_mode: "HTML",
     reply_parameters: targetReplyId ? { message_id: targetReplyId } : undefined,
   });
@@ -111,14 +111,14 @@ export async function voicesHandler(ctx: Context) {
   const voices = listVoices();
 
   const categories: Record<string, { emoji: string; title: string }> = {
-    hinglish: { emoji: "🇮🇳", title: "HINDI / HINGLISH" },
-    cute: { emoji: "😊", title: "FEMALE ENGLISH" },
-    horny: { emoji: "🫦", title: "HORNY / SEDUCTIVE" },
-    male: { emoji: "👨", title: "MALE" },
+    hinglish: { emoji: "🇮🇳", title: "NATURAL HINDI & HINGLISH (HUMAN)" },
+    male: { emoji: "👨", title: "MALE EXPRESSIVE" },
+    cute: { emoji: "🎀", title: "CUTE & CHEERFUL" },
+    horny: { emoji: "🫦", title: "ROMANTIC & WHISPER" },
     funny: { emoji: "🎭", title: "FUNNY EFFECTS" },
   };
 
-  let msg = "🎤 <b>AVAILABLE VOICES (28+ PRESETS)</b>\n━━━━━━━━━━━━━━━━━━━━━\n\n";
+  let msg = "🎤 <b>AVAILABLE REALISTIC VOICES</b>\n━━━━━━━━━━━━━━━━━━━━━\n\n";
 
   for (const [cat, info] of Object.entries(categories)) {
     const catVoices = voices.filter((v) => v.category === cat);
@@ -130,7 +130,7 @@ export async function voicesHandler(ctx: Context) {
 
   msg += "━━━━━━━━━━━━━━━━━━━━━\n";
   msg += "Usage: <code>/say &lt;voice&gt; &lt;text&gt;</code>\n";
-  msg += "Example: <code>/say swara namaste bhai</code>";
+  msg += "Example: <code>/say swara bhai sun na kahan ja raha hai</code>";
 
   await ctx.reply(msg, { parse_mode: "HTML" });
 }

@@ -4,6 +4,7 @@ import fs from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { EdgeTTS } from "edge-tts-universal";
+import { GROQ_API_KEY, GROQ_API_KEY_BACKUP, GROQ_API_URL } from "../config.js";
 
 export interface VoiceDef {
   name: string;
@@ -23,103 +24,37 @@ export interface VoiceInfo {
 }
 
 const VOICES: VoiceDef[] = [
-  // ── HINDI / HINGLISH ──
-  { name: "swara", label: "Swara (Hindi female)", lang: "hi-IN", category: "hinglish", emoji: "🌸", edgeVoice: "hi-IN-SwaraNeural" },
-  { name: "madhur", label: "Madhur (Hindi male)", lang: "hi-IN", category: "male", emoji: "👨", edgeVoice: "hi-IN-MadhurNeural" },
-  { name: "pallavi", label: "Pallavi (Indian English)", lang: "en-IN", category: "hinglish", emoji: "🌺", edgeVoice: "en-IN-NeerjaNeural" },
-  { name: "prabhat", label: "Prabhat (Indian English male)", lang: "en-IN", category: "male", emoji: "👨", edgeVoice: "en-IN-PrabhatNeural" },
+  // ── NATURAL HINDI & HINGLISH (HUMAN & EXPRESSIVE) ──
+  { name: "swara", label: "Swara (Natural Hindi Female — Warm & Lifelike)", lang: "hi-IN", category: "hinglish", emoji: "🌸", edgeVoice: "hi-IN-SwaraNeural" },
+  { name: "madhur", label: "Madhur (Natural Hindi Male — Deep & Clear)", lang: "hi-IN", category: "male", emoji: "👨", edgeVoice: "hi-IN-MadhurNeural" },
+  { name: "neerja", label: "Neerja (Indian English / Hinglish Expressive)", lang: "en-IN", category: "hinglish", emoji: "🌺", edgeVoice: "en-IN-NeerjaExpressiveNeural" },
+  { name: "ananya", label: "Ananya (Hindi Female — Conversational)", lang: "hi-IN", category: "hinglish", emoji: "✨", edgeVoice: "hi-IN-AnanyaNeural" },
+  { name: "aarav", label: "Aarav (Hindi Male — Youthful & Friendly)", lang: "hi-IN", category: "male", emoji: "👦", edgeVoice: "hi-IN-AaravNeural" },
+  { name: "prabhat", label: "Prabhat (Indian English Male)", lang: "en-IN", category: "male", emoji: "💼", edgeVoice: "en-IN-PrabhatNeural" },
+  { name: "google", label: "Google (Classic Hindi Voice)", lang: "hi-IN", category: "hinglish", emoji: "🌐" },
 
-  // ── FEMALE ENGLISH ──
-  { name: "jenny", label: "Jenny (American)", lang: "en-US", category: "cute", emoji: "😊", edgeVoice: "en-US-JennyNeural" },
-  { name: "aria", label: "Aria (American expressive)", lang: "en-US", category: "cute", emoji: "🎭", edgeVoice: "en-US-AriaNeural" },
-  { name: "mia", label: "Mia (British)", lang: "en-GB", category: "cute", emoji: "🇬🇧", edgeVoice: "en-GB-SoniaNeural" },
-  { name: "ana", label: "Ana (child-like cute)", lang: "en-US", category: "cute", emoji: "🎀", edgeVoice: "en-US-AnaNeural" },
-  { name: "sara", label: "Sara (American warm)", lang: "en-US", category: "cute", emoji: "😊", edgeVoice: "en-US-EmmaMultilingualNeural" },
-  { name: "natasha", label: "Natasha (Australian)", lang: "en-AU", category: "cute", emoji: "🇦🇺", edgeVoice: "en-AU-NatashaNeural" },
-  { name: "libby", label: "Libby (British soft)", lang: "en-GB", category: "cute", emoji: "🇬🇧", edgeVoice: "en-GB-LibbyNeural" },
-  { name: "michelle", label: "Michelle (American cheerful)", lang: "en-US", category: "cute", emoji: "😊", edgeVoice: "en-US-MichelleNeural" },
+  // ── NATURAL CUTE & CHEERFUL ──
+  { name: "ana", label: "Ana (Cute Anime Style)", lang: "en-US", category: "cute", emoji: "🎀", edgeVoice: "en-US-AnaNeural" },
+  { name: "aria", label: "Aria (Expressive Cheerful)", lang: "en-US", category: "cute", emoji: "🎭", edgeVoice: "en-US-AriaNeural" },
+  { name: "jenny", label: "Jenny (American Friendly)", lang: "en-US", category: "cute", emoji: "😊", edgeVoice: "en-US-JennyNeural" },
+  { name: "sara", label: "Sara (Gentle Warm)", lang: "en-US", category: "cute", emoji: "🌸", edgeVoice: "en-US-EmmaMultilingualNeural" },
 
-  // ── MALE ──
-  { name: "guy", label: "Guy (American male)", lang: "en-US", category: "male", emoji: "👨", edgeVoice: "en-US-GuyNeural" },
-  { name: "eric", label: "Eric (American male deep)", lang: "en-US", category: "male", emoji: "👨", edgeVoice: "en-US-BrianNeural" },
+  // ── MALE VOICES ──
+  { name: "guy", label: "Guy (Natural US Male)", lang: "en-US", category: "male", emoji: "🧔", edgeVoice: "en-US-GuyNeural" },
+  { name: "brian", label: "Brian (Deep Storyteller)", lang: "en-US", category: "male", emoji: "🎙️", edgeVoice: "en-US-BrianNeural" },
 
-  // ── HORNY / SEDUCTIVE (uses neural base with filters) ──
-  {
-    name: "sensual", label: "Sensual — deep seductive", lang: "en-US", category: "horny", emoji: "🔥",
-    edgeVoice: "en-US-JennyNeural",
-    ffmpegFilter: "asetrate=44100*0.88,aresample=44100,aecho=0.8:0.7:200:0.3",
-  },
-  {
-    name: "breathy", label: "Breathy — intimate whisper", lang: "en-US", category: "horny", emoji: "💨",
-    edgeVoice: "en-US-JennyNeural",
-    ffmpegFilter: "afftfilt=real='hypot(re,im)*cos((random(0)*2-1)*2*3.14)':imag='hypot(re,im)*sin((random(1)*2-1)*2*3.14)':win_size=128:overlap=0.8",
-  },
-  {
-    name: "sultry", label: "Sultry — British slow & deep", lang: "en-GB", category: "horny", emoji: "🍷",
-    edgeVoice: "en-GB-SoniaNeural",
-    ffmpegFilter: "asetrate=44100*0.85,aresample=44100,aecho=0.9:0.8:150:0.2",
-  },
-  {
-    name: "moan", label: "Moan — Hindi seductive", lang: "hi-IN", category: "horny", emoji: "😩",
-    edgeVoice: "hi-IN-SwaraNeural",
-    ffmpegFilter: "asetrate=44100*0.82,aresample=44100,aecho=0.8:0.7:400:0.5",
-  },
-  {
-    name: "bedroom", label: "Bedroom — muffled intimate", lang: "en-US", category: "horny", emoji: "🛏️",
-    edgeVoice: "en-US-JennyNeural",
-    ffmpegFilter: "lowpass=f=3000,aecho=0.8:0.6:100:0.3",
-  },
-  {
-    name: "vixen", label: "Vixen — playful seductive", lang: "en-US", category: "horny", emoji: "🦊",
-    edgeVoice: "en-US-JennyNeural",
-    ffmpegFilter: "asetrate=44100*1.1,aresample=44100,aecho=0.7:0.5:300:0.4",
-  },
-  {
-    name: "husky", label: "Husky — deep raspy female", lang: "en-US", category: "horny", emoji: "🎤",
-    edgeVoice: "en-US-JennyNeural",
-    ffmpegFilter: "asetrate=44100*0.75,aresample=44100,equalizer=f=200:t=q:w=1:g=5",
-  },
-  {
-    name: "naughty", label: "Naughty — Indian seductive", lang: "hi-IN", category: "horny", emoji: "😈",
-    edgeVoice: "hi-IN-SwaraNeural",
-    ffmpegFilter: "asetrate=44100*0.9,aresample=44100,aecho=0.8:0.7:250:0.35",
-  },
+  // ── SEDUCTIVE & ROMANTIC (Soft natural tones) ──
+  { name: "sensual", label: "Sensual (Intimate Soft Tone)", lang: "en-US", category: "horny", emoji: "🔥", edgeVoice: "en-US-JennyNeural", ffmpegFilter: "lowpass=f=4000,volume=1.2" },
+  { name: "sultry", label: "Sultry (British Deep Velvet)", lang: "en-GB", category: "horny", emoji: "🍷", edgeVoice: "en-GB-SoniaNeural" },
+  { name: "romantic", label: "Romantic (Hindi Soft Tone)", lang: "hi-IN", category: "horny", emoji: "💋", edgeVoice: "hi-IN-SwaraNeural" },
 
-  // ── FUNNY EFFECTS ──
-  {
-    name: "chipmunk", label: "Chipmunk — high pitch", lang: "en-US", category: "funny", emoji: "🐹",
-    edgeVoice: "en-US-JennyNeural",
-    ffmpegFilter: "asetrate=44100*1.5,aresample=44100",
-  },
-  {
-    name: "pawpaw", label: "Paw Paw — funny distorted", lang: "en-US", category: "funny", emoji: "🐱",
-    edgeVoice: "en-US-GuyNeural",
-    ffmpegFilter: "asetrate=44100*1.2,aresample=44100,aecho=0.8:0.7:200:0.3",
-  },
-  {
-    name: "bass", label: "Bass — deep heavy", lang: "en-US", category: "funny", emoji: "🔊",
-    edgeVoice: "en-US-GuyNeural",
-    ffmpegFilter: "asetrate=44100*0.65,aresample=44100",
-  },
-  {
-    name: "echo", label: "Echo — reverb effect", lang: "en-US", category: "funny", emoji: "〰️",
-    edgeVoice: "en-US-JennyNeural",
-    ffmpegFilter: "aecho=0.8:0.7:500:0.4",
-  },
-  {
-    name: "alien", label: "Alien — robot voice", lang: "en-US", category: "funny", emoji: "👽",
-    edgeVoice: "en-US-JennyNeural",
-    ffmpegFilter: "afftfilt=real='hypot(re,im)*sin(0)':imag='hypot(re,im)*cos(0)':win_size=512:overlap=0.75",
-  },
-  {
-    name: "cute-girl", label: "Cute Girl — bubbly high", lang: "en-US", category: "funny", emoji: "🎀",
-    edgeVoice: "en-US-AnaNeural",
-    ffmpegFilter: "asetrate=44100*1.3,aresample=44100",
-  },
+  // ── FUNNY EFFECTS (Clean) ──
+  { name: "chipmunk", label: "Chipmunk (Cute Speedup)", lang: "en-US", category: "funny", emoji: "🐹", edgeVoice: "en-US-AnaNeural", ffmpegFilter: "atempo=1.2" },
+  { name: "echo", label: "Echo (Stadium Reverb)", lang: "en-US", category: "funny", emoji: "🔊", edgeVoice: "en-US-GuyNeural", ffmpegFilter: "aecho=0.8:0.6:300:0.3" },
 ];
 
 const CUTE_VOICES = VOICES.filter((v) => v.category === "cute");
-const HINGLISH_VOICES = VOICES.filter((v) => v.category === "hinglish" || v.category === "cute");
+const HINGLISH_VOICES = VOICES.filter((v) => v.category === "hinglish");
 const HORNY_VOICES = VOICES.filter((v) => v.category === "horny");
 const MALE_VOICES = VOICES.filter((v) => v.category === "male");
 const FUNNY_VOICES = VOICES.filter((v) => v.category === "funny");
@@ -141,16 +76,18 @@ export function getRandomVoice(category?: string): VoiceDef {
     if (match) return match;
   }
 
+  // Default distribution: heavily prioritize natural Hindi/Hinglish
   const rand = Math.random();
-  if (rand < 0.40) return CUTE_VOICES[Math.floor(Math.random() * CUTE_VOICES.length)];
   if (rand < 0.60) return HINGLISH_VOICES[Math.floor(Math.random() * HINGLISH_VOICES.length)];
-  if (rand < 0.75) return HORNY_VOICES[Math.floor(Math.random() * HORNY_VOICES.length)];
-  if (rand < 0.85) return MALE_VOICES[Math.floor(Math.random() * MALE_VOICES.length)];
-  return FUNNY_VOICES[Math.floor(Math.random() * FUNNY_VOICES.length)];
+  if (rand < 0.80) return CUTE_VOICES[Math.floor(Math.random() * CUTE_VOICES.length)];
+  return MALE_VOICES[Math.floor(Math.random() * MALE_VOICES.length)];
 }
 
 export function findVoice(name: string): VoiceDef | undefined {
-  return VOICES.find((v) => v.name === name.toLowerCase());
+  const q = name.toLowerCase().trim();
+  if (q === "hindi" || q === "female" || q === "desi") return findVoice("swara");
+  if (q === "boy" || q === "ladka") return findVoice("madhur");
+  return VOICES.find((v) => v.name === q);
 }
 
 export function listVoices(): VoiceInfo[] {
@@ -160,6 +97,69 @@ export function listVoices(): VoiceInfo[] {
     emoji: v.emoji,
     category: v.category,
   }));
+}
+
+/**
+ * Fast transliteration from Roman Hinglish to Devanagari script.
+ * When Neural Hindi models receive Devanagari script, they sound 100% human,
+ * emotional, and fluent with zero robotic glitches!
+ */
+export async function toDevanagariIfHinglish(text: string): Promise<string> {
+  // If already Devanagari, keep directly
+  if (/[\u0900-\u097F]/.test(text)) return text;
+
+  // Check if text has common Hinglish / Hindi words
+  const isHinglish = /\b(bhai|kya|nahi|hoga|karein|bolo|sun|haan|yaar|kaise|achha|theek|kuch|tera|mera|hum|aap|tu|chal|aaj|raha|rahi|wala|wali|mat|dekh|baat|kaun|kab|kyu|kyun|ab|suno|bol|karle|karo|arre|arey|oye|namaste|shukriya|alvida|pyaar|ishq|dosti|maza|paas|dil|jaan)\b/i.test(text);
+  if (!isHinglish) return text;
+
+  const groqKey = GROQ_API_KEY || GROQ_API_KEY_BACKUP;
+  if (!groqKey) return text;
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 1200);
+    const res = await fetch(GROQ_API_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${groqKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "qwen/qwen3.8-27b",
+        messages: [
+          {
+            role: "system",
+            content: "Convert Roman script Hindi/Hinglish to natural conversational Devanagari script for realistic Text-To-Speech with correct punctuation (?, !). Output ONLY the Devanagari sentence. No quotes, no intro.",
+          },
+          { role: "user", content: text },
+        ],
+        temperature: 0.1,
+        max_tokens: 150,
+      }),
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timeout));
+
+    if (res.ok) {
+      const data = await res.json();
+      const content = data.choices?.[0]?.message?.content?.trim();
+      if (content && content.length > 0) return content;
+    }
+  } catch {}
+
+  return text;
+}
+
+async function fetchGoogleTts(text: string, lang = "hi"): Promise<Buffer> {
+  const query = encodeURIComponent(text);
+  const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${query}&tl=${lang}&client=tw-ob`;
+  const res = await fetch(url, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      Referer: "https://translate.google.com/",
+    },
+  });
+  if (!res.ok) throw new Error(`Google TTS failed: ${res.status}`);
+  return Buffer.from(await res.arrayBuffer());
 }
 
 async function fetchEdgeTts(text: string, voiceName: string): Promise<Buffer> {
@@ -178,11 +178,32 @@ export async function generateVoice(text: string, voiceName?: string): Promise<B
       voice = getRandomVoice(voiceName.toLowerCase());
     }
   } else {
-    voice = getRandomVoice();
+    // If text looks like Hindi/Hinglish, pick Swara
+    const isHinglish = /\b(bhai|kya|nahi|hoga|karein|bolo|sun|haan|yaar|kaise|achha|theek|kuch|tera|mera|hum|aap|tu)\b/i.test(text) || /[\u0900-\u097F]/.test(text);
+    voice = isHinglish ? findVoice("swara")! : findVoice("neerja")!;
   }
 
-  const edgeVoiceName = voice.edgeVoice || "en-US-JennyNeural";
-  const audioBuffer = await fetchEdgeTts(text, edgeVoiceName);
+  // 1. If Google voice requested
+  if (voice.name === "google") {
+    const devanagari = await toDevanagariIfHinglish(text);
+    const audio = await fetchGoogleTts(devanagari, "hi");
+    return convertToOggOpus(audio);
+  }
+
+  // 2. If Neural Hindi Voice, convert Roman Hinglish -> Devanagari for 100% human-quality speech
+  let processedText = text;
+  if (voice.lang === "hi-IN") {
+    processedText = await toDevanagariIfHinglish(text);
+  }
+
+  const edgeVoiceName = voice.edgeVoice || "hi-IN-SwaraNeural";
+  let audioBuffer: Buffer;
+  try {
+    audioBuffer = await fetchEdgeTts(processedText, edgeVoiceName);
+  } catch (err: any) {
+    console.warn(`[TTS] EdgeTTS failed for ${edgeVoiceName}: ${err.message}. Falling back to Google TTS.`);
+    audioBuffer = await fetchGoogleTts(processedText, "hi");
+  }
 
   if (!voice.ffmpegFilter) {
     return convertToOggOpus(audioBuffer);
@@ -209,7 +230,7 @@ function convertToOggOpus(inputBuffer: Buffer): Promise<Buffer> {
       "-y",
       "-i", inputPath,
       "-c:a", "libopus",
-      "-b:a", "32k",
+      "-b:a", "48k",
       "-ar", "24000",
       "-ac", "1",
       outputPath,
@@ -228,10 +249,10 @@ function convertToOggOpus(inputBuffer: Buffer): Promise<Buffer> {
           return;
         }
         const outputBuffer = fs.readFileSync(outputPath);
-        try { if (fs.existsSync(outputPath)) fs.unlinkSync(outputPath); } catch {}
+        try { fs.unlinkSync(outputPath); } catch {}
         resolve(outputBuffer);
-      } catch (err: any) {
-        reject(err);
+      } catch (e) {
+        reject(e);
       }
     });
   });
@@ -240,40 +261,35 @@ function convertToOggOpus(inputBuffer: Buffer): Promise<Buffer> {
 function applyFfmpegEffect(inputBuffer: Buffer, filter: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     if (!resolvedFfmpegPath) {
-      reject(new Error("FFMPEG_BINARY_NOT_FOUND"));
+      resolve(inputBuffer);
       return;
     }
 
     const randId = Math.floor(Math.random() * 1000000);
-    const inputPath = join(tmpdir(), `fx_in_${Date.now()}_${randId}.mp3`);
-    const outputPath = join(tmpdir(), `fx_out_${Date.now()}_${randId}.mp3`);
+    const inputPath = join(tmpdir(), `effect_in_${Date.now()}_${randId}.mp3`);
+    const outputPath = join(tmpdir(), `effect_out_${Date.now()}_${randId}.mp3`);
 
     fs.writeFileSync(inputPath, inputBuffer);
 
-    const args = [
-      "-y",
-      "-i", inputPath,
-      "-af", filter,
-      outputPath,
-    ];
+    const args = ["-y", "-i", inputPath, "-af", filter, outputPath];
 
-    execFile(resolvedFfmpegPath, args, (error: any, _stdout: string, stderr: string) => {
+    execFile(resolvedFfmpegPath, args, (error: any) => {
       try { if (fs.existsSync(inputPath)) fs.unlinkSync(inputPath); } catch {}
       if (error) {
         try { if (fs.existsSync(outputPath)) fs.unlinkSync(outputPath); } catch {}
-        reject(new Error(`Effect failed: ${error.message}\n${stderr}`));
+        resolve(inputBuffer);
         return;
       }
       try {
         if (!fs.existsSync(outputPath)) {
-          reject(new Error("EFFECT_OUTPUT_FILE_MISSING"));
+          resolve(inputBuffer);
           return;
         }
         const outputBuffer = fs.readFileSync(outputPath);
-        try { if (fs.existsSync(outputPath)) fs.unlinkSync(outputPath); } catch {}
+        try { fs.unlinkSync(outputPath); } catch {}
         resolve(outputBuffer);
-      } catch (err: any) {
-        reject(err);
+      } catch {
+        resolve(inputBuffer);
       }
     });
   });
