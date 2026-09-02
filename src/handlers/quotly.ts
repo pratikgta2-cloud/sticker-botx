@@ -1,5 +1,6 @@
 import { Context, InputFile, InlineKeyboard } from "grammy";
 import { generateQuotlySticker, QuotlyMessage } from "../services/quotly-renderer.js";
+import { getCachedReply, getCachedMessage } from "../utils/reply-cache.js";
 import { BOT_TOKEN } from "../config.js";
 import { sql } from "../db/index.js";
 
@@ -752,50 +753,111 @@ export async function handleQuoteCore(ctx: Context, options: QuoteOptions = {}) 
     // Step 4: Collect Reply Information (if reply chain enabled)
     let replyInfo: any = null;
     if (includeReply) {
+      // 1. Direct Telegram reply_to_message on repliedMessage (if present)
       if (repliedMessage.reply_to_message) {
-        const p = repliedMessage.reply_to_message as any;
-        const pUser = p.from || p.sender_chat || p.chat;
-        const pUserInfo = pUser ? await buildUserInfo(ctx, pUser) : null;
-        const pText = getMessageContent(p);
-        replyInfo = {
-          name: pUserInfo?.name || pUserInfo?.first_name || "User",
-          text: pText.slice(0, 100),
-          entities: p.entities ? convertEntities(p.entities) : [],
-          chatId: ctx.chat!.id,
-          from: pUserInfo,
-        };
-      } else {
+        replyInfo = await buildReplyInfo(ctx, repliedMessage.reply_to_message);
+      }
+
+      // 2. In-memory reply cache (has raw Telegram message object for recent messages)
+      if (!replyInfo && ctx.chat?.id) {
+        const cached = getCachedReply(ctx.chat.id, repliedMessage.message_id);
+        if (cached?.replyToMessage) {
+          replyInfo = await buildReplyInfo(ctx, cached.replyToMessage);
+        } else if (cached?.replyToMsgId) {
+          const parentCached = getCachedMessage(ctx.chat.id, cached.replyToMsgId);
+          if (parentCached?.rawMessage) {
+            replyInfo = await buildReplyInfo(ctx, parentCached.rawMessage);
+          } else if (parentCached) {
+            const pUser = parentCached.from || { id: 0, first_name: parentCached.replyToName || "User" };
+            const pUserInfo = await buildUserInfo(ctx, pUser);
+            replyInfo = {
+              name: pUserInfo?.name || pUserInfo?.first_name || parentCached.replyToName || "User",
+              text: (parentCached.text || cached.replyToText || "💬 Message").slice(0, 100),
+              entities: [],
+              chatId: ctx.chat.id,
+              from: pUserInfo || { id: 0, first_name: "User", name: "User" },
+            };
+          } else if (cached.replyToText || cached.replyToName) {
+            replyInfo = {
+              name: cached.replyToName || "User",
+              text: (cached.replyToText || "💬 Message").slice(0, 100),
+              entities: [],
+              chatId: ctx.chat.id,
+              from: { id: 0, first_name: cached.replyToName || "User", name: cached.replyToName || "User" },
+            };
+          }
+        }
+      }
+
+      // 3. Telegram Bot API 7.0+ quote feature
+      if (!replyInfo) {
+        const quoteObj = (repliedMessage as any).quote;
+        if (quoteObj?.text) {
+          const qEntities = quoteObj.entities ? convertEntities(quoteObj.entities) : [];
+          replyInfo = {
+            name: "Quote",
+            text: quoteObj.text.slice(0, 100),
+            entities: qEntities,
+            chatId: ctx.chat!.id,
+            from: { id: 0, first_name: "Quote", name: "Quote" },
+          };
+        }
+      }
+
+      // 4. Database fallback: query chat_messages using accurate column names
+      if (!replyInfo) {
         try {
           const currentGroupId = ctx.chat?.id;
           const currentMsgId = repliedMessage.message_id;
           if (currentGroupId && currentMsgId) {
             const rows = await sql`
-              SELECT reply_to_msg_id, reply_to_text, reply_to_sender_id, reply_to_sender_name, reply_to_sender_username,
-                     reply_to_sender_photo, username, first_name, last_name, user_photo
+              SELECT reply_to_msg_id, reply_to_name, reply_to
               FROM chat_messages
-              WHERE chat_id = ${currentGroupId} AND message_id = ${currentMsgId}
+              WHERE group_id = ${currentGroupId} AND telegram_msg_id = ${currentMsgId}
               LIMIT 1
             `;
 
-            if (rows.length > 0 && rows[0].reply_to_msg_id) {
+            if (rows.length > 0 && (rows[0].reply_to_msg_id || rows[0].reply_to || rows[0].reply_to_name)) {
               const r = rows[0];
-              const pName = r.reply_to_sender_name || (r.reply_to_sender_username ? `@${r.reply_to_sender_username}` : "User");
-              let pPhoto: any = undefined;
-              if (r.reply_to_sender_photo) {
-                pPhoto = { base64: r.reply_to_sender_photo };
+              const parentMsgId = r.reply_to_msg_id ? Number(r.reply_to_msg_id) : null;
+
+              let pName = r.reply_to_name || "User";
+              let pText = r.reply_to || "💬 Message";
+              let pUserId = 0;
+              let pUsername = "";
+              let pUserInfo: any = null;
+
+              if (parentMsgId) {
+                const parentRows = await sql`
+                  SELECT user_id, username, first_name, message, photo_file_id, sticker_file_id
+                  FROM chat_messages
+                  WHERE group_id = ${currentGroupId} AND telegram_msg_id = ${parentMsgId}
+                  LIMIT 1
+                `;
+
+                if (parentRows.length > 0) {
+                  const pr = parentRows[0];
+                  pUserId = Number(pr.user_id || 0);
+                  pUsername = pr.username || "";
+                  pName = pr.first_name || (pr.username ? `@${pr.username}` : pName);
+                  pText = pr.message || pText;
+                }
+              }
+
+              if (pUserId > 0) {
+                pUserInfo = await buildUserInfo(ctx, { id: pUserId, first_name: pName, username: pUsername });
               }
 
               replyInfo = {
-                id: Number(r.reply_to_msg_id),
-                text: (r.reply_to_text || "💬 Message").slice(0, 100),
-                name: pName,
+                name: pUserInfo?.name || pName,
+                text: (pText || "💬 Message").slice(0, 100),
+                entities: [],
                 chatId: currentGroupId,
-                from: {
-                  id: Number(r.reply_to_sender_id || 0),
+                from: pUserInfo || {
+                  id: pUserId,
                   first_name: pName,
-                  username: r.reply_to_sender_username || "",
+                  username: pUsername,
                   name: pName,
-                  photo: pPhoto,
                 },
               };
             }

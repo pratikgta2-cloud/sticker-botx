@@ -424,9 +424,14 @@ export async function generateQuotlyImage(
     if (msg.replyContext) {
       replyH = (44 * scale);
       h += replyH + (8 * scale);
+      mctx.font = `bold ${replyFontSize}px ${fontStack}`;
+      const raw = measureSegmentedWidth(mctx, msg.replyContext.author, replyFontSize) + (24 * scale);
       mctx.font = `${replyFontSize}px ${fontStack}`;
-      const rw = measureSegmentedWidth(mctx, msg.replyContext.text, replyFontSize) + (20 * scale);
-      if (rw > maxLineWidth) maxLineWidth = rw;
+      let previewText = msg.replyContext.text;
+      if (previewText.length > 50) previewText = previewText.substring(0, 50) + "...";
+      const rw = measureSegmentedWidth(mctx, previewText, replyFontSize) + (24 * scale);
+      const replyMaxW = Math.max(raw, rw);
+      if (replyMaxW > maxLineWidth) maxLineWidth = replyMaxW;
     }
 
     // Text Wrapping
@@ -589,7 +594,7 @@ export async function generateQuotlyImage(
 
       ctx.font = `${replyFontSize}px ${fontStack}`;
       let rText = msg.replyContext.text;
-      if (rText.length > 35) rText = rText.substring(0, 35) + "...";
+      if (rText.length > 50) rText = rText.substring(0, 50) + "...";
       drawSegmentedLine(ctx, rText, bubbleX + padX + (10 * scale), replyY + (32 * scale), replyFontSize, theme.isLight ? "rgba(15, 23, 42, 0.85)" : "rgba(255, 255, 255, 0.85)");
 
       drawY += item.replyH + (8 * scale);

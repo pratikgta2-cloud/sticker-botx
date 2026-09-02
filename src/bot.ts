@@ -5,6 +5,7 @@ import { BOT_TOKEN, OWNER_ID, isOwner } from "./config.js";
 export const currentContextStore = new AsyncLocalStorage<Context>();
 import { initDB, getUser, setLastImage, upsertUser, saveCommandLog, getBotState, setBotState, resetDailyCounts, logBotSentMessage, getBotSentMessages, removeBotSentMessagesFromDb, getBotMessageIdsFromChatMessages, removeBotMessagesFromChatMessages, logChatMessage, getGroupSettings, setGroupSetting } from "./db/index.js";
 import { chatHistoryMiddleware } from "./services/chat-history.js";
+import { rememberMessage } from "./utils/reply-cache.js";
 import { getCachedImage, setCachedImage } from "./services/image-cache.js";
 import { startHandler, menuHandler, getLatestUpdatesMessage } from "./handlers/start.js";
 import { genHandler } from "./handlers/gen.js";
@@ -263,6 +264,10 @@ bot.use(async (ctx, next) => {
       ? `DM: ${firstName}`
       : (ctx.chat?.title || "Group Chat");
 
+    if (chatId) {
+      rememberMessage(chatId, msg);
+    }
+
     let text = msg.text || msg.caption || "";
     if (!text) {
       if (msg.sticker) {
@@ -295,9 +300,24 @@ bot.use(async (ctx, next) => {
       }
     }
 
-    const replyTo = msg.reply_to_message?.text
-      ? msg.reply_to_message.text.slice(0, 50)
-      : msg.reply_to_message?.message_id?.toString();
+    const replyToMsg = msg.reply_to_message;
+    let replyTo = replyToMsg?.text
+      ? replyToMsg.text.slice(0, 100)
+      : (replyToMsg?.caption ? replyToMsg.caption.slice(0, 100) : null);
+    if (!replyTo && replyToMsg) {
+      if (replyToMsg.photo) replyTo = "📷 Photo";
+      else if (replyToMsg.sticker) replyTo = `🎭 Sticker ${replyToMsg.sticker.emoji || ""}`.trim();
+      else if (replyToMsg.video || replyToMsg.animation) replyTo = "📹 Video";
+      else if (replyToMsg.voice) replyTo = "🎤 Voice Note";
+      else if (replyToMsg.audio) replyTo = `🎵 ${replyToMsg.audio.title || "Audio"}`;
+      else if (replyToMsg.document) replyTo = `📄 ${replyToMsg.document.file_name || "Document"}`;
+      else replyTo = "💬 Message";
+    }
+
+    const replyToSenderName = replyToMsg?.from?.first_name
+      || (replyToMsg?.from?.username ? `@${replyToMsg.from.username}` : null)
+      || replyToMsg?.sender_chat?.title
+      || null;
 
     const stickerFileId = msg.sticker ? msg.sticker.file_id : null;
     const photoFileId = (msg.photo && msg.photo.length > 0)
@@ -322,7 +342,7 @@ bot.use(async (ctx, next) => {
           null,
           msg.message_id,
           msg.reply_to_message?.message_id ?? null,
-          msg.reply_to_message?.from?.first_name ?? null
+          replyToSenderName
         ).catch(err => console.error("[MIDDLEWARE-LOG-ERR]:", JSON.stringify({
           chatId, userId, textPreview: text.slice(0, 50), error: err?.message || err
         })))
