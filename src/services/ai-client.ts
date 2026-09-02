@@ -350,7 +350,7 @@ export async function callAIPrioritized(
   messages: ChatMessage[],
   options: { temperature?: number; maxTokens?: number } = {},
   label = "AI",
-  primaryTimeoutMs = 15000
+  primaryTimeoutMs = 18000
 ): Promise<string> {
   if (primary.key && primary.key.trim() !== "") {
     const controller = new AbortController();

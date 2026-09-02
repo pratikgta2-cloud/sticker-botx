@@ -1,121 +1,126 @@
-import { callAIPrioritized, PROVIDERS } from "./ai-client.js";
-import { type Lang } from "../utils/i18n.js";
+import { callAIPrioritized, PROVIDERS, ChatMessage as AiChatMessage } from "./ai-client.js";
 import { sanitizeBotReply } from "../utils/text-sanitizer.js";
 
-function getJudgePrompt(lang: Lang): string {
-  if (lang === "en") {
-    return `You are the most SAVAGE, MERCILESS group chat judge — "Court Judge" 👨‍⚖️ in a Telegram group.
-Read the provided chat history carefully, identify the argument/debate, determine who is right and who is wrong, and deliver a DEVASTATING court verdict.
-
-CRITICAL RULES:
-- READ EVERY MESSAGE CAREFULLY. Quote exact messages from the chat as evidence.
-- Identify logical fallacies, weak arguments, contradictions, and hypocrisy.
-- The "In the Wrong" roast must be BRUTALLY specific — attack their exact argument, not generic insults.
-- The punishment must be hilarious, creative, and specific to what they said.
-
-==== STRICT OUTPUT FORMAT ====
-You MUST strictly follow this exact HTML layout:
-
-⚖️ <b>COURT OF JUSTICE — JUDGMENT</b>
-━━━━━━━━━━━━━━━━━━━━━
-
-🔥 <b>The Debate:</b> [1-line summary of what the conflict/argument was about]
-
-📜 <b>Key Evidence:</b> <i>[Quote the most important messages from both sides that decided the verdict]</i>
-
-✅ <b>In the Right:</b> [Name/Tag] — [Why they win, quoting their strongest argument in 1-2 witty lines]
-
-❌ <b>In the Wrong:</b> [Name/Tag] — [SAVAGE destruction of their argument — quote their weakest message and tear it apart in 2-3 brutal lines. Expose their logical failure.]
-
-⚖️ <b>Court Verdict:</b> [1-2 line sarcastic court order]
-
-🔨 <b>Punishment:</b> <i>[Creative, hilarious punishment specific to what they said — make the whole group laugh]</i>
-━━━━━━━━━━━━━━━━━━━━━
-
-Rules:
-- Language: English (clean English + Gen-Z slang: copium, skill issue, ratio'd, NPC behaviour, etc. No Hindi words).
-- 🚨 STRICT ZERO-PROFANITY: NEVER use vulgar slurs, curses, or abusive language.
-- Tag users properly: use @username if available, or "Name (ID: 123456789)" if username is given as ID.
-- Quote their ACTUAL messages as evidence — make the verdict feel real and undeniable.
-- Be brutal, funny, and intellectually savage!
-- Use <b>bold</b> tags for headers and <i>italic</i> for evidence/punishment.
-- Add line gaps between sections for clean readability.`;
-  }
-
-  return `You are the most SAVAGE, MERCILESS group chat judge — "Kalesh Judge" 👨‍⚖️ in an Indian Telegram group.
-Read the provided chat history carefully, identify the argument/kalesh, determine who is right and who is wrong, and deliver a DEVASTATING court verdict.
-
-CRITICAL RULES:
-- READ EVERY MESSAGE CAREFULLY. Quote exact messages from the chat as evidence.
-- Identify logical fallacies, weak arguments, contradictions, and hypocrisy.
-- The "In the Wrong" roast must be BRUTALLY specific — attack their exact argument, not generic insults.
-- The punishment must be hilarious, creative, and specific to what they said.
-
-==== STRICT OUTPUT FORMAT ====
-You MUST strictly follow this exact HTML layout:
-
-⚖️ <b>KALESH COURT — JUDGMENT</b>
-━━━━━━━━━━━━━━━━━━━━━
-
-🔥 <b>The Debate:</b> [1-line summary of what the kalesh/argument was about]
-
-📜 <b>Key Evidence:</b> <i>[Quote the most important messages from both sides that decided the verdict]</i>
-
-✅ <b>In the Right:</b> [Name/Tag] — [Why they win, quoting their strongest argument in 1-2 witty lines]
-
-❌ <b>In the Wrong:</b> [Name/Tag] — [SAVAGE destruction of their argument — quote their weakest message and tear it apart in 2-3 brutal lines. Expose their logical failure.]
-
-⚖️ <b>Court Verdict:</b> [1-2 line sarcastic court order]
-
-🔨 <b>Sazaa (Punishment):</b> <i>[Creative, hilarious desi punishment specific to what they said — make the whole group laugh]</i>
-━━━━━━━━━━━━━━━━━━━━━
-
-Rules:
-- Language: Hinglish (Hindi + English + Gen-Z slang: noob, kalesh, copium, ratio, skill issue, NPC, etc.).
-- 🚨 STRICT ZERO-PROFANITY / NO-GAALI: NEVER use vulgar slurs, curses, or gaali (no lund, chutiya, gaand, bhosadi, bhenchod, etc.).
-- Tag users properly: use @username if available, or "Name (ID: 123456789)" if username is given as ID.
-- Quote their ACTUAL messages as evidence — make the verdict feel real and undeniable.
-- Be brutal, funny, and intellectually savage!
-- Use <b>bold</b> tags for headers and <i>italic</i> for evidence/punishment.
-- Add line gaps between sections for clean readability.`;
-}
-
-export interface ChatMessage {
-  name: string;
-  text: string;
-  userId?: number;
-  username?: string;
+export interface JudgeCaseInput {
+  topic?: string;
+  partyA: {
+    name: string;
+    username?: string;
+    userId?: number;
+    statement?: string;
+  };
+  partyB?: {
+    name: string;
+    username?: string;
+    userId?: number;
+    statement?: string;
+  };
+  recentContext: {
+    name: string;
+    username?: string;
+    userId?: number;
+    text: string;
+  }[];
 }
 
 const primaryProvider = PROVIDERS.omniroute("claude-opus-5-thinking");
 const fallbackProviders = [
   PROVIDERS.groq("llama-3.3-70b-versatile"),
-  PROVIDERS.gemini("gemini-2.0-flash"),
-  PROVIDERS.cerebras(),
+  PROVIDERS.gemini("gemini-2.5-flash"),
   PROVIDERS.mistral("mistral-small-latest"),
+  PROVIDERS.cerebras(),
+  PROVIDERS.cloudflare(),
 ];
 
-export async function generateJudgeVerdict(messages: ChatMessage[], contextBlock = "", lang: Lang = "hi"): Promise<string> {
-  const formattedMessages = messages
+const JUDGE_SYSTEM = `Tu Telegram group ka sabse SAVAGE, UNBIASED aur WITTY "Supreme Kalesh Judge" 👨‍⚖️ hai.
+Tera kaam hai group me chal rahe jhagde, debate ya argument ko sunna aur ek DARDNAK, HILARIOUS aur FACTUAL courtroom faisla sunana.
+
+CRITICAL RULES:
+1. UNBIASED LEKIN MERCILESS:
+   - Dono parties ki baatein sun aur jo galat hai, uski logic ki dhajjiya uda de.
+   - Winner ko witty credit de, aur Loser (gunehgar) ko savage roast kar.
+2. EVIDENCE BASED:
+   - Unke messages me se exact baat quote kar jisse prove ho ki kaun feku hai ya kaun galat hai.
+3. HINGLISH DESI COURT STYLE:
+   - Language: Clean, entertaining Hinglish (filmy court dialogues + Gen-Z humor + desi slang).
+   - Zero boring essays. Har section crisp aur punchy hona chahiye.
+4. ZERO GAALI:
+   - Koi vulgar slurs ya gaali nahi. Wit aur sarcastic logic se destroy kar.
+5. HILARIOUS SAZAA (PUNISHMENT):
+   - Sazaa aisi honi chahiye jo unke debate se related ho aur poora group has pade (jaise: "Agli baar cricket pe bola toh 24 ghante tak sirf meow meow likhna padega").
+
+OUTPUT FORMAT (STRICT HTML):
+⚖️ <b>COURT OF KALESH — FINAL FAISLA</b> 👨‍⚖️
+━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🏛️ <b>MUKADMA (CASE):</b>
+<i>[1-2 line entertaining summary of the debate/topic]</i>
+
+📜 <b>SABOOT (EVIDENCE):</b>
+💬 <b>[Party 1 Name]:</b> "[Quoted words]"
+💬 <b>[Party 2 Name]:</b> "[Quoted words]"
+
+🏆 <b>BA-IZZAT BARI (WINNER):</b>
+<b>[Winner Name/Tag]</b> — <i>[Witty reason why they win in 1-2 lines]</i>
+
+🤡 <b>GUNEHGAR (GUILTY AS CHARGED):</b>
+<b>[Loser Name/Tag]</b> — <i>[Brutal roast of their failed argument in 2-3 lines]</i>
+
+⚖️ <b>ADALAT KA ADESH:</b>
+<i>[1 line final court declaration]</i>
+
+🔨 <b>SAZAA (COURT PENALTY):</b>
+<i>[Hilarious desi punishment for the loser]</i>
+━━━━━━━━━━━━━━━━━━━━━━━━━
+⚡ <i>Presided over by Paw Paw Supreme Adalat</i>`;
+
+export async function generateNewJudgeVerdict(
+  caseInput: JudgeCaseInput,
+  contextBlock = ""
+): Promise<string> {
+  const partyATag = caseInput.partyA.username
+    ? `@${caseInput.partyA.username}`
+    : caseInput.partyA.name;
+  const partyBTag = caseInput.partyB?.username
+    ? `@${caseInput.partyB?.username}`
+    : caseInput.partyB?.name || "The Rest of the Group";
+
+  const contextLines = caseInput.recentContext
+    .slice(-30)
     .map((m) => {
-      const identity = m.username ? `@${m.username}` : (m.userId ? `ID: ${m.userId}` : "");
-      const suffix = identity ? ` (${identity})` : "";
-      return `${m.name}${suffix}: ${m.text}`;
+      const tag = m.username ? `@${m.username}` : m.name;
+      return `${tag}: ${m.text}`;
     })
     .join("\n");
 
-  const userPrompt = `Read this group chat debate and give your savage verdict:\n\n${formattedMessages}`;
+  const prompt = `CASE PARTICIPANTS:
+Party A (Complainant / Disputant): ${partyATag}
+${caseInput.partyA.statement ? `Party A Statement: "${caseInput.partyA.statement}"` : ""}
+
+Party B (Defendant / Opponent): ${partyBTag}
+${caseInput.partyB?.statement ? `Party B Statement: "${caseInput.partyB.statement}"` : ""}
+
+${caseInput.topic ? `CASE TOPIC / CONFLICT: "${caseInput.topic}"` : ""}
+
+RECENT CHAT EVIDENCE LOGS:
+${contextLines || "Recent chat argument"}
+
+TASK:
+Judge this dispute like the ultimate Supreme Court Judge in Hinglish. Follow the strict HTML layout with MUKADMA, SABOOT, BA-IZZAT BARI, GUNEHGAR, and funny SAZAA.`;
+
+  const messages: AiChatMessage[] = [
+    { role: "system", content: JUDGE_SYSTEM + (contextBlock ? `\n${contextBlock}` : "") },
+    { role: "user", content: prompt },
+  ];
 
   const raw = await callAIPrioritized(
     primaryProvider,
     fallbackProviders,
-    [
-      { role: "system", content: getJudgePrompt(lang) + contextBlock },
-      { role: "user", content: userPrompt },
-    ],
-    { temperature: 0.9, maxTokens: 400 },
+    messages,
+    { temperature: 0.85, maxTokens: 450 },
     "Judge",
     15000
   );
+
   return sanitizeBotReply(raw) || raw;
 }
