@@ -1,0 +1,134 @@
+import {
+  GROQ_API_KEY,
+  GROQ_API_KEY_BACKUP,
+  GROQ_API_KEY_BACKUP2,
+  GROQ_API_KEY_BACKUP3,
+} from "../config.js";
+
+const GROQ_KEYS = [
+  GROQ_API_KEY,
+  GROQ_API_KEY_BACKUP,
+  GROQ_API_KEY_BACKUP2,
+  GROQ_API_KEY_BACKUP3,
+].filter(Boolean) as string[];
+
+export interface TranscribeOptions {
+  language?: string; // ISO 639-1 code like "hi", "en", "ur", "es", "fr", etc.
+  prompt?: string;
+}
+
+export interface TranscribeResult {
+  text: string;
+  language?: string;
+  duration?: number;
+}
+
+// Map common names/aliases to ISO-639-1 language codes
+const LANGUAGE_ALIASES: Record<string, string> = {
+  hindi: "hi",
+  hin: "hi",
+  hi: "hi",
+  english: "en",
+  eng: "en",
+  en: "en",
+  urdu: "ur",
+  ur: "ur",
+  spanish: "es",
+  es: "es",
+  french: "fr",
+  fr: "fr",
+  german: "de",
+  de: "de",
+  japanese: "ja",
+  ja: "ja",
+  arabic: "ar",
+  ar: "ar",
+  russian: "ru",
+  ru: "ru",
+  marathi: "mr",
+  mr: "mr",
+  punjabi: "pa",
+  pa: "pa",
+  bengali: "bn",
+  bn: "bn",
+  tamil: "ta",
+  ta: "ta",
+  telugu: "te",
+  te: "te",
+  gujarati: "gu",
+  gu: "gu",
+  italian: "it",
+  it: "it",
+  chinese: "zh",
+  zh: "zh",
+  korean: "ko",
+  ko: "ko",
+};
+
+export function resolveLanguageCode(input?: string): string | undefined {
+  if (!input) return undefined;
+  const clean = input.trim().toLowerCase();
+  return LANGUAGE_ALIASES[clean] || clean;
+}
+
+export async function transcribeAudio(
+  audioBuffer: Buffer,
+  filename = "audio.ogg",
+  options?: TranscribeOptions
+): Promise<TranscribeResult> {
+  if (!GROQ_KEYS.length) {
+    throw new Error("GROQ_API_KEY is not configured.");
+  }
+
+  let lastError: any = null;
+
+  for (let i = 0; i < GROQ_KEYS.length; i++) {
+    const key = GROQ_KEYS[i];
+    try {
+      const formData = new FormData();
+      const blob = new Blob([new Uint8Array(audioBuffer)], { type: "audio/ogg" });
+      formData.append("file", blob, filename);
+      formData.append("model", "whisper-large-v3-turbo");
+      formData.append("response_format", "verbose_json");
+
+      if (options?.language) {
+        const langCode = resolveLanguageCode(options.language);
+        if (langCode) {
+          formData.append("language", langCode);
+        }
+      }
+
+      if (options?.prompt) {
+        formData.append("prompt", options.prompt);
+      } else {
+        // Helpful prompt context for Hinglish, Hindi, and English slang
+        formData.append("prompt", "Hinglish, Hindi, conversational Indian slang, clear natural speech.");
+      }
+
+      const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${key}`,
+        },
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        throw new Error(`Groq Whisper error ${res.status}: ${errText}`);
+      }
+
+      const data = (await res.json()) as any;
+      return {
+        text: (data.text || "").trim(),
+        language: data.language || options?.language || "auto",
+        duration: data.duration ? Math.round(Number(data.duration)) : undefined,
+      };
+    } catch (err: any) {
+      console.warn(`[Whisper] Key index ${i} failed:`, err?.message || err);
+      lastError = err;
+    }
+  }
+
+  throw lastError || new Error("All Groq Whisper keys failed to transcribe audio.");
+}

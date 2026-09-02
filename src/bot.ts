@@ -51,6 +51,7 @@ import {
   vibeHandler,
 } from "./handlers/fun.js";
 import { voiceHandler, voicesHandler } from "./handlers/voice.js";
+import { transcribeHandler } from "./handlers/transcribe.js";
 import { afkHandler, handleAfkReturn, handleAfkMention } from "./handlers/afk.js";
 
 import { screenshotHandler, screenshotCallbackHandler } from "./handlers/screenshot.js";
@@ -1064,6 +1065,9 @@ bot.command("help", async (ctx) => {
     `  • <code>/genremode on|off</code> — Rotating dynamic genre chat mode\n` +
 
     `  • <code>/groupbrain</code> — Group collective personality report\n` +
+    `  • <code>/say &lt;text&gt;</code> — Convert text or replied msg to voice note (28+ voices)\n` +
+    `  • <code>/tr [lang]</code> — Transcribe voice note to text (Whisper AI)\n` +
+    `  • <code>/voices</code> — Catalog of all 28+ TTS voices & effects\n` +
     `  • <code>/remember &lt;fact&gt;</code> — Teach Paw Paw a memory about you\n` +
     `  • <code>/forget &lt;fact&gt;</code> — Delete a learned memory\n` +
     `  • <code>/memories</code> — View your active learned memories\n` +
@@ -1288,8 +1292,9 @@ bot.command(["num", "num2", "number", "whois", "hitek", "numkey", "addnumkey"], 
 
 bot.command("afk", afkHandler);
 
-bot.command("voice", voiceHandler);
+bot.command(["voice", "say", "speak", "tts"], voiceHandler);
 bot.command("voices", voicesHandler);
+bot.command(["tr", "v2t", "transcribe", "stt", "voicetotext"], transcribeHandler);
 
 bot.command(["ss", "screenshot", "webshot", "preview", "capture"], screenshotHandler);
 bot.command("write", handwritingHandler);
@@ -1676,9 +1681,117 @@ bot.on("callback_query:data", async (ctx) => {
 bot.on("inline_query", async (ctx) => {
   const query = ctx.inlineQuery.query.trim();
 
+  // Specific inline prefix: @PawPawKitten_bot say <text> or voice <text>
+  if (/^(?:say|speak|voice)\s+/i.test(query)) {
+    const textToSpeak = query.replace(/^(?:say|speak|voice)\s+/i, "").trim();
+    if (textToSpeak) {
+      await ctx.answerInlineQuery([
+        {
+          type: "article",
+          id: `inline_say_auto:${Date.now()}`,
+          title: "🗣️ Natural Voice Note",
+          description: `Speak: "${textToSpeak}"`,
+          input_message_content: {
+            message_text: `/say ${textToSpeak}`
+          }
+        },
+        {
+          type: "article",
+          id: `inline_say_swara:${Date.now()}`,
+          title: "🌸 Swara (Hindi Female Voice)",
+          description: `Speak in Swara: "${textToSpeak}"`,
+          input_message_content: {
+            message_text: `/say swara ${textToSpeak}`
+          }
+        },
+        {
+          type: "article",
+          id: `inline_say_madhur:${Date.now()}`,
+          title: "👨 Madhur (Hindi Male Voice)",
+          description: `Speak in Madhur: "${textToSpeak}"`,
+          input_message_content: {
+            message_text: `/say madhur ${textToSpeak}`
+          }
+        },
+        {
+          type: "article",
+          id: `inline_say_cute:${Date.now()}`,
+          title: "🎀 Cute Girl (Anime Voice)",
+          description: `Speak in Cute Girl: "${textToSpeak}"`,
+          input_message_content: {
+            message_text: `/say cute ${textToSpeak}`
+          }
+        },
+        {
+          type: "article",
+          id: `inline_say_sensual:${Date.now()}`,
+          title: "🫦 Sensual (Seductive Voice)",
+          description: `Speak in Sensual: "${textToSpeak}"`,
+          input_message_content: {
+            message_text: `/say sensual ${textToSpeak}`
+          }
+        }
+      ], { cache_time: 0 }).catch(() => {});
+      return;
+    }
+  }
+
+  // Specific inline prefix: @PawPawKitten_bot tr or transcribe
+  if (/^(?:tr|v2t|transcribe|stt)\b/i.test(query)) {
+    const lang = query.replace(/^(?:tr|v2t|transcribe|stt)\s*/i, "").trim();
+    await ctx.answerInlineQuery([
+      {
+        type: "article",
+        id: `inline_tr_auto:${Date.now()}`,
+        title: "🎙️ Transcribe Voice Note (Auto Language)",
+        description: "Transcribes replied voice note into text",
+        input_message_content: {
+          message_text: `/tr${lang ? " " + lang : ""}`
+        }
+      },
+      {
+        type: "article",
+        id: `inline_tr_hi:${Date.now()}`,
+        title: "🇮🇳 Transcribe in Hindi / Hinglish",
+        description: "Force Hindi transcription",
+        input_message_content: {
+          message_text: "/tr hi"
+        }
+      },
+      {
+        type: "article",
+        id: `inline_tr_en:${Date.now()}`,
+        title: "🇬🇧 Transcribe in English",
+        description: "Force English transcription",
+        input_message_content: {
+          message_text: "/tr en"
+        }
+      }
+    ], { cache_time: 0 }).catch(() => {});
+    return;
+  }
+
   // If query is empty, show default usage help for all commands
   if (!query) {
     await ctx.answerInlineQuery([
+      {
+        type: "article",
+        id: "inline_help_say",
+        title: "🗣️ Text-to-Speech Voice (/say)",
+        description: "Type: @PawPawKitten_bot say <text> for voice note",
+        input_message_content: {
+          message_text: "Use /say <text> or /say swara <text> to send voice notes! 🗣️"
+        }
+      },
+      {
+        type: "article",
+        id: "inline_help_tr",
+        title: "🎙️ Voice Note Transcriber (/tr)",
+        description: "Reply with /tr to any voice note to get instant text",
+        input_message_content: {
+          message_text: "Reply with /tr to any voice note or audio to transcribe it to text! 🎙️"
+        }
+      },
       {
         type: "article",
         id: "inline_help_gen",
@@ -2038,11 +2151,20 @@ bot.on("inline_query", async (ctx) => {
     },
     {
       type: "article",
-      id: `inline_voice:${Date.now()}`,
-      title: "🔊 Voice TTS",
+      id: `inline_say:${Date.now()}`,
+      title: "🗣️ Speak Voice Note (/say)",
       description: `Voice note for: "${query}"`,
       input_message_content: {
-        message_text: `/voice ${query}`
+        message_text: `/say ${query}`
+      }
+    },
+    {
+      type: "article",
+      id: `inline_tr:${Date.now()}`,
+      title: "🎙️ Transcribe Audio (/tr)",
+      description: `Transcribe with Whisper AI: "${query}"`,
+      input_message_content: {
+        message_text: `/tr ${query}`
       }
     },
     {
