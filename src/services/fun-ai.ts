@@ -296,11 +296,16 @@ Example 7 (User said: "gussa mat dila / dimag mat khao"):
 <i>Nakhre dikhana toh tumhara purana shauk hai sanam,</i>
 <i>Par sach kahein toh jaan se bhi zyada hamare lagte ho.</i> 🥺❤️‍🔥
 
-🚨 RULE #3 — FORMAT (STRICT HTML):
-<i>[Line 1 — Name + message connection]</i>
-<i>[Line 2 — Perfect rhyme with Line 1]</i>
-<i>[Line 3 — Romantic buildup / tension]</i>
-<i>[Line 4 — Perfect rhyme punchline] [Flirty emojis: 😉❤️‍🔥💋🫦🥀🔥😘]</i>
+🚨 RULE #3 — SHORT & CRISP LINES (MAX 4-5 LINES):
+- Total EXACTLY 4 lines (MAX 5 lines).
+- Har line CHHOTI aur CRISP ho (6 se 10 words MAX per line). Lambe boring sentences BILKUL BANNED.
+- Fast to read in 3 seconds!
+
+🚨 RULE #4 — FORMAT (STRICT HTML):
+<i>[Line 1 — Name + message twist in 6-9 words]</i>
+<i>[Line 2 — Perfect rhyme with Line 1 in 6-9 words]</i>
+<i>[Line 3 — Romantic tension in 6-9 words]</i>
+<i>[Line 4 — Perfect rhyme punchline in 6-9 words] [Flirty emojis: 😉❤️‍🔥💋🫦🥀]</i>
 
 DO NOT write explanations, prefixes, markdown asterisks, or intro text. Output ONLY the 4 HTML <i> lines.`;
 
@@ -413,8 +418,9 @@ UNKA EXACT MESSAGE: "${msgRef}"
 ${pastMsgsStr}
 ROMANTIC THEME / VIBE: ${vibe}
 
-TASK (BRUTAL CHARISMA & PERFECT RHYME):
-- ${cleanName} ke liye 4-line ki ekdum MAST, SEDUCTIVE aur 100% RHYMING Hinglish love shayari likh.
+TASK (CRISP CHARISMA & PERFECT RHYME):
+- ${cleanName} ke liye EXACTLY 4 LINES (MAX 5) ki ekdum MAST, SEDUCTIVE aur 100% RHYMING Hinglish love shayari likh.
+- Har line CHHOTI aur CRISP ho (6-10 words MAX). Zyada lambi line mat likh ki koi padh na sake.
 - Line 1 me "${cleanName}" ko address kar aur unke iss dialogue ("${msgRef}") ko seedha romance me twist kar!
 - Har line ka aakhiri word 100% natural rhyme kare (AABB ya AABA rhyming scheme — jaise baat/raat, le lo/de do, fida/ada, zamana/deewana).
 - 4 lines strictly inside <i>...</i> tags, har line ke end me flirty emojis (😉❤️‍🔥💋🫦🥀).
@@ -424,26 +430,29 @@ TASK (BRUTAL CHARISMA & PERFECT RHYME):
 ${pastMsgsStr}
 ROMANTIC THEME / VIBE: ${vibe}
 
-TASK (BRUTAL CHARISMA & PERFECT RHYME):
-- ${cleanName} ke liye 4-line ki ekdum MAST, SEDUCTIVE aur 100% RHYMING Hinglish love shayari likh.
+TASK (CRISP CHARISMA & PERFECT RHYME):
+- ${cleanName} ke liye EXACTLY 4 LINES (MAX 5) ki ekdum MAST, SEDUCTIVE aur 100% RHYMING Hinglish love shayari likh.
+- Har line CHHOTI aur CRISP ho (6-10 words MAX).
 - Line 1 me "${cleanName}" ka naam naturally aana chahiye.
-- Har line ka aakhiri word 100% natural rhyme kare (AABB ya AABA rhyming scheme — jaise baat/raat, le lo/de do, fida/ada, zamana/deewana).
+- Har line ka aakhiri word 100% natural rhyme kare (AABB ya AABA rhyming scheme).
 - 4 lines strictly inside <i>...</i> tags, har line ke end me flirty emojis (😉❤️‍🔥💋🫦🥀).
 - Unique seed: ${randomSeed}`;
   } else if (topic) {
     prompt = `TOPIC / WHAT WAS SAID: "${topic}"
 ROMANTIC THEME / VIBE: ${vibe}
 
-TASK (BRUTAL CHARISMA & PERFECT RHYME):
-- Iss dialogue/topic ("${topic}") par 4-line ki ekdum MAST, SEDUCTIVE aur 100% RHYMING Hinglish love shayari likh.
+TASK (CRISP CHARISMA & PERFECT RHYME):
+- Iss dialogue/topic ("${topic}") par EXACTLY 4 LINES (MAX 5) ki ekdum MAST, SEDUCTIVE aur 100% RHYMING Hinglish love shayari likh.
+- Har line CHHOTI aur CRISP ho (6-10 words MAX).
 - Har line ka aakhiri word 100% natural rhyme kare (AABB ya AABA rhyming scheme).
 - 4 lines strictly inside <i>...</i> tags, har line ke end me flirty emojis (😉❤️‍🔥💋🫦🥀).
 - Unique seed: ${randomSeed}`;
   } else {
     prompt = `ROMANTIC THEME / VIBE: ${vibe}
 
-TASK (BRUTAL CHARISMA & PERFECT RHYME):
-- 4-line ki ekdum MAST, SEDUCTIVE aur 100% RHYMING Hinglish love shayari likh.
+TASK (CRISP CHARISMA & PERFECT RHYME):
+- EXACTLY 4 LINES (MAX 5) ki ekdum MAST, SEDUCTIVE aur 100% RHYMING Hinglish love shayari likh.
+- Har line CHHOTI aur CRISP ho (6-10 words MAX).
 - Har line ka aakhiri word 100% natural rhyme kare (AABB ya AABA rhyming scheme).
 - 4 lines strictly inside <i>...</i> tags, har line ke end me flirty emojis (😉❤️‍🔥💋🫦🥀).
 - Unique seed: ${randomSeed}`;
@@ -460,7 +469,7 @@ TASK (BRUTAL CHARISMA & PERFECT RHYME):
       qualityPrimaryProvider,
       qualityFallbackProviders,
       messages,
-      { temperature: 0.85, maxTokens: 400 },
+      { temperature: 0.85, maxTokens: 250 },
       "Rizz",
       15000
     );
@@ -468,12 +477,18 @@ TASK (BRUTAL CHARISMA & PERFECT RHYME):
     rawResult = await callAIWithFallback(
       qualityProviders,
       messages,
-      { temperature: 0.85, maxTokens: 400 },
+      { temperature: 0.85, maxTokens: 250 },
       "Rizz"
     );
   }
 
   let cleanResult = sanitizeBotReply(rawResult) || rawResult;
+
+  // Trim to max 4-5 lines so it never becomes a long paragraph
+  const initialLines = cleanResult.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
+  if (initialLines.length > 5) {
+    cleanResult = initialLines.slice(0, 4).join("\n");
+  }
 
   // Multi-Model Rhyme Verification & Auto-Polisher
   const lines = cleanResult.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
@@ -487,7 +502,8 @@ TASK (BRUTAL CHARISMA & PERFECT RHYME):
 ${cleanResult}
 
 CRITICAL TASK:
-Rewrite it into a 4-line HINGLISH love shayari for ${cleanName || "them"} that RHYMES WITH 100% PERFECTION (AABB or AABA scheme).
+Rewrite it into EXACTLY 4 lines HINGLISH love shayari for ${cleanName || "them"} that RHYMES WITH 100% PERFECTION (AABB or AABA scheme).
+Keep each line short and crisp (6-10 words MAX). Do NOT write long sentences.
 ${cleanName ? `Address ${cleanName} in Line 1.` : ""}
 ${msgRef ? `Directly play on their message: "${msgRef}".` : ""}
 Output ONLY the 4 lines inside <i>...</i> with flirty emojis at the end.`;
@@ -499,12 +515,16 @@ Output ONLY the 4 lines inside <i>...</i> with flirty emojis at the end.`;
           { role: "system", content: RIZZ_SYSTEM },
           { role: "user", content: polishPrompt },
         ],
-        { temperature: 0.7, maxTokens: 350 },
+        { temperature: 0.7, maxTokens: 250 },
         "RizzPolish",
         15000
       );
       if (polished && polished.trim().length > 20) {
         cleanResult = sanitizeBotReply(polished) || polished;
+        const postLines = cleanResult.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
+        if (postLines.length > 5) {
+          cleanResult = postLines.slice(0, 4).join("\n");
+        }
       }
     } catch (err) {
       console.warn("[Rizz] Polisher step skipped:", err);
