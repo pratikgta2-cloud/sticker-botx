@@ -84,6 +84,15 @@ export async function rizzHandler(ctx: Context) {
     if (ctx.message?.reply_to_message) {
       const replyMsg = ctx.message.reply_to_message;
       targetMessage = replyMsg.text || replyMsg.caption || undefined;
+      if (!targetMessage && replyMsg.sticker) {
+        targetMessage = `[Sent ${replyMsg.sticker.emoji || ""} sticker]`;
+      } else if (!targetMessage && replyMsg.photo) {
+        targetMessage = "[Shared a photo]";
+      } else if (!targetMessage && replyMsg.voice) {
+        targetMessage = "[Sent a voice note]";
+      } else if (!targetMessage && replyMsg.video) {
+        targetMessage = "[Sent a video]";
+      }
 
       if (replyMsg.from) {
         const u = replyMsg.from;
@@ -93,7 +102,8 @@ export async function rizzHandler(ctx: Context) {
       }
     } else if (rawText) {
       if (rawText.startsWith("@")) {
-        const uname = rawText.replace(/^@/, "").trim();
+        const tokens = rawText.split(/\s+/);
+        const uname = tokens[0].replace(/^@/, "").trim();
         targetName = `@${uname}`;
         try {
           const uDb = await getUserByUsername(uname);
@@ -104,7 +114,14 @@ export async function rizzHandler(ctx: Context) {
             }
           }
         } catch (e) {}
+        const extra = tokens.slice(1).join(" ").trim();
+        if (extra && !targetMessage) {
+          targetMessage = extra;
+        }
         rawText = "";
+      } else if (!targetMessage) {
+        // Direct statement passed to /rizz, e.g. "/rizz kal exam hai"
+        targetMessage = rawText;
       }
     }
 
