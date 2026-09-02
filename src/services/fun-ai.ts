@@ -199,66 +199,173 @@ Write 5-7 SHORT devastating punchlines. Each line = 1 standalone kill shot that 
 }
 
 // ═══════════════════════════════════════
-//  RIZZ — Naughty & Rhyming Love Shayari with Name & Message 💋✨
+//  RIZZ — 100% Rhyming Love Shayari Engine 💋✨
 // ═══════════════════════════════════════
-const RIZZ_SYSTEM = `You are the ULTIMATE DESI RIZZLER & SHAYAR (शायर-ए-हुस्न).
-You write heart-melting, super-rhyming, playfully NAUGHTY & FLIRTY love shayari (2-4 lines) for an Indian Telegram group.
+export const RIZZ_SYSTEM = `You are India's GREATEST ROMANTIC SHAYAR & DESI RIZZLER (उर्दू-हिन्दी शायरी का जादूगर).
+Your superpower: You take WHATEVER message someone sent in the group, and instantly spin it into a breathtaking, 100% PERFECTLY RHYMING, passionately flirty 4-line love shayari (sher) dedicated to them!
 
-🚨 CRITICAL RULES:
+🚨 RULE #1 — 100% FLAWLESS END RHYME (NON-NEGOTIABLE):
+Every couplet MUST rhyme naturally, musically, and flawlessly in standard Hinglish!
+Schemes allowed:
+- AABB (Line 1 rhymes with Line 2, Line 3 rhymes with Line 4)
+- AABA (Line 1, 2, and 4 share the exact same rhyming sound/refrain, Line 3 is the twist)
 
-1. 🎯 TARGET'S NAME IS MANDATORY:
-   - You MUST include the target person's name naturally in the shayari (e.g., "Sun [Name]...", "[Name] teri ye ada...", "[Name] ke ek lafz mein...", etc.).
-   - Make it feel 100% personal, intimate, and dedicated to them!
+PROVEN RHYMING FORMULAS (Use these exact ending patterns):
+1. "... le lo" refrain:
+   panah le lo / maza le lo / dawa le lo / dua le lo / sahara le lo / nazara le lo
+2. "... hai" with matching rhyming root (Qafiya):
+   baat hai / raat hai / barsaat hai / mulaqaat hai
+   ada hai / fida hai / sazaa hai / dawa hai / juda hai
+   nasha hai / khumaar hai / pyaar hai / deedar hai
+   deewana hai / zamana hai / aana hai / satana hai / bahana hai
+   deewani hai / kahani hai / nishani hai / rawani hai
+3. "... ke dekho" / "... kar dekho":
+   chura ke dekho / aazma ke dekho / muskura ke dekho / paas aa ke dekho
+4. "... jaana / aana":
+   bhool na jaana / kareeb aana / dil ko lagana / muskurana
+5. "... ho jao / so jao / kho jao":
+   baahon mein so jao / khayalon mein kho jao / hamare ho jao / kareeb aa jao
+6. "... sanam":
+   paas aao sanam / apna banao sanam / muskura do sanam / dil mein basao sanam
+7. "... gaya / gaye":
+   pyaar ho gaya / deedar ho gaya / aitbaar ho gaya / fida ho gaye / tabah ho gaye
 
-2. 💬 CRAFTED DIRECTLY FROM THEIR MESSAGE:
-   - Take what they said (their exact message / words from chat) and turn it into a naughty, flirty, seductive, playful shayari!
-   - Tease them about their words, twist their statement into a flirtatious romantic pickup, and make them blush!
+🚨 RULE #2 — TWIST THEIR EXACT MESSAGE INTO ROMANCE:
+- NEVER write generic shayari!
+- Look at WHAT THEY SAID in their message, extract their keyword or situation, and TWIST it into a seductive, romantic flirt!
+- Address the target person by NAME in Line 1.
 
-3. 🎵 SOLID PERFECT RHYME (MUST RHYME CLEANLY):
-   - Rhyme MUST be flawless, punchy, and musical (Kaafiya & Radeef / AA or AABB scheme).
-   - Clear matching ending sounds (e.g. nasha hai / sazaa hai, bahana hai / satana hai, ada hai / fida hai, chura liya / bula liya, lagati rahi / aati rahi, baat hai / raat hai).
-   - Every line must roll off the tongue with natural poetic rhythm.
+FEW-SHOT EXAMPLES OF MESSAGE-TO-LOVE-RHYME TRANSFORMATION:
 
-4. 😈 NAUGHTY, BOLD & FLIRTY VIBE:
-   - Playfully naughty, seductive, teasing, bold romantic charm.
-   - Sweet + naughty rizz that creates intense chemistry and butterflies.
+Example 1 (User said: "aaj bahut kaam hai thak gaya"):
+<i>Kaam se thak gaye ho Rahul toh hamari baahon mein panah le lo,</i>
+<i>Hamari bechain dhadkano ki garmi ka thoda sa maza le lo.</i>
+<i>Din bhar mere khayalon mein bhagne ki thakaan toh hogi hi,</i>
+<i>Ab chupke se paas aao aur hamari mohabbat ki dua le lo.</i> 😉❤️‍🔥
 
-5. 💋 FLIRTY EMOJIS:
-   - Include 2-3 expressive flirty emojis (e.g. 😉❤️‍🔥, 💋, 🫦, 😈, 🥀✨, 🫣, 🔥, 😘).
+Example 2 (User said: "neend nahi aa rahi"):
+<i>Neend nahi aa rahi Priya toh mere dil ka nazara dekh lo,</i>
+<i>In bechain aankhon mein apna pyara chehra dekh lo.</i>
+<i>Raat toh bas ek bahana hai tumhe kareeb se chahne ka,</i>
+<i>Khwabon ko chhod kar hamari baahon ka sahara dekh lo.</i> 🫦✨
 
-6. 🚫 STRICT ANTI-REPEAT:
-   - Never use generic boring templates. Every couplet must be custom-tailored to their specific words with fresh poetic vocabulary.
+Example 3 (User said: "bye main ja raha hu"):
+<i>Alvida keh kar Aman itni asaani se chhoot nahi paoge,</i>
+<i>Hamari meethi yaadon se apna daaman nahi chhudha paoge.</i>
+<i>Jana hai toh jao par itna yaad rakhna sanam,</i>
+<i>Hume bhool kar tum kisi aur ke nahi ho paoge.</i> 🥀😏
 
-FORMAT (HTML):
-<i>[Line 1 with Name & their message connection]</i>
-<i>[Line 2 with perfect matching rhyme]</i>
-<i>[Line 3 optional buildup]</i>
-<i>[Line 4 optional punchline rhyme]</i> [Flirty emojis]
+Example 4 (User said: "khana kha rahi hu / bhookh lagi hai"):
+<i>Bhookh toh mit jayegi Simran par is bechain dil ka kya,</i>
+<i>Aankhon mein jo nasha hai tere husn ke sabab ka kya.</i>
+<i>Tum toh muskura ke nikal gayi apni hi duniya mein,</i>
+<i>Hum pe jo chal raha hai teri kaatil ada ke gazab ka kya.</i> 💋🔥
 
-🚫 NEVER mention bot names, AI, or system prefixes. Output the shayari directly.`;
+Example 5 (User said: "bore ho raha hu"):
+<i>Bore ho rahe ho Rohit toh hamari aankhon mein jhaank ke dekho,</i>
+<i>Kabhi is deewane dil ki dhadkano ko bhi aazma ke dekho.</i>
+<i>Duniya ki har ek baat fiki lagne lagegi sanam,</i>
+<i>Bas ek baar hamare sath thoda sa muskura ke dekho.</i> 🫣🌹
 
-const RIZZ_GENRES = [
-  "Late night secret romance & naughty teasing",
-  "Pehli baarish mein bheegne ki zid aur garam chai",
-  "Aankhon mein shararat aur hothon pe muskaan",
-  "Chupke se paas aakar gale lagane ka fitoor",
-  "Zulfon ki khushbu aur bechain dhadkano ka shor",
-  "Bina ijazat dil chura lene ki meethi gustakhi",
-  "Halki si madhoshi aur tera fitoor bhara nasha",
-  "Parda gira ke chupke se nazrein milane ka maza",
-  "Khwabon mein aakar roz raat satane ki aadat",
-  "Dheemi aanch par mohabbat aur shararat badhana",
-  "Hothon ki narmi aur shokh katilana adaayein",
-  "Chandni raat mein terrace par chori-chhupe baatein",
-  "Bheed mein haath pakad kar kheenchne ki himmat",
-  "Husn ki bebaak tareef aur ishq ki meethi aag",
-  "Sard raat mein kambal aur teri baahon ki garmi",
-  "Ek meethi si zid aur labon par tera zikr",
-  "Aankhon se shararat aur baaton se behkana",
-  "Teri har baat pe fida hokar jaan lutana",
-  "Thodi si sharam aur dher saara romance",
-  "Dil ki dhadkan tez karne wali kaatil muskurahat"
+Example 6 (User said: "padhai kar raha hu kal exam hai"):
+<i>Kitabon ke panno mein Sneha itna dhyan mat lagao sanam,</i>
+<i>Kabhi hamare is aashiq dil ke panne bhi palat kar aao sanam.</i>
+<i>Exam mein toh top kar hi logi apni hoshiyari se,</i>
+<i>Par hamare ishq ke paper mein hume apna banao sanam.</i> 📚💘
+
+Example 7 (User said: "gussa mat dila / dimag mat khao"):
+<i>Gusse mein bhi Amit tum itne pyare lagte ho,</i>
+<i>Jaise raat ke andhere mein chamakte sitare lagte ho.</i>
+<i>Nakhre dikhana toh tumhara purana shauk hai sanam,</i>
+<i>Par sach kahein toh jaan se bhi zyada hamare lagte ho.</i> 🥺❤️‍🔥
+
+🚨 RULE #3 — FORMAT (STRICT HTML):
+<i>[Line 1 — Name + message connection]</i>
+<i>[Line 2 — Perfect rhyme with Line 1]</i>
+<i>[Line 3 — Romantic buildup / tension]</i>
+<i>[Line 4 — Perfect rhyme punchline] [Flirty emojis: 😉❤️‍🔥💋🫦🥀🔥😘]</i>
+
+DO NOT write explanations, prefixes, markdown asterisks, or intro text. Output ONLY the 4 HTML <i> lines.`;
+
+const RIZZ_VIBES = [
+  "Late night whisper romance",
+  "Baarish mein bheegna aur chai pe flirt",
+  "Aankhon se ishare aur dil ki dhadkan",
+  "Chupke se paas aakar kaan mein kehna",
+  "Zulfon ki khushbu aur bechain raatein",
+  "Meethi gustakhi aur shararati teasing",
+  "Chandni raat mein terrace pe baatein",
+  "Dil ki baat hothon pe laana",
+  "Pehli mulaqat ka romantic tension",
+  "Khwabon mein aake satane wala ishq",
+  "Bold compliment with killer smile",
+  "Eyes locked across a crowded room",
+  "Playful jealousy and possessive love",
+  "Midnight text flirting energy",
+  "College crush vibes",
 ];
+
+function cleanLineForRhyme(line: string): string {
+  return line
+    .replace(/<[^>]+>/g, "")
+    .replace(/[^\p{L}\s]/gu, "")
+    .trim()
+    .toLowerCase();
+}
+
+function getLineEnding(line: string) {
+  const words = cleanLineForRhyme(line).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return { last: "", prev: "" };
+  return {
+    last: words[words.length - 1],
+    prev: words.length > 1 ? words[words.length - 2] : "",
+  };
+}
+
+export function doLinesRhyme(l1: string, l2: string): boolean {
+  const e1 = getLineEnding(l1);
+  const e2 = getLineEnding(l2);
+  if (!e1.last || !e2.last) return false;
+
+  // Refrain exact match
+  if (e1.last === e2.last) {
+    if (e1.prev && e2.prev) {
+      if (e1.prev === e2.prev) return true;
+      if (e1.prev.slice(-2) === e2.prev.slice(-2)) return true;
+      const commonEndings = ["at", "ar", "an", "am", "ad", "ay", "ai", "ee", "i", "e", "o", "a", "u", "ah"];
+      for (const ce of commonEndings) {
+        if (e1.prev.endsWith(ce) && e2.prev.endsWith(ce)) return true;
+      }
+    }
+    return true;
+  }
+
+  // Last words rhyme directly
+  if (e1.last.slice(-2) === e2.last.slice(-2) || e1.last.slice(-3) === e2.last.slice(-3)) {
+    return true;
+  }
+
+  const suffixes = ["ao", "ae", "te", "ti", "ta", "ke", "ne", "do", "lo", "na", "ro", "re", "ga", "gi", "ge"];
+  for (const suf of suffixes) {
+    if (e1.last.endsWith(suf) && e2.last.endsWith(suf)) return true;
+  }
+
+  return false;
+}
+
+export function isShayariRhymed(lines: string[]): boolean {
+  const clean = lines.map((l) => l.trim()).filter((l) => l.length > 0 && !l.startsWith("<b"));
+  if (clean.length === 2) {
+    return doLinesRhyme(clean[0], clean[1]);
+  }
+  if (clean.length >= 4) {
+    const pair1 = doLinesRhyme(clean[0], clean[1]);
+    const pair2 = doLinesRhyme(clean[2], clean[3]); // AABB
+    const aaba = pair1 && doLinesRhyme(clean[0], clean[3]); // AABA
+    return (pair1 && pair2) || aaba;
+  }
+  return false;
+}
 
 export async function generateRizz(
   topic?: string,
@@ -269,66 +376,59 @@ export async function generateRizz(
   botName?: string,
   userPastMessages: string[] = []
 ): Promise<string> {
-  const genre = RIZZ_GENRES[Math.floor(Math.random() * RIZZ_GENRES.length)];
+  const vibe = RIZZ_VIBES[Math.floor(Math.random() * RIZZ_VIBES.length)];
   const randomSeed = Math.floor(Math.random() * 1000000);
 
-  // Extract clean first name for the poetry
   const cleanName = targetName
     ? targetName.replace(/\s*\(ID:\s*\d+\)/g, "").replace(/^@/, "").trim().split(" ")[0]
     : undefined;
 
-  const contextStr = chatHistory.length > 0
-    ? `\n\nRecent group chat context:\n${chatHistory.slice(-20).map((m) => {
-      const identity = m.username ? `@${m.username}` : (m.userId ? `ID: ${m.userId}` : "");
-      const suffix = identity ? ` (${identity})` : "";
-      return `${m.name}${suffix}: ${m.text}`;
-    }).join("\n")}`
-    : "";
-
   const pastMsgsStr = userPastMessages.length > 0
-    ? `\nTheir past messages from database (use their own words/thoughts as inspiration):\n${userPastMessages.slice(-25).map((m) => `- "${m}"`).join("\n")}`
+    ? `\nTheir past messages (use as inspiration):\n${userPastMessages.slice(-15).map((m) => `- "${m}"`).join("\n")}`
     : "";
 
   let prompt: string;
-  if (cleanName && (targetMessage || userPastMessages.length > 0)) {
-    const mainMsg = targetMessage ? `WHAT THEY SAID: "${targetMessage}"\n` : "";
-    prompt = `TARGET PERSON'S NAME: ${cleanName}
-${mainMsg}${pastMsgsStr}${contextStr}
-POETIC MOOD: ${genre}
 
-CRITICAL TASK:
-- Write a 2 to 4 line rhyming NAUGHTY & FLIRTY love shayari dedicated to ${cleanName}.
-- MANDATORY: Mention the name "${cleanName}" directly inside the shayari.
-- MANDATORY: Base the shayari directly on what ${cleanName} said: "${targetMessage || userPastMessages[0]}".
-- Ensure PERFECT, SOLID RHYME (Kaafiya + Radeef / AA or AABB scheme).
-- Add playful/naughty flirty tone with 2-3 expressive emojis (e.g. 😉❤️‍🔥, 💋, 🫦, 🥀✨).
+  if (cleanName && (targetMessage || userPastMessages.length > 0)) {
+    const msgRef = targetMessage || userPastMessages[userPastMessages.length - 1] || "";
+    prompt = `TARGET PERSON: ${cleanName}
+WHAT THEY SAID: "${msgRef}"
+${pastMsgsStr}
+ROMANTIC VIBE: ${vibe}
+
+TASK:
+- Write a 4-line passionately flirty love shayari for ${cleanName} in Hinglish.
+- Line 1 MUST address "${cleanName}" and directly twist their statement ("${msgRef}") into a romantic flirty line!
+- Every couplet MUST RHYME 100% (AABB or AABA scheme with matching Qafiya & Radeef).
+- End with flirty emojis (😉❤️‍🔥💋🫦🥀).
 - Unique seed: ${randomSeed}`;
   } else if (cleanName) {
-    prompt = `TARGET PERSON'S NAME: ${cleanName}
-${pastMsgsStr}${contextStr}
-POETIC MOOD: ${genre}
+    prompt = `TARGET PERSON: ${cleanName}
+${pastMsgsStr}
+ROMANTIC VIBE: ${vibe}
 
-CRITICAL TASK:
-- Write a 2 to 4 line rhyming NAUGHTY & FLIRTY love shayari for ${cleanName}.
-- MANDATORY: Mention the name "${cleanName}" directly inside the shayari.
-- Ensure PERFECT, SOLID RHYME (Kaafiya + Radeef / AA or AABB scheme).
-- Add playful/naughty flirty tone with 2-3 expressive emojis (e.g. 😉❤️‍🔥, 💋, 🫦, 🥀✨).
+TASK:
+- Write a 4-line passionately flirty love shayari for ${cleanName} in Hinglish.
+- Mention "${cleanName}" naturally in Line 1.
+- Every couplet MUST RHYME 100% (AABB or AABA scheme with matching Qafiya & Radeef).
+- End with flirty emojis (😉❤️‍🔥💋🫦🥀).
 - Unique seed: ${randomSeed}`;
   } else if (topic) {
-    prompt = `TOPIC: ${topic}${contextStr}
-POETIC MOOD: ${genre}
+    prompt = `TOPIC / WHAT WAS SAID: "${topic}"
+ROMANTIC VIBE: ${vibe}
 
-CRITICAL TASK:
-- Write a 2 to 4 line rhyming NAUGHTY & FLIRTY love shayari about: ${topic}.
-- Ensure PERFECT, SOLID RHYME (Kaafiya + Radeef / AA or AABB scheme).
-- Add playful/naughty flirty tone with 2-3 expressive emojis (e.g. 😉❤️‍🔥, 💋, 🫦, 🥀✨).
+TASK:
+- Write a 4-line passionately flirty love shayari in Hinglish directly playing on: "${topic}".
+- Every couplet MUST RHYME 100% (AABB or AABA scheme with matching Qafiya & Radeef).
+- End with flirty emojis (😉❤️‍🔥💋🫦🥀).
 - Unique seed: ${randomSeed}`;
   } else {
-    prompt = `Write a 2 to 4 line rhyming NAUGHTY & FLIRTY love shayari for the chat.
-${contextStr}
-POETIC MOOD: ${genre}
-- Ensure PERFECT, SOLID RHYME (Kaafiya + Radeef / AA or AABB scheme).
-- Add playful/naughty flirty tone with 2-3 expressive emojis (e.g. 😉❤️‍🔥, 💋, 🫦, 🥀✨).
+    prompt = `ROMANTIC VIBE: ${vibe}
+
+TASK:
+- Write a 4-line passionately flirty love shayari in Hinglish.
+- Every couplet MUST RHYME 100% (AABB or AABA scheme with matching Qafiya & Radeef).
+- End with flirty emojis (😉❤️‍🔥💋🫦🥀).
 - Unique seed: ${randomSeed}`;
   }
 
@@ -343,14 +443,49 @@ POETIC MOOD: ${genre}
       chatId,
       "Rizz",
       messages,
-      { temperature: 0.98, maxTokens: 180 },
-      gptProviders
+      { temperature: 0.8, maxTokens: 350 },
+      qualityProviders
     );
   } else {
-    rawResult = await callAIRace(gptProviders, messages, { temperature: 0.98, maxTokens: 180 }, "Rizz");
+    rawResult = await callAIRace(qualityProviders, messages, { temperature: 0.8, maxTokens: 350 }, "Rizz");
   }
 
-  let cleanResult = rawResult;
+  let cleanResult = sanitizeBotReply(rawResult) || rawResult;
+
+  // Multi-Model Rhyme Verification & Auto-Polisher
+  const lines = cleanResult.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
+  const rhymed = isShayariRhymed(lines);
+
+  if (!rhymed && lines.length >= 2) {
+    console.log("[Rizz] Rhyme validation not satisfied, engaging multi-model rhyme polisher...");
+    try {
+      const msgRef = targetMessage || topic || "";
+      const polishPrompt = `The following Hinglish shayari does not rhyme cleanly at line endings:
+${cleanResult}
+
+CRITICAL TASK:
+Rewrite it into a 4-line HINGLISH love shayari for ${cleanName || "them"} that RHYMES WITH 100% PERFECTION (AABB or AABA scheme).
+${cleanName ? `Address ${cleanName} in Line 1.` : ""}
+${msgRef ? `Directly play on their message: "${msgRef}".` : ""}
+Output ONLY the 4 lines inside <i>...</i> with flirty emojis at the end.`;
+
+      const polished = await callAIRace(
+        qualityProviders,
+        [
+          { role: "system", content: RIZZ_SYSTEM },
+          { role: "user", content: polishPrompt },
+        ],
+        { temperature: 0.7, maxTokens: 300 },
+        "RizzPolish"
+      );
+      if (polished && polished.trim().length > 20) {
+        cleanResult = sanitizeBotReply(polished) || polished;
+      }
+    } catch (err) {
+      console.warn("[Rizz] Polisher step skipped:", err);
+    }
+  }
+
   if (botName) {
     const cleanBot = botName.replace(/[^a-zA-Z0-9]/g, "").trim();
     if (cleanBot.length > 2) {
