@@ -17,7 +17,6 @@ export const BROADCAST_MESSAGE =
   `🎭 *GROUP FUN*\n` +
   `• \`/roast\` ➨ Savage AI roasts of replies/messages\n` +
   `• \`/vibe\` ➨ Run group chat vibe analysis\n` +
-  `• \`/pepe\` ➨ Paw Paw's squad review & caricature 🐱\n` +
   `• \`/commentary\` ➨ Cricket-style chat commentary\n` +
   `• \`/judge\` ➨ Settle group arguments with AI verdict\n\n` +
   `📢 *SHARE THE FUN!*\n` +

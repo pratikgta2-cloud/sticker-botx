@@ -118,16 +118,15 @@ export function chatMenuKeyboard() {
     .text("🗣️ Chat with Paw Paw", "menu:gpt")
     .text("🎭 21 Chat Modes", "menu:chatmode")
     .row()
-    .text("🗣️ Style Clone (/echo)", "menu:echo")
     .text("🧠 Group Brain (/gbrain)", "menu:groupbrain")
-    .row()
     .text("🧠 My Memories", "menu:memories")
+    .row()
     .text("💡 Teach Memory (/remember)", "menu:remember")
-    .row()
     .text("👥 Group Memory", "menu:groupmemory")
-    .text("🐾 Bot Mood (/pawmood)", "menu:pawmood")
     .row()
+    .text("🐾 Bot Mood (/pawmood)", "menu:pawmood")
     .text("🔥 Roast Someone", "menu:roast")
+    .row()
     .text("🧹 Clear Memory", "menu:clear")
     .row()
     .text("⬅️ Main Menu", "menu:back");
@@ -138,19 +137,13 @@ export function funMenuKeyboard() {
     .text("💝 Rizz", "menu:rizz")
     .text("📜 Shayari", "menu:shayari")
     .row()
-    .text("🎱 8ball", "menu:8ball")
     .text("💬 Quote Card", "menu:quote")
-    .row()
     .text("💬 Quotly Sticker (/q)", "menu:q")
-    .text("📱 Dating Bio", "menu:datingbio")
     .row()
     .text("🎯 Dare", "menu:dare")
-    .text("📖 Story", "menu:story")
-    .row()
     .text("🎤 Rap", "menu:rap")
-    .text("🌡️ Vibe Check", "menu:vibe")
     .row()
-    .text("🗣️ Style Clone (/echo)", "menu:echo")
+    .text("🌡️ Vibe Check", "menu:vibe")
     .text("🧠 Group Brain", "menu:groupbrain")
     .row()
     .text("🎲 Surprise Me", "menu:random")
@@ -183,9 +176,8 @@ export function groupMenuKeyboard() {
     .text("🧠 Group Brain", "menu:groupbrain")
     .row()
     .text("⚖️ Kalesh Judge", "menu:judge")
-    .text("🐱 Squad Review", "menu:pepe")
-    .row()
     .text("🚶 AFK", "menu:afk")
+    .row()
     .text("📊 Group Wrapped", "menu:wrap")
     .row()
     .text("⬅️ Main Menu", "menu:back");
@@ -202,7 +194,6 @@ export function voiceMenuKeyboard() {
 
 export function devtoolsMenuKeyboard() {
   return new InlineKeyboard()
-    .text("▶️ Run Code (/run)", "menu:run")
     .text("🌐 Web Screenshot (/ss)", "menu:ss")
     .row()
     .text("⬅️ Main Menu", "menu:back");
@@ -347,12 +338,6 @@ export function afterCommentaryKeyboard() {
 export function afterJudgeKeyboard() {
   return new InlineKeyboard()
     .text("⚖️ Re-Judge", "action:judge")
-    .text("🏠 Menu", "menu:back");
-}
-
-export function afterPepeKeyboard() {
-  return new InlineKeyboard()
-    .text("🐱 Again", "action:pepe")
     .text("🏠 Menu", "menu:back");
 }
 

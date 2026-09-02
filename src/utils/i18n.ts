@@ -70,7 +70,7 @@ export const CATEGORY_MESSAGES_HI: Record<string, string> = {
   fun:
     `🎮 FUN ZONE\n` +
     `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-    `Rizz, Shayari, 8Ball, Quotly cards, Dating bio, Story & Rap battle!\n\n` +
+    `Rizz, Shayari, Quotly cards, Rap battle, Dare & Vibe Check!\n\n` +
     `👇 Choose:`,
   mod:
     `🛡️ MODERATION & GROUP SHIELD\n` +
@@ -80,7 +80,7 @@ export const CATEGORY_MESSAGES_HI: Record<string, string> = {
   group:
     `📝 GROUP FUN\n` +
     `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-    `Commentary, Kalesh Judge, Squad Review, AFK & Group Wrapped!\n\n` +
+    `Commentary, Kalesh Judge, AFK & Group Wrapped!\n\n` +
     `👇 Choose:`,
   settings:
     `⚙️ SETTINGS & HELP\n` +
@@ -95,7 +95,7 @@ export const CATEGORY_MESSAGES_HI: Record<string, string> = {
   devtools:
     `💻 DEV TOOLS\n` +
     `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-    `Execute JavaScript / TypeScript code securely in chat!\n\n` +
+    `Website screenshot & live preview generator!\n\n` +
     `👇 Choose:`,
   psycho:
     `🧠 PSYCHO MODE\n` +
@@ -128,12 +128,12 @@ export const CATEGORY_MESSAGES_EN: Record<string, string> = {
   chat:
     `🗣️ AI CHAT & NEURAL BRAIN\n` +
     `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-    `21 AI personas, style cloning, continuous learning memory & group analysis!\n\n` +
+    `21 AI personas, continuous learning memory & group analysis!\n\n` +
     `👇 Choose:`,
   fun:
     `🎮 FUN ZONE\n` +
     `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-    `Rizz, Shayari, 8Ball, Quotly cards, Dating bio, Story & Rap battle!\n\n` +
+    `Rizz, Shayari, Quotly cards, Rap battle, Dare & Vibe Check!\n\n` +
     `👇 Choose:`,
   mod:
     `🛡️ MODERATION & GROUP SHIELD\n` +
@@ -143,7 +143,7 @@ export const CATEGORY_MESSAGES_EN: Record<string, string> = {
   group:
     `📝 GROUP FUN\n` +
     `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-    `Commentary, Argument Judge, Squad Review, AFK & Group Wrapped!\n\n` +
+    `Commentary, Argument Judge, AFK & Group Wrapped!\n\n` +
     `👇 Choose:`,
   settings:
     `⚙️ SETTINGS & HELP\n` +
@@ -158,7 +158,7 @@ export const CATEGORY_MESSAGES_EN: Record<string, string> = {
   devtools:
     `💻 DEV TOOLS\n` +
     `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-    `Execute JavaScript / TypeScript code securely in chat!\n\n` +
+    `Website screenshot & live preview generator!\n\n` +
     `👇 Choose:`,
   psycho:
     `🧠 PSYCHO MODE\n` +
@@ -413,11 +413,7 @@ export function getFeatureInfo(action: string, lang: Lang = "hi"): { text: strin
       hi: `📜 SHAYARI\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /shayari [type]\n\nTypes: romantic, funny, sad, savage`,
       en: `📜 SHAYARI\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /shayari [type]\n\nGenerate rhyming poetry and soulful couplets.`,
     },
-    "8ball": {
-      category: "fun",
-      hi: `🎱 MAGIC 8 BALL\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /8ball <question>\n\nSarcastic aur funny jawab!`,
-      en: `🎱 MAGIC 8 BALL\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /8ball <question>\n\nGet witty and sarcastic answers to your yes/no questions!`,
-    },
+
     quote: {
       category: "fun",
       hi: `💬 ELEGANT QUOTE CARD\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 Command: /quote <text>\n\nGlassmorphic quote card generate karo!`,
@@ -438,11 +434,7 @@ export function getFeatureInfo(action: string, lang: Lang = "hi"): { text: strin
       hi: `🎯 DARE\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /dare\n\nGroup members ke liye funny dare!`,
       en: `🎯 DARE\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /dare\n\nAssign hilarious and spicy dares to group members!`,
     },
-    story: {
-      category: "fun",
-      hi: `📖 STORY\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /story\n\nGroup chat pe based funny mini story!`,
-      en: `📖 STORY\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /story\n\nGenerate a hilarious story featuring your group members!`,
-    },
+
     rap: {
       category: "fun",
       hi: `🎤 RAP BATTLE\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /rap\n\nGroup anthem ya diss track!`,
@@ -463,16 +455,7 @@ export function getFeatureInfo(action: string, lang: Lang = "hi"): { text: strin
       hi: `⚖️ KALESH JUDGE\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /judge\n\nDebate settle karo with savage verdict!`,
       en: `⚖️ KALESH JUDGE\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /judge\n\nSettle group debates with a sarcastic court verdict!`,
     },
-    pepe: {
-      category: "group",
-      hi: `🐱 PAW PAW SQUAD REVIEW\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /pepe\n\nSquad review + AI caricature image!`,
-      en: `🐱 PAW PAW SQUAD REVIEW\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /pepe\n\nSavage squad review + AI caricature image generation!`,
-    },
-    echo: {
-      category: "chat",
-      hi: `🗣️ AI STYLE CLONE (/echo)\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /echo @username <text>\n\nTarget user ke style mein rewrite karo!`,
-      en: `🗣️ AI STYLE CLONE (/echo)\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /echo @username <text>\n\nRewrite any text in the exact chatting style of target user!`,
-    },
+
     groupbrain: {
       category: "group",
       hi: `🧠 GROUP BRAIN REPORT (/groupbrain)\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /groupbrain\n\nGroup personality profile & psychology report!`,
@@ -488,11 +471,7 @@ export function getFeatureInfo(action: string, lang: Lang = "hi"): { text: strin
       hi: `📋 LIST VOICES\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /voices\n\nAvailable voices ki list dekhein.`,
       en: `📋 LIST VOICES\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /voices\n\nBrowse all available international voice models.`,
     },
-    run: {
-      category: "devtools",
-      hi: `▶️ RUN CODE\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /run <code>\n\nJavaScript/TypeScript code run karo!`,
-      en: `▶️ RUN CODE\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /run <code>\n\nExecute JavaScript / TypeScript code securely in chat!`,
-    },
+
     psycho: {
       category: "psycho",
       hi: `🧠 AI PSYCHO PROFILE\n━━━━━━━━━━━━━━━━━━━━━\n\n📌 /psycho @user\n\nDark psychological breakdown of any user!`,
@@ -627,8 +606,6 @@ export function getHelpText(lang: Lang): string {
       `  /chatmode [mode] — Switch between 21 AI personas\n` +
       `  /chatmode on|off — Toggle auto group reply (Admin)\n` +
       `  /genremode on|off — Rotating genre chat mode\n` +
-      `  /echo @user <text> — Style clone: rewrite text in user's style\n` +
-      `  /echo_optout — Opt-out from style cloning\n` +
       `  /groupbrain — Group collective personality & psychology report\n` +
       `  /remember <fact> — Teach Paw Paw a memory about you\n` +
       `  /forget <fact> — Delete a learned memory\n` +
@@ -640,13 +617,10 @@ export function getHelpText(lang: Lang): string {
       `🎮 FUN ZONE\n` +
       `  /rizz [@user] — Smooth pickup lines\n` +
       `  /shayari [type] — AI Hindi/Urdu Shayari\n` +
-      `  /8ball <q> — Sarcastic Magic 8 Ball\n` +
       `  /quote [text] — Elegant glassmorphic quote card\n` +
       `  /q [color] [count] — Quotly Telegram message bubble\n` +
       `  /qtop /qrand /qcolor — Quotly rankings & color tools\n` +
-      `  /datingbio @user — Tinder style dating bio for user\n` +
       `  /dare — Spicy group member dares\n` +
-      `  /story — AI group crossover story\n` +
       `  /rap — Group rap battle & diss track\n` +
       `  /vibe — Group vibe check & mood meter\n` +
       `  /random — Surprise random sticker card\n\n` +
@@ -683,7 +657,6 @@ export function getHelpText(lang: Lang): string {
       `  /afk [reason] — AFK status with auto-replies\n` +
       `  /commentary — Sports style group commentary\n` +
       `  /judge — Dispute arbitrator\n` +
-      `  /pepe — Squad review & caricature rating\n` +
       `  /wrap — Spotify-style Group Wrapped card\n` +
       `  /stats — Group activity dashboard & mood telemetry\n` +
       `  /support <issue> — Open live support ticket\n\n` +
@@ -694,7 +667,7 @@ export function getHelpText(lang: Lang): string {
       `🎵 VOICE & DEV TOOLS\n` +
       `  /voice <text> — TTS voice note (28+ voices)\n` +
       `  /voices — List all 28+ TTS voices\n` +
-      `  /run <code> — Run JS/TS code securely\n\n` +
+      `  /ss <url> — Live website screenshot & preview\n\n` +
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
       `💡 Tip: Tap any category button below to explore interactive features!`
     );
@@ -737,8 +710,6 @@ export function getHelpText(lang: Lang): string {
     `  /chatmode [mode] — Switch between 21 AI personas\n` +
     `  /chatmode on|off — Toggle auto group reply (Admin)\n` +
     `  /genremode on|off — Rotating genre chat mode\n` +
-    `  /echo @user <text> — Style clone: rewrite text in user's style\n` +
-    `  /echo_optout — Opt-out from style cloning\n` +
     `  /groupbrain — Group collective personality & psychology report\n` +
     `  /remember <fact> — Teach Paw Paw a memory about you\n` +
     `  /forget <fact> — Delete a learned memory\n` +
@@ -750,13 +721,10 @@ export function getHelpText(lang: Lang): string {
     `🎮 FUN ZONE\n` +
     `  /rizz [@user] — Smooth pickup lines\n` +
     `  /shayari [type] — AI Hindi/Urdu Shayari\n` +
-    `  /8ball <q> — Sarcastic Magic 8 Ball\n` +
     `  /quote [text] — Elegant glassmorphic quote card\n` +
     `  /q [color] [count] — Quotly Telegram message bubble\n` +
     `  /qtop /qrand /qcolor — Quotly rankings & color tools\n` +
-    `  /datingbio @user — Tinder style dating bio for user\n` +
     `  /dare — Spicy group member dares\n` +
-    `  /story — AI group crossover story\n` +
     `  /rap — Group rap battle & diss track\n` +
     `  /vibe — Group vibe check & mood meter\n` +
     `  /random — Surprise random sticker card\n\n` +
@@ -793,7 +761,6 @@ export function getHelpText(lang: Lang): string {
     `  /afk [reason] — AFK status with auto-replies\n` +
     `  /commentary — Cricket/IPL style group commentary\n` +
     `  /judge — Kalesh dispute arbitrator\n` +
-    `  /pepe — Squad review & caricature rating\n` +
     `  /wrap — Spotify-style Group Wrapped card\n` +
     `  /stats — Group activity dashboard & mood telemetry\n` +
     `  /support <issue> — Open live support ticket\n\n` +
@@ -804,7 +771,7 @@ export function getHelpText(lang: Lang): string {
     `🎵 VOICE & DEV TOOLS\n` +
     `  /voice <text> — TTS voice note (28+ voices)\n` +
     `  /voices — List all 28+ TTS voices\n` +
-    `  /run <code> — Run JS/TS code securely\n\n` +
+    `  /ss <url> — Live website screenshot & preview\n\n` +
     `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
     `💡 Tip: Tap any category button below to explore with interactive buttons!`
   );
