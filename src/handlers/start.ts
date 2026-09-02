@@ -48,13 +48,13 @@ const CATEGORY_MESSAGES: Record<string, string> = {
   chat:
     `🗣️ AI CHAT & NEURAL BRAIN\n` +
     `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-    `21 AI personas, style cloning, continuous learning memory & group analysis!\n\n` +
+    `21 AI personas, continuous learning memory & group analysis!\n\n` +
     `👇 Choose:`,
 
   fun:
     `🎮 FUN ZONE\n` +
     `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-    `Rizz, Shayari, 8Ball, Quotly cards, Dating bio, Story & Rap battle!\n\n` +
+    `Rizz, Shayari, Quotly cards, Rap battle, Dare & Vibe Check!\n\n` +
     `👇 Choose:`,
 
   mod:
@@ -66,7 +66,7 @@ const CATEGORY_MESSAGES: Record<string, string> = {
   group:
     `📝 GROUP FUN\n` +
     `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-    `Commentary, Kalesh Judge, Squad Review, AFK & Group Wrapped!\n\n` +
+    `Commentary, Kalesh Judge, AFK & Group Wrapped!\n\n` +
     `👇 Choose:`,
 
   settings:
@@ -84,7 +84,7 @@ const CATEGORY_MESSAGES: Record<string, string> = {
   devtools:
     `💻 DEV TOOLS\n` +
     `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-    `Execute JavaScript / TypeScript code securely in chat!\n\n` +
+    `Website screenshot & live preview generator!\n\n` +
     `👇 Choose:`,
 
   psycho:
@@ -442,19 +442,7 @@ const FEATURE_INFO: Record<string, { text: string; category: string }> = {
       `💡 Hindi/Urdu + English transliteration\n` +
       `ke saath authentic shayari!`,
   },
-  "8ball": {
-    category: "fun",
-    text:
-      `🎱 MAGIC 8 BALL\n` +
-      `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-      `📌 /8ball <question>\n\n` +
-      `Example:\n` +
-      `• /8ball kya exam pass hoonga?\n` +
-      `• /8ball meri gf mujhe pyaar karti hai?\n` +
-      `• /8ball aaj match jeetenge?\n\n` +
-      `🎱 Savage + sarcastic jawab!\n` +
-      `Gaming/Bollywood references ke saath!`,
-  },
+
   quote: {
     category: "fun",
     text:
@@ -514,19 +502,7 @@ const FEATURE_INFO: Record<string, { text: string; category: string }> = {
       `😈 Doable but embarrassing!\n\n` +
       `⚠️ Groups only!`,
   },
-  story: {
-    category: "fun",
-    text:
-      `📖 STORY\n` +
-      `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-      `📌 /story\n\n` +
-      `Group members ka funny story!\n` +
-      `Based on actual chat history.\n\n` +
-      `💡 Bollywood x Gaming crossover\n` +
-      `with dramatic twists!\n\n` +
-      `🎬 5-6 line mini movie scene\n\n` +
-      `⚠️ Groups only!`,
-  },
+
   rap: {
     category: "fun",
     text:
@@ -576,28 +552,7 @@ const FEATURE_INFO: Record<string, { text: string; category: string }> = {
       `💀 Roast included\n\n` +
       `⚠️ Groups only!`,
   },
-  pepe: {
-    category: "group",
-    text:
-      `🐱 PAW PAW SQUAD REVIEW\n` +
-      `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-      `📌 /pepe\n\n` +
-      `Savage squad review + AI image!\n\n` +
-      `🏆 MVP + 🗑️ Bottom Fragger\n` +
-      `🖼️ Auto image generation\n\n` +
-      `⚠️ Groups only!`,
-  },
-  echo: {
-    category: "chat",
-    text:
-      `🗣️ AI STYLE CLONE (/echo)\n` +
-      `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-      `📌 /echo @username <text>\n\n` +
-      `Rewrite text in target user's exact writing style!\n\n` +
-      `✨ Learned slang & Hinglish tone\n` +
-      `🙅 /echo_optout to prevent style clone\n\n` +
-      `💡 Reply to any message: /echo @username`,
-  },
+
   groupbrain: {
     category: "group",
     text:
@@ -641,22 +596,6 @@ const FEATURE_INFO: Record<string, { text: string; category: string }> = {
       `/voice <name> <text> use karein.`,
   },
 
-  run: {
-    category: "devtools",
-    text:
-      `▶️ RUN CODE\n` +
-      `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-      `📌 /run <code>\n\n` +
-      `JavaScript/TypeScript code run karo!\n\n` +
-      `✨ Features:\n` +
-      `• Async/await support\n` +
-      `• console.log output\n` +
-      `• Quick execution\n\n` +
-      `Examples:\n` +
-      `• /run console.log("Hello")\n` +
-      `• /run 2+2\n` +
-      `• /run await fetch("https://api.github.com").then(r=>r.json())`,
-  },
 
   psycho: {
     category: "psycho",
@@ -972,14 +911,6 @@ const FEATURE_INFO: Record<string, { text: string; category: string }> = {
       `Clone an entire custom emoji pack into your own pack!`,
   },
 
-  datingbio: {
-    category: "fun",
-    text:
-      `📱 TINDER DATING BIO (/datingbio)\n` +
-      `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-      `📌 Command: /datingbio [@user]\n\n` +
-      `Generate a hilarious, savage Tinder dating profile bio for any group member!`,
-  },
 
   remember: {
     category: "chat",

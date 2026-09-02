@@ -1,11 +1,14 @@
-import { Context, InputFile } from "grammy";
+import { Context, InputFile, InlineKeyboard } from "grammy";
 import { generatePepeResponse } from "../services/pepe.js";
 import { generateImage, downloadImage } from "../services/image-gen.js";
 import { getChatHistoryAsync } from "../services/chat-history.js";
-import { afterPepeKeyboard } from "../utils/keyboard.js";
 import { assembleContext } from "../services/context-builder.js";
 import { runMemoryExtraction } from "../services/memory-engine.js";
 import { getLangForContext } from "../utils/i18n.js";
+
+function afterPepeKeyboard() {
+  return new InlineKeyboard().text("🏠 Menu", "menu:back");
+}
 
 const OWNER_ID = 8703900525;
 

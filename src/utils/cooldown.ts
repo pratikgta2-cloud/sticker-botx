@@ -41,14 +41,14 @@ const MEDIUM_COOLDOWN_MS = 2500;  // /txt, /emoji, /meme, /quote, /q, /rizz, /sh
 const HEAVY_COMMANDS = new Set([
   "gen", "gen1", "ani", "roast", "psycho", "expose",
   "reel", "yt", "upscale", "upscayl", "clarity", "anime",
-  "rmbg", "rmvg", "rap", "vibe", "story", "fakechat",
+  "rmbg", "rmvg", "rap", "vibe", "fakechat",
   "wanted", "faceswap", "gif", "wrap"
 ]);
 
 const MEDIUM_COMMANDS = new Set([
   "txt", "emoji", "dubu", "meme", "mmg", "mms", "mmgs", "mmf", "mmfs",
   "quote", "q", "qtop", "qrand", "rizz", "shayari",
-  "8ball", "dare", "commentary", "judge", "pepe", "voice",
+  "dare", "commentary", "judge", "voice",
   "write", "ship", "crush", "mkk", "couple", "lovequote",
   "flirt", "loveadvice", "valentine", "tnr", "kang", "clonekang",
   "shrink", "shrinkpack", "emojikang", "emojipack"
