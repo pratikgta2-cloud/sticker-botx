@@ -75,7 +75,7 @@ export async function transcribeHandler(ctx: Context) {
       let finalText = result.text.trim();
 
       // If user requested a specific target language, ensure text is translated to it
-      if (requestedLang && requestedLang !== result.language) {
+      if (requestedLang) {
         finalText = await translateText(finalText, requestedLang);
       }
 
