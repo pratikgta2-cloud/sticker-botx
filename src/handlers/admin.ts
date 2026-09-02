@@ -1,5 +1,6 @@
 import { Context, InlineKeyboard } from "grammy";
 import { getUserStats, getAllUsers, getAllGroupChats, getUserChats, getUserByUsername, setActive, saveBroadcastLog, getBroadcastRecipientsForDelete, markBroadcastLogDeleted } from "../db/index.js";
+import { callAIRace, PROVIDERS } from "../services/ai-client.js";
 
 const OWNER_ID = 8703900525;
 
@@ -34,10 +35,12 @@ export function isAdmin(userId?: number): boolean {
  */
 function getAdminKeyboard() {
   return new InlineKeyboard()
-    .text("🔄 Refresh Stats", "admin_stats")
+    .text("🪄 AI Broadcast Formatter", "admin_ai_broadcast_info")
     .text("📢 Broadcast to All", "admin_broadcast_all")
     .row()
-    .text("❓ Broadcast Help", "admin_broadcast_info")
+    .text("🔄 Refresh Stats", "admin_stats")
+    .text("❓ Help & Syntax", "admin_broadcast_info")
+    .row()
     .text("❌ Close Panel", "admin_close");
 }
 
@@ -139,54 +142,62 @@ async function sendSafeBroadcastMessage(
   }
 }
 
+interface AIDraft {
+  draftId: string;
+  originalText: string;
+  formattedText: string;
+  replyMedia?: any;
+  createdAt: number;
+}
+const aiDrafts = new Map<string, AIDraft>();
+
 /**
- * Handler for /broadcast command
+ * Uses AI to transform raw admin bullet points or announcements into a stunning, professional broadcast message.
  */
-export async function broadcastHandler(ctx: Context) {
-  const userId = ctx.from?.id;
+export async function formatBroadcastWithAI(draft: string): Promise<string> {
+  const systemPrompt = `You are a professional Telegram Broadcast Copywriter and Formatting Expert.
+The admin will provide rough lines, update notes, or an announcement.
+Transform it into a stunning, eye-catching, highly professional Telegram broadcast message:
+- Start with a bold, exciting headline with matching emojis (e.g. 🚀 *MAJOR UPDATE IS LIVE!* 🐾).
+- Organize the content cleanly with clear sections, bullet points, and neat spacing.
+- Enhance the tone to make it enthusiastic, engaging, and clear (Hinglish/English as per the input).
+- Add a compelling Call to Action (CTA) at the bottom.
+- Use Telegram Markdown styling (*bold*, _italic_, \`code\`).
+- Do NOT hallucinate fake features; stay strictly true to the admin's original points.
+- Output ONLY the formatted broadcast message. No intro, no conversational filler, no quotes.`;
 
-  if (!isAdmin(userId)) {
-    return;
-  }
+  const providers = [
+    PROVIDERS.mistral("mistral-small-latest"),
+    PROVIDERS.groq("qwen/qwen3.8-27b"),
+    PROVIDERS.gemini("gemini-2.5-flash"),
+  ];
 
-  const reply = ctx.message?.reply_to_message;
-  const rawText = ctx.message?.text || "";
+  const result = await callAIRace(
+    providers,
+    [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: draft },
+    ],
+    { temperature: 0.3, maxTokens: 500 },
+    "BroadcastAI"
+  );
 
-  // Parse broadcast mode
-  let targetMode: "all" | "groups" | "users" = "all";
-  let broadcastText = rawText.replace(/^\/broadcast(?::\w+)?\s*/i, "").trim();
+  return result.trim();
+}
 
-  const modeMatch = rawText.match(/^\/broadcast:(\w+)/i);
-  if (modeMatch) {
-    const m = modeMatch[1].toLowerCase();
-    if (m === "groups" || m === "group") targetMode = "groups";
-    else if (m === "users" || m === "user") targetMode = "users";
-    else if (m === "all") targetMode = "all";
-  } else {
-    const firstWordMatch = broadcastText.match(/^(groups|users|all):\s*(.+)/i);
-    if (firstWordMatch) {
-      targetMode = firstWordMatch[1].toLowerCase() as any;
-      broadcastText = firstWordMatch[2].trim();
-    }
-  }
-
-  if (!reply && !broadcastText) {
-    await ctx.reply(
-      `📢 *BROADCAST CONTROL PANEL*\n` +
-      `━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
-      `*Commands:*\n` +
-      `• \`/broadcast <text>\` (Send to All DMs + Groups)\n` +
-      `• \`/broadcast:groups <text>\` (Send ONLY to Groups)\n` +
-      `• \`/broadcast:users <text>\` (Send ONLY to User DMs)\n` +
-      `• \`/recall <broadcast_id>\` (Recall / Delete from all recipients)\n\n` +
-      `*Media Forwarding:*\n` +
-      `• Reply to ANY photo, video, sticker, or document with \`/broadcast [custom caption]\` to send media + text together across GC and DM!`,
-      { parse_mode: "Markdown" }
-    );
-    return;
-  }
-
-  const statusMsg = await ctx.reply("📢 Initializing broadcast...");
+/**
+ * Executes broadcast dispatch across users / groups with detailed logs and recall tracking.
+ */
+export async function executeBroadcastDispatch(
+  ctx: Context,
+  targetMode: "all" | "groups" | "users",
+  broadcastText: string,
+  reply: any = null,
+  existingStatusMsgId?: number
+): Promise<void> {
+  const statusMsg = existingStatusMsgId
+    ? { message_id: existingStatusMsgId }
+    : await ctx.reply("📢 Initializing broadcast...");
 
   try {
     const rawUsers = (targetMode === "all" || targetMode === "users") ? await getAllUsers() : [];
@@ -307,6 +318,138 @@ export async function broadcastHandler(ctx: Context) {
       `❌ Broadcast failed: ${err.message || err}`
     ).catch(() => {});
   }
+}
+
+/**
+ * Handler for /broadcast command
+ */
+export async function broadcastHandler(ctx: Context) {
+  const userId = ctx.from?.id;
+
+  if (!isAdmin(userId)) {
+    return;
+  }
+
+  const reply = ctx.message?.reply_to_message;
+  const rawText = ctx.message?.text || "";
+
+  // Check if AI formatting mode requested
+  const isAIMode =
+    /^\/(?:broadcast|bc|broadcast_ai|aibc)(?::\w+)?\s+ai\b/i.test(rawText) ||
+    /^\/(?:broadcast_ai|aibc)\b/i.test(rawText) ||
+    rawText.trim().toLowerCase() === "/broadcast ai";
+
+  if (isAIMode) {
+    let draftText = rawText
+      .replace(/^\/(?:broadcast|bc|broadcast_ai|aibc)(?::\w+)?\s*/i, "")
+      .replace(/^ai\s*/i, "")
+      .trim();
+
+    if (!draftText && (reply?.text || reply?.caption)) {
+      draftText = (reply.text || reply.caption || "").trim();
+    }
+
+    if (!draftText) {
+      await ctx.reply(
+        `🪄 <b>AI Broadcast Formatter</b> 📢\n` +
+        `━━━━━━━━━━━━━━━━━━━━━\n` +
+        `Aap kisi draft message par reply karke <code>/broadcast ai</code> likhein ya direct likhein:\n\n` +
+        `• <code>/broadcast ai &lt;aapke rough notes / announcement&gt;</code>\n` +
+        `• Ya message par reply karke: <code>/broadcast ai</code>\n\n` +
+        `<i>AI turant usko ek eye-catching, professional broadcast format me design karega aur aapko preview buttons dega!</i>`,
+        { parse_mode: "HTML", reply_parameters: { message_id: ctx.message!.message_id } }
+      );
+      return;
+    }
+
+    const waitMsg = await ctx.reply("🪄 <i>AI is designing your broadcast message...</i>", {
+      parse_mode: "HTML",
+      reply_parameters: { message_id: ctx.message!.message_id },
+    });
+
+    try {
+      const formatted = await formatBroadcastWithAI(draftText);
+      const draftId = `aidraft_${Date.now()}`;
+      aiDrafts.set(draftId, {
+        draftId,
+        originalText: draftText,
+        formattedText: formatted,
+        replyMedia: reply,
+        createdAt: Date.now(),
+      });
+
+      const previewText =
+        `🪄 *AI BROADCAST PREVIEW* 📢\n` +
+        `━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
+        `${formatted}\n\n` +
+        `━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+        `👇 *Choose where to send this broadcast:*`;
+
+      const kb = new InlineKeyboard()
+        .text("📢 Send to All (DMs + Groups)", `bc_ai_all:${draftId}`)
+        .row()
+        .text("👥 Send to Groups Only", `bc_ai_grp:${draftId}`)
+        .text("👤 Send to DMs Only", `bc_ai_usr:${draftId}`)
+        .row()
+        .text("🔄 Re-generate AI", `bc_ai_reg:${draftId}`)
+        .text("❌ Cancel", "admin_close");
+
+      try {
+        await ctx.api.editMessageText(ctx.chat!.id, waitMsg.message_id, previewText, {
+          parse_mode: "Markdown",
+          reply_markup: kb,
+        });
+      } catch {
+        await ctx.api.editMessageText(ctx.chat!.id, waitMsg.message_id, previewText, {
+          reply_markup: kb,
+        });
+      }
+    } catch (err: any) {
+      await ctx.api.editMessageText(
+        ctx.chat!.id,
+        waitMsg.message_id,
+        `❌ AI formatting error: ${err.message || err}`
+      ).catch(() => {});
+    }
+    return;
+  }
+
+  // Parse broadcast mode
+  let targetMode: "all" | "groups" | "users" = "all";
+  let broadcastText = rawText.replace(/^\/(?:broadcast|bc)(?::\w+)?\s*/i, "").trim();
+
+  const modeMatch = rawText.match(/^\/(?:broadcast|bc):(\w+)/i);
+  if (modeMatch) {
+    const m = modeMatch[1].toLowerCase();
+    if (m === "groups" || m === "group") targetMode = "groups";
+    else if (m === "users" || m === "user") targetMode = "users";
+    else if (m === "all") targetMode = "all";
+  } else {
+    const firstWordMatch = broadcastText.match(/^(groups|users|all):\s*(.+)/i);
+    if (firstWordMatch) {
+      targetMode = firstWordMatch[1].toLowerCase() as any;
+      broadcastText = firstWordMatch[2].trim();
+    }
+  }
+
+  if (!reply && !broadcastText) {
+    await ctx.reply(
+      `📢 *BROADCAST CONTROL PANEL*\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `*Commands:*\n` +
+      `• \`/broadcast <text>\` (Send to All DMs + Groups)\n` +
+      `• \`/broadcast ai <rough text>\` (✨ AI Polish & Preview)\n` +
+      `• \`/broadcast:groups <text>\` (Send ONLY to Groups)\n` +
+      `• \`/broadcast:users <text>\` (Send ONLY to User DMs)\n` +
+      `• \`/recall <broadcast_id>\` (Recall / Delete from all recipients)\n\n` +
+      `*Media Forwarding:*\n` +
+      `• Reply to ANY photo, video, sticker, or document with \`/broadcast [custom caption]\` or \`/broadcast ai\` to send media + text together across GC and DM!`,
+      { parse_mode: "Markdown" }
+    );
+    return;
+  }
+
+  await executeBroadcastDispatch(ctx, targetMode, broadcastText, reply);
 }
 
 /**
@@ -525,6 +668,82 @@ export async function adminCallbackHandler(ctx: Context) {
         await ctx.editMessageText(introMsg, { reply_markup: introKb });
       }
       await ctx.answerCallbackQuery({ text: "Broadcast Completed!" });
+    } else if (queryData === "admin_ai_broadcast_info") {
+      await ctx.reply(
+        `🪄 <b>AI Broadcast Composer Tool</b> 📢\n` +
+        `━━━━━━━━━━━━━━━━━━━━━\n` +
+        `Admin ke rough ideas ya updates ko instant professional broadcast banane ke liye:\n\n` +
+        `• <b>Command:</b> <code>/broadcast ai &lt;rough points&gt;</code>\n` +
+        `• <b>Reply Mode:</b> Kisi bhi message par reply karke <code>/broadcast ai</code> likhein\n\n` +
+        `🎯 <i>AI usko attractive headline, neat bullet points aur CTA buttons ke sath design karega, jisko aap preview karke 1-click me bhej sakte hain!</i>`,
+        { parse_mode: "HTML" }
+      );
+      await ctx.answerCallbackQuery();
+    } else if (queryData?.startsWith("bc_ai_all:")) {
+      const draftId = queryData.replace("bc_ai_all:", "");
+      const draft = aiDrafts.get(draftId);
+      if (!draft) {
+        await ctx.answerCallbackQuery({ text: "Draft expired! Please re-run /broadcast ai", show_alert: true });
+        return;
+      }
+      await ctx.answerCallbackQuery({ text: "Broadcasting to All..." });
+      await executeBroadcastDispatch(ctx, "all", draft.formattedText, draft.replyMedia, ctx.callbackQuery?.message?.message_id);
+    } else if (queryData?.startsWith("bc_ai_grp:")) {
+      const draftId = queryData.replace("bc_ai_grp:", "");
+      const draft = aiDrafts.get(draftId);
+      if (!draft) {
+        await ctx.answerCallbackQuery({ text: "Draft expired! Please re-run /broadcast ai", show_alert: true });
+        return;
+      }
+      await ctx.answerCallbackQuery({ text: "Broadcasting to Groups..." });
+      await executeBroadcastDispatch(ctx, "groups", draft.formattedText, draft.replyMedia, ctx.callbackQuery?.message?.message_id);
+    } else if (queryData?.startsWith("bc_ai_usr:")) {
+      const draftId = queryData.replace("bc_ai_usr:", "");
+      const draft = aiDrafts.get(draftId);
+      if (!draft) {
+        await ctx.answerCallbackQuery({ text: "Draft expired! Please re-run /broadcast ai", show_alert: true });
+        return;
+      }
+      await ctx.answerCallbackQuery({ text: "Broadcasting to User DMs..." });
+      await executeBroadcastDispatch(ctx, "users", draft.formattedText, draft.replyMedia, ctx.callbackQuery?.message?.message_id);
+    } else if (queryData?.startsWith("bc_ai_reg:")) {
+      const draftId = queryData.replace("bc_ai_reg:", "");
+      const draft = aiDrafts.get(draftId);
+      if (!draft) {
+        await ctx.answerCallbackQuery({ text: "Draft expired! Please re-run /broadcast ai", show_alert: true });
+        return;
+      }
+      await ctx.answerCallbackQuery({ text: "Re-generating variation with AI..." });
+      try {
+        const newFormatted = await formatBroadcastWithAI(draft.originalText);
+        draft.formattedText = newFormatted;
+        draft.createdAt = Date.now();
+        aiDrafts.set(draftId, draft);
+
+        const newPreview =
+          `🪄 *AI BROADCAST PREVIEW* 📢\n` +
+          `━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
+          `${newFormatted}\n\n` +
+          `━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+          `👇 *Choose where to send this broadcast:*`;
+
+        const kb = new InlineKeyboard()
+          .text("📢 Send to All (DMs + Groups)", `bc_ai_all:${draftId}`)
+          .row()
+          .text("👥 Send to Groups Only", `bc_ai_grp:${draftId}`)
+          .text("👤 Send to DMs Only", `bc_ai_usr:${draftId}`)
+          .row()
+          .text("🔄 Re-generate AI", `bc_ai_reg:${draftId}`)
+          .text("❌ Cancel", "admin_close");
+
+        try {
+          await ctx.editMessageText(newPreview, { parse_mode: "Markdown", reply_markup: kb });
+        } catch {
+          await ctx.editMessageText(newPreview, { reply_markup: kb });
+        }
+      } catch (e: any) {
+        await ctx.reply(`❌ Re-generation error: ${e?.message || e}`);
+      }
     } else if (queryData?.startsWith("admin_recall_")) {
       const broadcastId = queryData.replace("admin_recall_", "");
       await ctx.answerCallbackQuery({ text: "Starting recall process..." });
