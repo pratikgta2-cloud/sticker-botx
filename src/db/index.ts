@@ -750,12 +750,18 @@ export async function setGroupSetting(chatId: number, key: string, value: string
   const cached = groupSettingsCache.get(chatId);
   if (cached?.data) {
     cached.data[key] = value;
+    cached.expiresAt = Date.now() + SETTINGS_CACHE_TTL_MS;
+  } else {
+    groupSettingsCache.set(chatId, {
+      data: { chat_id: chatId, [key]: value },
+      expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS,
+    });
   }
   await writeAll(async (db) => {
     await db`
       INSERT INTO group_settings (chat_id, ${db(key)})
       VALUES (${chatId}, ${value})
-      ON CONFLICT (chat_id) DO UPDATE SET ${db(key)} = EXCLUDED.${db(key)}, updated_at = now()
+      ON CONFLICT (chat_id) DO UPDATE SET ${db(key)} = ${value}, updated_at = now()
     `;
   });
 }
