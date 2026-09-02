@@ -1287,7 +1287,7 @@ bot.command("quota", quotaHandler);
 bot.command("vercel", quotaHandler);
 bot.command("broadcast", broadcastHandler);
 bot.command(["recall", "broadcast_delete", "deletebroadcast"], recallBroadcastHandler);
-bot.command(["send", "echo"], sendHandler);
+bot.command(["sen", "send", "echo"], sendHandler);
 bot.command("wri", writeHandler);
 bot.command("check", checkHandler);
 bot.command(["num", "num2", "number", "whois", "hitek", "numkey", "addnumkey"], numHandler);
