@@ -157,11 +157,16 @@ export async function transcribeHandler(ctx: Context) {
   // CASE 4: Help Info
   // ──────────────────────────────────────────────────────────
   await ctx.reply(
-    `🌐 <b>Voice Transcriber & Language Translator</b> 🎙️\n` +
+    `🌐 <b>Voice Transcriber & AI Language Translator</b> 🎙️\n` +
     `━━━━━━━━━━━━━━━━━━━━━\n` +
-    `• <b>Voice to Text:</b> Kisi bhi Voice Note par <b>reply</b> karke <code>/tr</code> ya <code>/tr [language]</code> likhein (sirf clean text aayega).\n` +
-    `• <b>Text Translate:</b> Kisi bhi Text message par <b>reply</b> karke <code>/tr [language]</code> likhein (jaise <code>/tr hi</code> ya <code>/tr en</code>).\n` +
-    `• <b>Direct Translate:</b> <code>/tr hi Hello how are you</code>`,
+    `Kisi bhi <b>Voice Note</b> ya <b>Text message</b> par reply karein:\n\n` +
+    `• <code>/tr hi</code> — <b>Hinglish</b> (Roman script casual Hindi)\n` +
+    `• <code>/tr hin</code> — <b>Hindi</b> (Pure Devanagari script)\n` +
+    `• <code>/tr en</code> — <b>English</b> (Desi slang & idiom AI translation)\n` +
+    `• <code>/tr bhojpuri</code> — Bhojpuri translation\n` +
+    `• <code>/tr punjabi</code> — Punjabi translation\n` +
+    `• <code>/tr [language]</code> — 35+ Languages (spanish, french, japanese etc.)\n\n` +
+    `💡 <i>Voice note par reply karne se bina kisi card/header ke seedha clean text aayega!</i>`,
     {
       parse_mode: "HTML",
       reply_parameters: { message_id: msg.message_id },

@@ -4,6 +4,7 @@ import {
   GROQ_API_KEY_BACKUP2,
   GROQ_API_KEY_BACKUP3,
 } from "../config.js";
+import { callAIRace, PROVIDERS } from "./ai-client.js";
 
 const GROQ_KEYS = [
   GROQ_API_KEY,
@@ -13,7 +14,7 @@ const GROQ_KEYS = [
 ].filter(Boolean) as string[];
 
 export interface TranscribeOptions {
-  language?: string; // ISO 639-1 code like "hi", "en", "ur", "es", "fr", etc.
+  language?: string;
   prompt?: string;
 }
 
@@ -23,13 +24,15 @@ export interface TranscribeResult {
   duration?: number;
 }
 
-// Map common names/aliases to ISO-639-1 language codes
+// Map common names/aliases to language codes
 const LANGUAGE_ALIASES: Record<string, string> = {
   // Indian languages & Desi dialects
-  hindi: "hi",
-  hin: "hi",
+  hinglish: "hi",
   hi: "hi",
-  hind: "hi",
+  hin: "hin",
+  hindi: "hin",
+  shuddhhindi: "hin",
+  devanagari: "hin",
   english: "en",
   eng: "en",
   en: "en",
@@ -110,9 +113,45 @@ const LANGUAGE_ALIASES: Record<string, string> = {
   fa: "fa",
 };
 
+const LANGUAGE_FULL_NAMES: Record<string, string> = {
+  hi: "Hinglish (conversational Roman-script Hindi)",
+  hin: "Hindi (strictly in Devanagari script)",
+  en: "fluent English (translating Indian slang accurately)",
+  ur: "Urdu",
+  pa: "Punjabi",
+  bn: "Bengali",
+  mr: "Marathi",
+  gu: "Gujarati",
+  ta: "Tamil",
+  te: "Telugu",
+  kn: "Kannada",
+  ml: "Malayalam",
+  or: "Odia",
+  bho: "Bhojpuri",
+  sa: "Sanskrit",
+  as: "Assamese",
+  ne: "Nepali",
+  es: "Spanish",
+  fr: "French",
+  de: "German",
+  ja: "Japanese",
+  ru: "Russian",
+  ar: "Arabic",
+  ko: "Korean",
+  zh: "Chinese",
+  it: "Italian",
+  pt: "Portuguese",
+  tr: "Turkish",
+};
+
 export function resolveLanguageCode(input?: string): string | undefined {
   if (!input) return undefined;
   const clean = input.trim().toLowerCase();
+  // "hi" or "hinglish" -> Hinglish
+  if (clean === "hi" || clean === "hinglish") return "hi";
+  // "hin" or "hindi" -> Pure Devanagari Hindi
+  if (clean === "hin" || clean === "hindi" || clean === "shuddhhindi" || clean === "devanagari") return "hin";
+  if (clean === "en" || clean === "english" || clean === "eng" || clean === "angrezi" || clean === "angreji") return "en";
   return LANGUAGE_ALIASES[clean] || clean;
 }
 
@@ -161,15 +200,16 @@ export async function transcribeAudio(
 
       if (options?.language) {
         const langCode = resolveLanguageCode(options.language);
-        if (langCode) {
+        if (langCode && langCode !== "hi" && langCode !== "hin") {
           formData.append("language", langCode);
+        } else if (langCode === "hin") {
+          formData.append("language", "hi");
         }
       }
 
       if (options?.prompt) {
         formData.append("prompt", options.prompt);
       } else {
-        // Helpful prompt context for Hinglish, Hindi, and English slang
         formData.append("prompt", "Hinglish, Hindi, conversational Indian slang, clear natural speech.");
       }
 
@@ -202,12 +242,63 @@ export async function transcribeAudio(
 }
 
 /**
- * Instant translation to any target language using Google Translate API.
+ * Intelligent AI translation engine with fallback.
+ * - "hi" / "hinglish": Converts into natural conversational Roman-script Hinglish!
+ * - "hin" / "hindi": Converts into pure Devanagari Hindi!
+ * - "en" / "english": Converts Hinglish/Hindi slang into fluent, accurate English!
+ * - other languages: Translates into target language using AI model + Google fallback.
  */
-export async function translateText(text: string, targetLang = "hi"): Promise<string> {
-  const cleanLang = resolveLanguageCode(targetLang) || targetLang || "hi";
+export async function translateText(text: string, targetType = "hi"): Promise<string> {
+  const clean = targetType.trim().toLowerCase();
+  const langCode = resolveLanguageCode(clean) || clean;
+
+  let systemPrompt = "";
+  if (langCode === "hi") {
+    // User requested /tr hi -> Conversational Roman Hinglish!
+    systemPrompt =
+      "You are an expert Indian Hinglish translator. Translate the given text or speech into natural, conversational everyday Roman-script Hinglish (the way Indian youth chat on WhatsApp and Telegram, e.g., 'Bhai tu kidhar hai? Shaam ko milte hain'). Use Roman English alphabet ONLY. Do NOT use Devanagari script. Output ONLY the translated Hinglish sentence. No quotes, no explanations, no intro.";
+  } else if (langCode === "hin") {
+    // User requested /tr hin -> Pure Devanagari Hindi!
+    systemPrompt =
+      "You are an expert Hindi translator. Translate the given text or speech into clear, natural Hindi written strictly in Devanagari script (e.g., 'नमस्ते भाई, क्या हाल-चाल हैं?'). Output ONLY the Devanagari translation. No quotes, no explanations, no intro.";
+  } else if (langCode === "en") {
+    // User requested /tr en -> Proper AI translation with Desi slang & idiom understanding!
+    systemPrompt =
+      "You are a master translator specializing in converting Indian Hinglish, colloquial Hindi, youth slang (e.g., lafda, jugaad, footage, bakchodi, bawaal, scene, vella, mast), and regional expressions into fluent, natural English. Accurately capture the context, emotion, and meaning. Output ONLY the translated English sentence. No quotes, no explanations, no intro.";
+  } else {
+    const langName = LANGUAGE_FULL_NAMES[langCode] || langCode;
+    systemPrompt = `You are a professional translator. Translate the given text into fluent, natural ${langName}. Output ONLY the translated sentence. No quotes, no explanations, no intro.`;
+  }
+
+  // Use top AI models for fast, human-quality translation
   try {
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(cleanLang)}&dt=t&q=${encodeURIComponent(text)}`;
+    const providers = [
+      PROVIDERS.mistral("mistral-small-latest"),
+      PROVIDERS.groq("qwen/qwen3.8-27b"),
+      PROVIDERS.gemini("gemini-2.5-flash"),
+    ];
+
+    const translated = await callAIRace(
+      providers,
+      [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: text },
+      ],
+      { temperature: 0.2, maxTokens: 300 },
+      "TranslateAI"
+    );
+
+    if (translated && translated.trim().length > 0) {
+      return translated.trim();
+    }
+  } catch (err: any) {
+    console.warn("[TranslateAI] AI translation failed, falling back to Google:", err?.message || err);
+  }
+
+  // Fallback to Google Translate if all AI providers fail
+  try {
+    const googleCode = langCode === "hin" ? "hi" : (langCode === "hi" ? "hi" : (LANGUAGE_ALIASES[langCode] || langCode));
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(googleCode)}&dt=t&q=${encodeURIComponent(text)}`;
     const res = await fetch(url);
     if (res.ok) {
       const data = await res.json();
@@ -216,9 +307,7 @@ export async function translateText(text: string, targetLang = "hi"): Promise<st
         return translated.trim();
       }
     }
-  } catch (err: any) {
-    console.warn(`[Translate] Error translating text to ${cleanLang}:`, err?.message || err);
-  }
+  } catch {}
+
   return text;
 }
-
