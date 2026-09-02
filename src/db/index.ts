@@ -4,8 +4,8 @@ import { isGameText } from "../utils/game-filter.js";
 
 export const sql = postgres(DATABASE_URL, {
   ssl: "require",
-  max: 10,
-  idle_timeout: 60,
+  max: 4,
+  idle_timeout: 20,
   connect_timeout: 5,
   prepare: false,
 });

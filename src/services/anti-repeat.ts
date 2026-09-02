@@ -154,7 +154,7 @@ export async function generateAntiRepeatResponse(
 
     // If similarity is within strict bounds, accept and log
     if (maxSimilarity <= 0.55) {
-      await logBotResponse(chatId, agent, outputText);
+      void logBotResponse(chatId, agent, outputText).catch(() => {});
       return outputText;
     }
 
@@ -167,6 +167,6 @@ export async function generateAntiRepeatResponse(
 
   // Fallback: If still repetitive after max retries, return the last output anyway
   console.warn(`[Anti-Repeat] Similarity ceiling exceeded after ${maxRetries} retries. Accepting fallback result.`);
-  await logBotResponse(chatId, agent, outputText);
+  void logBotResponse(chatId, agent, outputText).catch(() => {});
   return outputText;
 }

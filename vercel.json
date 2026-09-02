@@ -4,8 +4,7 @@
   "functions": {
     "api/**/*.ts": {
       "includeFiles": "src/assets/**",
-      "maxDuration": 60,
-      "memory": 1024
+      "maxDuration": 60
     }
   },
   "crons": [

@@ -1,6 +1,12 @@
 import { Bot, InputFile, GrammyError, HttpError, InlineKeyboard, Context } from "grammy";
 import { AsyncLocalStorage } from "async_hooks";
+import sharp from "sharp";
 import { BOT_TOKEN, OWNER_ID, isOwner } from "./config.js";
+
+// Global Sharp performance & memory optimizations for serverless
+sharp.cache(false);
+sharp.concurrency(1);
+sharp.simd(true);
 
 export const currentContextStore = new AsyncLocalStorage<Context>();
 import { initDB, getUser, setLastImage, upsertUser, saveCommandLog, getBotState, setBotState, resetDailyCounts, logBotSentMessage, getBotSentMessages, removeBotSentMessagesFromDb, getBotMessageIdsFromChatMessages, removeBotMessagesFromChatMessages, logChatMessage, getGroupSettings, setGroupSetting } from "./db/index.js";
