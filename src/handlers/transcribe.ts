@@ -58,9 +58,8 @@ export async function transcribeHandler(ctx: Context) {
       const filename = `voice_${Date.now()}.${safeExt}`;
 
       const requestedLang = rawArg ? resolveLanguageCode(rawArg) : undefined;
-      const result = await transcribeAudio(audioBuffer, filename, {
-        language: requestedLang,
-      });
+      // Auto-detect spoken language with Whisper without forcing requestedLang
+      const result = await transcribeAudio(audioBuffer, filename);
 
       if (!result.text || result.text.trim().length === 0) {
         await ctx.api.editMessageText(
