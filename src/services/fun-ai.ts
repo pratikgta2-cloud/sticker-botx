@@ -409,43 +409,43 @@ export async function generateRizz(
   if (cleanName && (targetMessage || userPastMessages.length > 0)) {
     const msgRef = targetMessage || userPastMessages[userPastMessages.length - 1] || "";
     prompt = `TARGET PERSON: ${cleanName}
-WHAT THEY SAID: "${msgRef}"
+UNKA EXACT MESSAGE: "${msgRef}"
 ${pastMsgsStr}
-ROMANTIC VIBE: ${vibe}
+ROMANTIC THEME / VIBE: ${vibe}
 
-TASK:
-- Write a 4-line passionately flirty love shayari for ${cleanName} in Hinglish.
-- Line 1 MUST address "${cleanName}" and directly twist their statement ("${msgRef}") into a romantic flirty line!
-- Every couplet MUST RHYME 100% (AABB or AABA scheme with matching Qafiya & Radeef).
-- End with flirty emojis (😉❤️‍🔥💋🫦🥀).
+TASK (BRUTAL CHARISMA & PERFECT RHYME):
+- ${cleanName} ke liye 4-line ki ekdum MAST, SEDUCTIVE aur 100% RHYMING Hinglish love shayari likh.
+- Line 1 me "${cleanName}" ko address kar aur unke iss dialogue ("${msgRef}") ko seedha romance me twist kar!
+- Har line ka aakhiri word 100% natural rhyme kare (AABB ya AABA rhyming scheme — jaise baat/raat, le lo/de do, fida/ada, zamana/deewana).
+- 4 lines strictly inside <i>...</i> tags, har line ke end me flirty emojis (😉❤️‍🔥💋🫦🥀).
 - Unique seed: ${randomSeed}`;
   } else if (cleanName) {
     prompt = `TARGET PERSON: ${cleanName}
 ${pastMsgsStr}
-ROMANTIC VIBE: ${vibe}
+ROMANTIC THEME / VIBE: ${vibe}
 
-TASK:
-- Write a 4-line passionately flirty love shayari for ${cleanName} in Hinglish.
-- Mention "${cleanName}" naturally in Line 1.
-- Every couplet MUST RHYME 100% (AABB or AABA scheme with matching Qafiya & Radeef).
-- End with flirty emojis (😉❤️‍🔥💋🫦🥀).
+TASK (BRUTAL CHARISMA & PERFECT RHYME):
+- ${cleanName} ke liye 4-line ki ekdum MAST, SEDUCTIVE aur 100% RHYMING Hinglish love shayari likh.
+- Line 1 me "${cleanName}" ka naam naturally aana chahiye.
+- Har line ka aakhiri word 100% natural rhyme kare (AABB ya AABA rhyming scheme — jaise baat/raat, le lo/de do, fida/ada, zamana/deewana).
+- 4 lines strictly inside <i>...</i> tags, har line ke end me flirty emojis (😉❤️‍🔥💋🫦🥀).
 - Unique seed: ${randomSeed}`;
   } else if (topic) {
     prompt = `TOPIC / WHAT WAS SAID: "${topic}"
-ROMANTIC VIBE: ${vibe}
+ROMANTIC THEME / VIBE: ${vibe}
 
-TASK:
-- Write a 4-line passionately flirty love shayari in Hinglish directly playing on: "${topic}".
-- Every couplet MUST RHYME 100% (AABB or AABA scheme with matching Qafiya & Radeef).
-- End with flirty emojis (😉❤️‍🔥💋🫦🥀).
+TASK (BRUTAL CHARISMA & PERFECT RHYME):
+- Iss dialogue/topic ("${topic}") par 4-line ki ekdum MAST, SEDUCTIVE aur 100% RHYMING Hinglish love shayari likh.
+- Har line ka aakhiri word 100% natural rhyme kare (AABB ya AABA rhyming scheme).
+- 4 lines strictly inside <i>...</i> tags, har line ke end me flirty emojis (😉❤️‍🔥💋🫦🥀).
 - Unique seed: ${randomSeed}`;
   } else {
-    prompt = `ROMANTIC VIBE: ${vibe}
+    prompt = `ROMANTIC THEME / VIBE: ${vibe}
 
-TASK:
-- Write a 4-line passionately flirty love shayari in Hinglish.
-- Every couplet MUST RHYME 100% (AABB or AABA scheme with matching Qafiya & Radeef).
-- End with flirty emojis (😉❤️‍🔥💋🫦🥀).
+TASK (BRUTAL CHARISMA & PERFECT RHYME):
+- 4-line ki ekdum MAST, SEDUCTIVE aur 100% RHYMING Hinglish love shayari likh.
+- Har line ka aakhiri word 100% natural rhyme kare (AABB ya AABA rhyming scheme).
+- 4 lines strictly inside <i>...</i> tags, har line ke end me flirty emojis (😉❤️‍🔥💋🫦🥀).
 - Unique seed: ${randomSeed}`;
   }
 
@@ -455,16 +455,22 @@ TASK:
   ];
 
   let rawResult: string;
-  if (chatId) {
-    rawResult = await generateAntiRepeatResponse(
-      chatId,
-      "Rizz",
+  try {
+    rawResult = await callAIPrioritized(
+      qualityPrimaryProvider,
+      qualityFallbackProviders,
       messages,
-      { temperature: 0.8, maxTokens: 350 },
-      qualityProviders
+      { temperature: 0.85, maxTokens: 400 },
+      "Rizz",
+      15000
     );
-  } else {
-    rawResult = await callAIRace(qualityProviders, messages, { temperature: 0.8, maxTokens: 350 }, "Rizz");
+  } catch {
+    rawResult = await callAIWithFallback(
+      qualityProviders,
+      messages,
+      { temperature: 0.85, maxTokens: 400 },
+      "Rizz"
+    );
   }
 
   let cleanResult = sanitizeBotReply(rawResult) || rawResult;
@@ -486,14 +492,16 @@ ${cleanName ? `Address ${cleanName} in Line 1.` : ""}
 ${msgRef ? `Directly play on their message: "${msgRef}".` : ""}
 Output ONLY the 4 lines inside <i>...</i> with flirty emojis at the end.`;
 
-      const polished = await callAIRace(
-        qualityProviders,
+      const polished = await callAIPrioritized(
+        qualityPrimaryProvider,
+        qualityFallbackProviders,
         [
           { role: "system", content: RIZZ_SYSTEM },
           { role: "user", content: polishPrompt },
         ],
-        { temperature: 0.7, maxTokens: 300 },
-        "RizzPolish"
+        { temperature: 0.7, maxTokens: 350 },
+        "RizzPolish",
+        15000
       );
       if (polished && polished.trim().length > 20) {
         cleanResult = sanitizeBotReply(polished) || polished;
