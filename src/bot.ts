@@ -1304,7 +1304,7 @@ bot.command("fakechat", fakechatHandler);
 bot.command("admin", adminHandler);
 bot.command("quota", quotaHandler);
 bot.command("vercel", quotaHandler);
-bot.command("broadcast", broadcastHandler);
+bot.command(["broadcast", "bc", "broadcast_ai", "aibc"], broadcastHandler);
 bot.command(["recall", "broadcast_delete", "deletebroadcast"], recallBroadcastHandler);
 bot.command(["sen", "send", "echo"], sendHandler);
 bot.command(["fflood", "flood", "userflood", "slowuser"], ffloodHandler);
