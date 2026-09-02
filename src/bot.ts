@@ -54,6 +54,8 @@ import { voiceHandler, voicesHandler } from "./handlers/voice.js";
 import { transcribeHandler } from "./handlers/transcribe.js";
 import { afkHandler, handleAfkReturn, handleAfkMention } from "./handlers/afk.js";
 import { sendHandler } from "./handlers/send.js";
+import { ffloodHandler } from "./handlers/fflood.js";
+import { isUserFloodThrottled } from "./services/flood-control.js";
 
 import { screenshotHandler, screenshotCallbackHandler } from "./handlers/screenshot.js";
 
@@ -250,6 +252,23 @@ bot.use(async (ctx, next) => {
 bot.use(async (ctx, next) => {
   if (ctx.from) {
     upsertUser(ctx.from.id, ctx.from.username, ctx.from.first_name).catch(() => { });
+  }
+  await next();
+});
+
+// Special Owner Flood Limiter Middleware (/fflood)
+// Silently drops commands from throttled users without responding
+bot.use(async (ctx, next) => {
+  const text = ctx.message?.text || ctx.message?.caption;
+  if (text && text.startsWith("/")) {
+    const userId = ctx.from?.id;
+    if (userId && !isOwner(userId)) {
+      const throttled = await isUserFloodThrottled(userId);
+      if (throttled) {
+        // Silently drop command!
+        return;
+      }
+    }
   }
   await next();
 });
@@ -1288,6 +1307,7 @@ bot.command("vercel", quotaHandler);
 bot.command("broadcast", broadcastHandler);
 bot.command(["recall", "broadcast_delete", "deletebroadcast"], recallBroadcastHandler);
 bot.command(["sen", "send", "echo"], sendHandler);
+bot.command(["fflood", "flood", "userflood", "slowuser"], ffloodHandler);
 bot.command("wri", writeHandler);
 bot.command("check", checkHandler);
 bot.command(["num", "num2", "number", "whois", "hitek", "numkey", "addnumkey"], numHandler);
