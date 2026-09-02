@@ -25,11 +25,13 @@ import groupUpdateHandler from "./_admin/group-update.js";
 import exportSecretsHandler from "./_admin/export-secrets.js";
 import vercelQuotaHandler from "./_admin/vercel-quota.js";
 import accessKeysHandler from "./_admin/access-keys.js";
+import broadcastGenerateHandler from "./_admin/broadcast-generate.js";
 
 const routes: Record<string, (req: VercelRequest, res: VercelResponse) => any> = {
   "access-keys": accessKeysHandler,
   "ai-console": aiConsoleHandler,
   "auto-wrap": autoWrapHandler,
+  "broadcast-generate": broadcastGenerateHandler,
   "broadcast-logs": broadcastLogsHandler,
   "broadcast-trigger": broadcastTriggerHandler,
   "broadcast-delete": broadcastDeleteHandler,
