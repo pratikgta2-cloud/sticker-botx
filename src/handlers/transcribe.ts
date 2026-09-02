@@ -87,8 +87,9 @@ export async function transcribeHandler(ctx: Context) {
     const arrayBuf = await fileRes.arrayBuffer();
     const audioBuffer = Buffer.from(arrayBuf);
 
-    const ext = file.file_path.split(".").pop() || "ogg";
-    const filename = `voice_${Date.now()}.${ext}`;
+    const ext = file.file_path.split(".").pop()?.toLowerCase() || "ogg";
+    const safeExt = ext === "oga" ? "ogg" : ext;
+    const filename = `voice_${Date.now()}.${safeExt}`;
 
     const result = await transcribeAudio(audioBuffer, filename, {
       language: requestedLang,
