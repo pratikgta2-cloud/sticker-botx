@@ -48,7 +48,7 @@ const HEAVY_COMMANDS = new Set([
 const MEDIUM_COMMANDS = new Set([
   "txt", "emoji", "dubu", "meme", "mmg", "mms", "mmgs", "mmf", "mmfs",
   "quote", "q", "qtop", "qrand", "rizz", "shayari",
-  "dare", "commentary", "judge", "voice",
+  "dare", "commentary", "judge", "voice", "say", "speak", "tr", "v2t", "transcribe", "stt",
   "write", "ship", "crush", "mkk", "couple", "lovequote",
   "flirt", "loveadvice", "valentine", "tnr", "kang", "clonekang",
   "shrink", "shrinkpack", "emojikang", "emojipack"

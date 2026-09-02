@@ -56,6 +56,8 @@ export const defaultCommands = [
   { command: "fakechat", description: "Create fake chat bubble sticker between users" },
   { command: "voice", description: "Generate TTS voice note (28+ voices)" },
   { command: "voices", description: "List all available TTS voices" },
+  { command: "say", description: "🗣️ Speak text or replied message into voice note" },
+  { command: "tr", description: "🎙️ Transcribe replied voice note / audio into text" },
 
   { command: "ss", description: "🌐 Capture live website screenshot / preview (/ss <url>)" },
   { command: "num", description: "📱 Lookup mobile database records & info (/num <number>)" },
