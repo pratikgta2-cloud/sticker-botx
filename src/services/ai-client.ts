@@ -2,6 +2,7 @@ import {
   GROQ_API_KEY, GROQ_API_KEY_BACKUP, GROQ_API_KEY_BACKUP2, GROQ_API_KEY_BACKUP3,
   MISTRAL_API_KEY, CEREBRAS_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY,
   CLOUDFLARE_API_KEY, CLOUDFLARE_ACCOUNT_ID, SAMBANOVA_API_KEY,
+  OMNIROUTE_API_KEY, OMNIROUTE_BASE_URL,
 } from "../config.js";
 
 export interface AIProvider {
@@ -12,6 +13,12 @@ export interface AIProvider {
 }
 
 export const PROVIDERS = {
+  omniroute: (model = "claude-opus-5-thinking"): AIProvider => ({
+    name: "OmniRoute",
+    url: `${OMNIROUTE_BASE_URL || "https://omniroute.nubcoders.com/v1"}/chat/completions`,
+    key: OMNIROUTE_API_KEY || "sk-309ce9032024e94b-45904c-0305300e",
+    model,
+  }),
   groq: (model = "qwen/qwen3.8-27b"): AIProvider => ({
     name: "Groq",
     url: "https://api.groq.com/openai/v1/chat/completions",
@@ -159,6 +166,7 @@ async function callOpenAICompatible(
       messages,
       temperature,
       max_tokens: maxTokens,
+      stream: false,
     }),
     signal,
   });
@@ -331,3 +339,35 @@ export async function callAIWithFallback(
 
   throw new Error(`[${label}] All AI providers failed. Try again later.`);
 }
+
+/**
+ * Prioritized mode — tries primary model first (e.g. Claude Opus 5 Thinking).
+ * If primary fails or exceeds timeout, falls back to race / fallback providers.
+ */
+export async function callAIPrioritized(
+  primary: AIProvider,
+  fallbacks: AIProvider[],
+  messages: ChatMessage[],
+  options: { temperature?: number; maxTokens?: number } = {},
+  label = "AI",
+  primaryTimeoutMs = 15000
+): Promise<string> {
+  if (primary.key && primary.key.trim() !== "") {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), primaryTimeoutMs);
+    try {
+      console.log(`[${label}] Priority 1: Trying ${primary.name} (${primary.model})...`);
+      const result = await callAI(primary, messages, options, controller.signal);
+      console.log(`[${label}] 🏆 Priority 1 ${primary.name} (${primary.model}) succeeded`);
+      return result;
+    } catch (err: any) {
+      console.warn(`[${label}] Priority 1 ${primary.name} (${primary.model}) failed: ${err.message}. Falling back...`);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  // Fallback to racing or sequential fallbacks
+  return callAIRace(fallbacks, messages, options, label);
+}
+

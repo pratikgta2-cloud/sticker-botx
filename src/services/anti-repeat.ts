@@ -1,5 +1,5 @@
 import { sql } from "../db/index.js";
-import { callAIRace, callAIWithFallback, PROVIDERS, ChatMessage } from "./ai-client.js";
+import { callAIRace, callAIWithFallback, callAIPrioritized, PROVIDERS, ChatMessage } from "./ai-client.js";
 import { sanitizeBotReply } from "../utils/text-sanitizer.js";
 
 /**
@@ -102,12 +102,23 @@ export async function generateAntiRepeatResponse(
     console.log(`[Anti-Repeat] Generating response for chat ${chatId} (Attempt: ${currentRetry + 1}/${maxRetries + 1}, Temp: ${currentTemperature.toFixed(2)})`);
     let rawOutput = "";
     try {
-      rawOutput = await callAIRace(
-        aiProvidersList,
-        finalMessages,
-        { temperature: currentTemperature, maxTokens: aiCallConfig.maxTokens },
-        agent
-      );
+      if (aiProvidersList.length > 1) {
+        rawOutput = await callAIPrioritized(
+          aiProvidersList[0],
+          aiProvidersList.slice(1),
+          finalMessages,
+          { temperature: currentTemperature, maxTokens: aiCallConfig.maxTokens },
+          agent,
+          15000
+        );
+      } else {
+        rawOutput = await callAIRace(
+          aiProvidersList,
+          finalMessages,
+          { temperature: currentTemperature, maxTokens: aiCallConfig.maxTokens },
+          agent
+        );
+      }
     } catch {
       rawOutput = await callAIWithFallback(
         aiProvidersList,
