@@ -1,4 +1,4 @@
-import { callAIRace, PROVIDERS } from "./ai-client.js";
+import { callAIPrioritized, PROVIDERS } from "./ai-client.js";
 import { type Lang } from "../utils/i18n.js";
 
 function getPepePrompt(lang: Lang): string {
@@ -103,7 +103,8 @@ export interface PepeResult {
   imagePrompt: string;
 }
 
-const providers = [
+const primaryProvider = PROVIDERS.omniroute("claude-opus-5-thinking");
+const fallbackProviders = [
   PROVIDERS.mistral("mistral-small-latest"),
   PROVIDERS.groq("llama-3.3-70b-versatile"),
   PROVIDERS.cloudflare(),
@@ -120,14 +121,16 @@ export async function generatePepeResponse(messages: ChatMessage[], contextBlock
 
   const userPrompt = `==== CHAT HISTORY TO ANALYZE ====\n${formattedMessages}`;
 
-  const result = await callAIRace(
-    providers,
+  const result = await callAIPrioritized(
+    primaryProvider,
+    fallbackProviders,
     [
       { role: "system", content: getPepePrompt(lang) + contextBlock },
       { role: "user", content: userPrompt },
     ],
     { temperature: 0.9, maxTokens: 500 },
-    "PawPaw"
+    "PawPaw",
+    15000
   );
 
   const squadMatch = result.match(/\[SQUAD REVIEW\]([\s\S]*?)===IMAGE_PROMPT===/);

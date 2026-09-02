@@ -1,4 +1,4 @@
-import { callAIRace, PROVIDERS } from "./ai-client.js";
+import { callAIPrioritized, PROVIDERS } from "./ai-client.js";
 import { type Lang } from "../utils/i18n.js";
 import { sanitizeBotReply } from "../utils/text-sanitizer.js";
 
@@ -87,7 +87,8 @@ export interface ChatMessage {
   username?: string;
 }
 
-const providers = [
+const primaryProvider = PROVIDERS.omniroute("claude-opus-5-thinking");
+const fallbackProviders = [
   PROVIDERS.groq("llama-3.3-70b-versatile"),
   PROVIDERS.gemini("gemini-2.0-flash"),
   PROVIDERS.cerebras(),
@@ -105,14 +106,16 @@ export async function generateJudgeVerdict(messages: ChatMessage[], contextBlock
 
   const userPrompt = `Read this group chat debate and give your savage verdict:\n\n${formattedMessages}`;
 
-  const raw = await callAIRace(
-    providers,
+  const raw = await callAIPrioritized(
+    primaryProvider,
+    fallbackProviders,
     [
       { role: "system", content: getJudgePrompt(lang) + contextBlock },
       { role: "user", content: userPrompt },
     ],
     { temperature: 0.9, maxTokens: 400 },
-    "Judge"
+    "Judge",
+    15000
   );
   return sanitizeBotReply(raw) || raw;
 }

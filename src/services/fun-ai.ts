@@ -1,4 +1,4 @@
-import { callAIRace, callAIWithFallback, PROVIDERS } from "./ai-client.js";
+import { callAIRace, callAIWithFallback, callAIPrioritized, PROVIDERS } from "./ai-client.js";
 import { generateAntiRepeatResponse } from "./anti-repeat.js";
 import { sanitizeBotReply } from "../utils/text-sanitizer.js";
 import { getAILanguageInstruction, type Lang } from "../utils/i18n.js";
@@ -75,22 +75,32 @@ Always remain respectful while keeping the selected personality.
 ## Ultimate Goal
 The user should feel like they're talking to a world-class premium AI companion — not just another chatbot.`;
 
-export const gptProviders = [
+export const gptPrimaryProvider = PROVIDERS.omniroute("claude-opus-5-thinking");
+export const gptFallbackProviders = [
   PROVIDERS.groq("qwen/qwen3.8-27b"),
-  PROVIDERS.groq("groq/compound-mini"),
   PROVIDERS.gemini("gemini-2.5-flash"),
+  PROVIDERS.groq("groq/compound-mini"),
   PROVIDERS.groq("openai/gpt-oss-120b"),
   PROVIDERS.mistral("mistral-small-latest"),
   PROVIDERS.cloudflare(),
 ];
+export const gptProviders = [
+  gptPrimaryProvider,
+  ...gptFallbackProviders,
+];
 
-export const qualityProviders = [
+export const qualityPrimaryProvider = PROVIDERS.omniroute("claude-opus-5-thinking");
+export const qualityFallbackProviders = [
   PROVIDERS.groq("qwen/qwen3.8-27b"),
   PROVIDERS.gemini("gemini-2.5-flash"),
   PROVIDERS.groq("groq/compound-mini"),
   PROVIDERS.groq("openai/gpt-oss-120b"),
   PROVIDERS.mistral("mistral-small-latest"),
   PROVIDERS.cloudflare(),
+];
+export const qualityProviders = [
+  qualityPrimaryProvider,
+  ...qualityFallbackProviders,
 ];
 
 export function getGptSystem(lang: Lang = "hi"): string {
@@ -116,7 +126,14 @@ export async function generateGptResponse(
     { role: "user", content: `${userName} says: ${userMessage}${contextStr}` },
   ];
 
-  const raw = await callAIRace(gptProviders, messages, { temperature: 0.75, maxTokens: 350 }, "GPT");
+  const raw = await callAIPrioritized(
+    gptPrimaryProvider,
+    gptFallbackProviders,
+    messages,
+    { temperature: 0.75, maxTokens: 450 },
+    "GPT",
+    15000
+  );
   return sanitizeBotReply(raw) || raw;
 }
 // ═══════════════════════════════════════
@@ -172,7 +189,14 @@ Seedha Hinglish me ${targetName} ko roast kar. Unka message padh aur directly at
     { role: "user", content: prompt },
   ];
 
-  const raw = await callAIRace(gptProviders, messages, { temperature: 0.95, maxTokens: 300 }, "Roast");
+  const raw = await callAIPrioritized(
+    qualityPrimaryProvider,
+    qualityFallbackProviders,
+    messages,
+    { temperature: 0.95, maxTokens: 300 },
+    "Roast",
+    15000
+  );
   return sanitizeBotReply(raw) || raw;
 
 }
