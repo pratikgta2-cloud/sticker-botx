@@ -65,7 +65,7 @@ export async function generateAntiRepeatResponse(
   aiCallConfig: { temperature: number; maxTokens: number },
   aiProvidersList: any[]
 ): Promise<string> {
-  const maxRetries = 3;
+  const maxRetries = 1;
   let currentRetry = 0;
   let currentTemperature = aiCallConfig.temperature;
   let avoidPhrases: string[] = [];
@@ -134,7 +134,7 @@ export async function generateAntiRepeatResponse(
       if (similarity > maxSimilarity) {
         maxSimilarity = similarity;
       }
-      if (similarity > 0.30) {
+      if (similarity > 0.40) {
         matchingSnippets.push(log.response_text);
       }
     }
@@ -142,7 +142,7 @@ export async function generateAntiRepeatResponse(
     console.log(`[Anti-Repeat] Jaccard Similarity index: ${maxSimilarity.toFixed(3)}`);
 
     // If similarity is within strict bounds, accept and log
-    if (maxSimilarity <= 0.38) {
+    if (maxSimilarity <= 0.55) {
       await logBotResponse(chatId, agent, outputText);
       return outputText;
     }

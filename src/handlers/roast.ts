@@ -12,6 +12,33 @@ import { filterProfanityAndToxicity } from "../utils/text-sanitizer.js";
 
 const OWNER_ID = 8703900525;
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function sanitizeHtmlForTelegram(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/<(?!(\/?(b|i|code|s|u)\b))[^>]*>/gi, (match) => {
+      return match.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    });
+}
+
+const FALLBACK_ROASTS = [
+  "Bhai tera confidence dekh ke lagta hai ki tujhe aaine mein bhi koi aur dikhta hai! 💀\nItna ajeeb logic laate kahan se ho bhai? Dimag pe GST lag gaya hai kya! 😂🔥",
+  "Tere flex dekh ke lagta hai iPhone 16 Pro Max ho, par harkatein 2G recharge jaisi hain! 📉😂\nThoda chup raha karo, shanti bani rehti hai group mein! 💀",
+  "Bhai tumhare baare mein roast likhne baithe toh AI bhi bol pada — 'Inhe bakhsh do, inki kismat pehle se hi roast hai!' 🤡🔥",
+  "Zindagi mein itna struggle nahi dekha jitna tumhare dimaag ko 2 line ka logic samajhne mein hota hai! 💀🔥\nSelf-obsessed itne ho ki Wi-Fi bhi tumhari presence se disconnect ho jaye! 😭",
+  "Bhai tumhara dimaag factory reset maang raha hai! Itna cringe toh roz subah WhatsApp forwards mein bhi nahi milta! 💀🔥",
+];
+
+function getRandomFallbackRoast(): string {
+  return FALLBACK_ROASTS[Math.floor(Math.random() * FALLBACK_ROASTS.length)];
+}
+
 const ROAST_LOADING_MSGS = [
   "🎯 Target lock ho gaya... destruction loading...",
   "🔥 Roast calibrate ho raha hai... bohot bura hone wala hai...",
@@ -94,14 +121,14 @@ export async function roastHandler(ctx: Context) {
     // Build user tag for notification
     const userTag = targetUsername
       ? `@${targetUsername}`
-      : `<a href="tg://user?id=${targetUserId}">${targetName}</a>`;
+      : `<a href="tg://user?id=${targetUserId}">${escapeHtml(targetName)}</a>`;
 
-    // Reply to TARGET message
+    // Reply to TARGET message with safe parameter
     const targetReplyId = explicitReplyId || getLatestMessageIdForUser(chatId, targetUserId) || msg?.message_id;
 
     const loadingMsg = ROAST_LOADING_MSGS[Math.floor(Math.random() * ROAST_LOADING_MSGS.length)];
     const statusMsg = await ctx.reply(loadingMsg, {
-      reply_to_message_id: targetReplyId,
+      reply_parameters: targetReplyId ? { message_id: targetReplyId, allow_sending_without_reply: true } : undefined,
     });
 
     try {
@@ -170,23 +197,53 @@ Write 5-7 SHORT, devastating, direct punchlines. Each line = 1 kill shot about T
         .replace(/<\/?a[^>]*>/g, (m) => m.toLowerCase());
       cleanedRoast = filterProfanityAndToxicity(cleanedRoast);
 
-      const finalMessage = `${userTag} 🎯🔥\n\n${cleanedRoast}`;
-      await ctx.reply(finalMessage, {
-        reply_to_message_id: targetReplyId,
-        parse_mode: "HTML",
-      });
+      const safeRoast = sanitizeHtmlForTelegram(cleanedRoast);
+      const finalMessage = `${userTag} 🎯🔥\n\n${safeRoast}`;
 
-      await ctx.api.deleteMessage(chatId, statusMsg.message_id);
+      try {
+        await ctx.reply(finalMessage, {
+          reply_parameters: targetReplyId ? { message_id: targetReplyId, allow_sending_without_reply: true } : undefined,
+          parse_mode: "HTML",
+        });
+      } catch (htmlErr) {
+        console.warn("[Roast] HTML reply failed, falling back to plain text:", htmlErr);
+        const plainUserTag = targetUsername ? `@${targetUsername}` : targetName;
+        const plainRoast = cleanedRoast.replace(/<[^>]+>/g, "");
+        await ctx.reply(`${plainUserTag} 🎯🔥\n\n${plainRoast}`, {
+          reply_parameters: targetReplyId ? { message_id: targetReplyId, allow_sending_without_reply: true } : undefined,
+        });
+      }
+
+      try {
+        await ctx.api.deleteMessage(chatId, statusMsg.message_id);
+      } catch {
+        try {
+          await ctx.api.editMessageText(chatId, statusMsg.message_id, "🔥 *Roast Delivered!* 👇", { parse_mode: "Markdown" });
+        } catch {}
+      }
 
       // 4. Trigger background memory extraction check (fire-and-forget)
       runMemoryExtraction(chatId).catch((err: any) => {
         console.error("[Memory] Background extraction trigger failed:", err);
       });
     } catch (err: any) {
-      console.error("Roast error:", err);
+      console.error("[Roast] Error generating roast:", err?.message || err);
+      try {
+        const fallback = getRandomFallbackRoast();
+        const plainTag = targetUsername ? `@${targetUsername}` : (targetName || "Bhai");
+        await ctx.reply(`${plainTag} 🎯🔥\n\n${fallback}`, {
+          reply_parameters: targetReplyId ? { message_id: targetReplyId, allow_sending_without_reply: true } : undefined,
+        });
+      } catch (fallbackErr) {
+        console.error("[Roast] Fallback delivery failed:", fallbackErr);
+      }
       try {
         await ctx.api.deleteMessage(chatId, statusMsg.message_id);
-      } catch (e) {}
+      } catch {
+        try {
+          await ctx.api.editMessageText(chatId, statusMsg.message_id, "🔥 *Roast Delivered!* 👇", { parse_mode: "Markdown" });
+        } catch {}
+      }
     }
     return;
   }
@@ -223,13 +280,13 @@ Write 5-7 SHORT, devastating, direct punchlines. Each line = 1 kill shot about T
 
     const userTag = randomMsg.username
       ? `@${randomMsg.username}`
-      : `<a href="tg://user?id=${randomUserId}">${randomUserName}</a>`;
+      : `<a href="tg://user?id=${randomUserId}">${escapeHtml(randomUserName)}</a>`;
 
     const targetReplyId = getLatestMessageIdForUser(chatId, randomUserId) || msg?.message_id;
 
     const loadingMsg = ROAST_LOADING_MSGS[Math.floor(Math.random() * ROAST_LOADING_MSGS.length)];
     const statusMsg = await ctx.reply(loadingMsg, {
-      reply_to_message_id: targetReplyId,
+      reply_parameters: targetReplyId ? { message_id: targetReplyId, allow_sending_without_reply: true } : undefined,
     });
 
     try {
@@ -289,23 +346,53 @@ Write 5-7 SHORT, devastating, direct punchlines. Each line = 1 kill shot about T
         .replace(/<\/?a[^>]*>/g, (m) => m.toLowerCase());
       cleanedRoast = filterProfanityAndToxicity(cleanedRoast);
 
-      const finalMessage = `${userTag} 🎯🔥\n\n${cleanedRoast}`;
-      await ctx.reply(finalMessage, {
-        reply_to_message_id: targetReplyId,
-        parse_mode: "HTML",
-      });
+      const safeRoast = sanitizeHtmlForTelegram(cleanedRoast);
+      const finalMessage = `${userTag} 🎯🔥\n\n${safeRoast}`;
 
-      await ctx.api.deleteMessage(chatId, statusMsg.message_id);
+      try {
+        await ctx.reply(finalMessage, {
+          reply_parameters: targetReplyId ? { message_id: targetReplyId, allow_sending_without_reply: true } : undefined,
+          parse_mode: "HTML",
+        });
+      } catch (htmlErr) {
+        console.warn("[Roast] HTML delivery failed, falling back to plain text:", htmlErr);
+        const plainUserTag = randomMsg.username ? `@${randomMsg.username}` : randomUserName;
+        const plainRoast = cleanedRoast.replace(/<[^>]+>/g, "");
+        await ctx.reply(`${plainUserTag} 🎯🔥\n\n${plainRoast}`, {
+          reply_parameters: targetReplyId ? { message_id: targetReplyId, allow_sending_without_reply: true } : undefined,
+        });
+      }
+
+      try {
+        await ctx.api.deleteMessage(chatId, statusMsg.message_id);
+      } catch {
+        try {
+          await ctx.api.editMessageText(chatId, statusMsg.message_id, "🔥 *Roast Delivered!* 👇", { parse_mode: "Markdown" });
+        } catch {}
+      }
 
       // 4. Trigger background memory extraction check (fire-and-forget)
       runMemoryExtraction(chatId).catch((err: any) => {
         console.error("[Memory] Background extraction trigger failed:", err);
       });
     } catch (err: any) {
-      console.error("Roast error:", err);
+      console.error("[Roast] Error generating roast:", err?.message || err);
+      try {
+        const fallback = getRandomFallbackRoast();
+        const plainTag = randomMsg.username ? `@${randomMsg.username}` : (randomUserName || "Member");
+        await ctx.reply(`${plainTag} 🎯🔥\n\n${fallback}`, {
+          reply_parameters: targetReplyId ? { message_id: targetReplyId, allow_sending_without_reply: true } : undefined,
+        });
+      } catch (fallbackErr) {
+        console.error("[Roast] Fallback delivery failed:", fallbackErr);
+      }
       try {
         await ctx.api.deleteMessage(chatId, statusMsg.message_id);
-      } catch (e) {}
+      } catch {
+        try {
+          await ctx.api.editMessageText(chatId, statusMsg.message_id, "🔥 *Roast Delivered!* 👇", { parse_mode: "Markdown" });
+        } catch {}
+      }
     }
     return;
   }
