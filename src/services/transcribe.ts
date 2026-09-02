@@ -155,3 +155,25 @@ export async function transcribeAudio(
 
   throw lastError || new Error("All Groq Whisper keys failed to transcribe audio.");
 }
+
+/**
+ * Instant translation to any target language using Google Translate API.
+ */
+export async function translateText(text: string, targetLang = "hi"): Promise<string> {
+  const cleanLang = resolveLanguageCode(targetLang) || targetLang || "hi";
+  try {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(cleanLang)}&dt=t&q=${encodeURIComponent(text)}`;
+    const res = await fetch(url);
+    if (res.ok) {
+      const data = await res.json();
+      const translated = data[0]?.map((item: any) => item[0]).join("");
+      if (translated && translated.trim().length > 0) {
+        return translated.trim();
+      }
+    }
+  } catch (err: any) {
+    console.warn(`[Translate] Error translating text to ${cleanLang}:`, err?.message || err);
+  }
+  return text;
+}
+
