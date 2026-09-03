@@ -370,6 +370,26 @@ export async function renderEmojiStudio(rawInput: string): Promise<EmojiStudioRe
     }
   }
 
+  // ── 3. Single Emoji Default (Instant 100% Reliable HD Sticker from Apple / Google / Twitter) ──
+  if (emojis.length === 1 && !requestedStyle) {
+    for (const brand of ["apple", "google", "twitter"] as const) {
+      const brandBuf = await fetchBrandEmoji(emojis[0], brand);
+      if (brandBuf) {
+        const finalBuf = overlayText ? await applyTextOverlay(brandBuf, overlayText) : brandBuf;
+        const res: EmojiStudioResult = {
+          buffer: finalBuf,
+          mode: "brand",
+          style: brand,
+          emojis,
+          rawQuery: rawInput,
+          sourceLabel: `${brand.toUpperCase()} HD`,
+        };
+        setToCache(cacheKey, res);
+        return res;
+      }
+    }
+  }
+
 async function resolveConceptToEmoji(concept: string): Promise<string> {
   try {
     const res = await callAIRace(

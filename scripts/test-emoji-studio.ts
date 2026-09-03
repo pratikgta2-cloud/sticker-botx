@@ -44,6 +44,10 @@ async function testBrandEmojis() {
 
 async function testStudioPipeline() {
   console.log("\n--- 4. Testing Full Studio Pipeline ---");
+  // Single emoji default pipeline
+  const res0 = await renderEmojiStudio("🔥");
+  console.log(`✅ Pipeline (Single Emoji 🔥): mode=${res0.mode}, label=${res0.sourceLabel}, size=${(res0.buffer.length / 1024).toFixed(1)} KB`);
+
   // Kitchen pipeline
   const res1 = await renderEmojiStudio("🐱🚀");
   console.log(`✅ Pipeline (Kitchen): mode=${res1.mode}, label=${res1.sourceLabel}, size=${(res1.buffer.length / 1024).toFixed(1)} KB`);
