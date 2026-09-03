@@ -172,18 +172,22 @@ const FEATURE_INFO: Record<string, { text: string; category: string }> = {
   emoji: {
     category: "image",
     text:
-      `🚗 EMOJI STICKER\n` +
+      `🎭 ULTRA EMOJI STUDIO 2.0\n` +
       `━━━━━━━━━━━━━━━━━━━━━\n\n` +
       `📌 Command: /emoji <text/emoji>\n\n` +
       `Bada emoji sticker generate karo!\n\n` +
       `✨ Features:\n` +
-      `• Converts keywords to relevant emojis\n` +
-      `• Generates single/collage layout\n` +
-      `• Vector quality render (via Twemoji SVGs)\n\n` +
+      `• 🧪 Google Emoji Kitchen (combine 2 emojis)\n` +
+      `• 🍎 Official Apple iOS, Google Noto & Twitter HD\n` +
+      `• 🤖 3D AI Claymation, Anime, Neon & Gold Mascots\n` +
+      `• 🎛️ Live interactive buttons for instant style switch & pack add!\n\n` +
       `Examples:\n` +
-      `• /emoji car\n` +
-      `• /emoji love\n` +
-      `• /emoji 🤡🔥`,
+      `• /emoji 🤡🔥 (Emoji Kitchen)\n` +
+      `• /emoji 🐱🚀 (Emoji Kitchen)\n` +
+      `• /emoji 🤡 -apple\n` +
+      `• /emoji baby dragon\n` +
+      `• /emoji cat -style anime\n` +
+      `• /emoji skull -style neon`,
   },
   dubu: {
     category: "image",
