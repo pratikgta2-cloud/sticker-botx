@@ -2129,6 +2129,7 @@ export async function saveDbMemeSession(
     controlMsgId?: number;
     imageBuffer: Buffer;
     isVideo: boolean;
+    isAnimated?: boolean;
     top: string;
     bottom: string;
     options: any;
@@ -2136,6 +2137,12 @@ export async function saveDbMemeSession(
 ) {
   try {
     const b64 = session.imageBuffer.toString("base64");
+    if (session.isAnimated && session.options) {
+      session.options._isAnimated = true;
+    }
+    if (session.isVideo && session.options) {
+      session.options._isVideo = true;
+    }
     const optionsJson = JSON.stringify(session.options || {});
     await sql`
       INSERT INTO meme_sessions (
@@ -2169,15 +2176,17 @@ export async function getDbMemeSession(userId: number) {
     `;
     if (rows.length === 0) return null;
     const r = rows[0];
+    const options = typeof r.options_json === "string" ? JSON.parse(r.options_json) : (r.options_json || {});
     return {
       chatId: Number(r.chat_id),
       stickerMsgId: Number(r.sticker_msg_id),
       controlMsgId: r.control_msg_id ? Number(r.control_msg_id) : undefined,
       imageBuffer: Buffer.from(r.image_base64, "base64"),
       isVideo: Boolean(r.is_video),
+      isAnimated: Boolean(options._isAnimated),
       top: r.top_text || "",
       bottom: r.bottom_text || "",
-      options: typeof r.options_json === "string" ? JSON.parse(r.options_json) : (r.options_json || {}),
+      options,
     };
   } catch (err: any) {
     console.warn("[DB] getDbMemeSession error:", err?.message);

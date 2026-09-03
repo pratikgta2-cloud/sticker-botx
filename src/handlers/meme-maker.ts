@@ -317,7 +317,7 @@ async function overlayOnVideoSticker(
   const dir = join(tmpdir(), `ffoverlay_${Date.now()}_${Math.floor(Math.random() * 1e6)}`);
   fs.mkdirSync(dir, { recursive: true });
 
-  const inPath = join(dir, "input.webm");
+  const inPath = join(dir, "input.bin");
   const overlayPath = join(dir, "overlay.png");
   const outPath = join(dir, "output.webm");
 
@@ -325,10 +325,11 @@ async function overlayOnVideoSticker(
   fs.writeFileSync(overlayPath, overlayPng);
 
   const attempts = [
-    { crf: 32, fps: 30, scale: 512 },
-    { crf: 40, fps: 24, scale: 512 },
-    { crf: 48, fps: 20, scale: 448 },
-    { crf: 56, fps: 16, scale: 384 },
+    { crf: 32, fps: 30, scale: 512, duration: 3.0 },
+    { crf: 40, fps: 24, scale: 512, duration: 3.0 },
+    { crf: 48, fps: 20, scale: 448, duration: 3.0 },
+    { crf: 56, fps: 16, scale: 384, duration: 2.8 },
+    { crf: 62, fps: 12, scale: 320, duration: 2.5 },
   ];
 
   try {
@@ -340,31 +341,38 @@ async function overlayOnVideoSticker(
         `[1:v]scale=${a.scale}:${a.scale}[over];` +
         `[base][over]overlay=0:0:format=auto[v]`;
 
-      try {
-        await runExec(bin, [
-          "-y",
-          "-c:v", "libvpx-vp9",
-          "-i", inPath,
-          "-i", overlayPath,
-          "-filter_complex", filterComplex,
-          "-map", "[v]",
-          "-c:v", "libvpx-vp9",
-          "-pix_fmt", "yuva420p",
-          "-b:v", "0",
-          "-crf", String(a.crf),
-          "-an",
-          "-auto-alt-ref", "0",
-          "-lag-in-frames", "0",
-          "-deadline", "realtime",
-          "-cpu-used", "5",
-          "-r", String(a.fps),
-          "-t", "3",
-          outPath,
-        ]);
-      } catch {
-        continue;
+      let encoded = false;
+      // Try libvpx-vp9 decoder first (retains alpha on WebM stickers), fallback to auto decoder for MP4/GIF/other
+      for (const useLibvpxInput of [true, false]) {
+        try {
+          const inputArgs = useLibvpxInput ? ["-c:v", "libvpx-vp9", "-i", inPath] : ["-i", inPath];
+          await runExec(bin, [
+            "-y",
+            ...inputArgs,
+            "-i", overlayPath,
+            "-filter_complex", filterComplex,
+            "-map", "[v]",
+            "-c:v", "libvpx-vp9",
+            "-pix_fmt", "yuva420p",
+            "-b:v", "0",
+            "-crf", String(a.crf),
+            "-an",
+            "-auto-alt-ref", "0",
+            "-lag-in-frames", "0",
+            "-deadline", "realtime",
+            "-cpu-used", "5",
+            "-r", String(a.fps),
+            "-t", String(a.duration),
+            outPath,
+          ]);
+          encoded = true;
+          break;
+        } catch {
+          continue;
+        }
       }
-      if (!fs.existsSync(outPath)) continue;
+
+      if (!encoded || !fs.existsSync(outPath)) continue;
       const buf = fs.readFileSync(outPath);
       if (buf.length === 0) continue;
       if (buf.length <= 250 * 1024) return buf;
@@ -384,12 +392,14 @@ async function renderMemeResult(
   imageData: Extract<ImageData, { ok: true }>,
   top: string,
   bottom: string,
-  options: MemeOptions
-): Promise<{ buffer: Buffer; isVideo: boolean }> {
+  options: MemeOptions,
+  cachedFrames?: Buffer[],
+  cachedFps?: number
+): Promise<{ buffer: Buffer; isVideo: boolean; frames?: Buffer[]; fps?: number }> {
   if (isTgsBuffer(imageData.buffer) || imageData.isAnimated) {
     try {
-      const webm = await renderTgsMeme(imageData.buffer, top, bottom, options);
-      return { buffer: webm, isVideo: true };
+      const res = await renderTgsMeme(imageData.buffer, top, bottom, options, cachedFrames, cachedFps);
+      return { buffer: res.buffer, isVideo: true, frames: res.frames, fps: res.fps };
     } catch (err) {
       console.error("[MemeMaker] TGS animated render failed, falling back to static first frame:", err);
       try {
@@ -421,30 +431,68 @@ async function renderMemeResult(
 
 async function getImageFromReply(ctx: Context): Promise<ImageData> {
   const msg = ctx.message;
+  const target = msg?.reply_to_message || msg;
 
-  if (msg?.reply_to_message?.sticker) {
-    const sticker = msg.reply_to_message.sticker;
+  // 1. Stickers: static, video (.webm), or animated (.tgs)
+  if (target?.sticker) {
+    const sticker = target.sticker;
     const file = await ctx.api.getFile(sticker.file_id);
     const buf = await fetchFile(file.file_path, ctx.api.token);
     if (sticker.is_video) {
       return { ok: true, buffer: buf, isSticker: true, isVideo: true, isAnimated: false };
     }
-    if (sticker.is_animated) {
+    if (sticker.is_animated || isTgsBuffer(buf)) {
       return { ok: true, buffer: buf, isSticker: true, isVideo: false, isAnimated: true };
     }
     return { ok: true, buffer: buf, isSticker: true, isVideo: false, isAnimated: false };
   }
 
-  if (msg?.reply_to_message?.photo) {
-    const photo = msg.reply_to_message.photo[msg.reply_to_message.photo.length - 1];
+  // 2. Telegram animation (GIF or MP4)
+  if (target?.animation) {
+    const file = await ctx.api.getFile(target.animation.file_id);
+    const buf = await fetchFile(file.file_path, ctx.api.token);
+    return { ok: true, buffer: buf, isSticker: false, isVideo: true, isAnimated: false };
+  }
+
+  // 3. Telegram video or video note
+  if (target?.video) {
+    const file = await ctx.api.getFile(target.video.file_id);
+    const buf = await fetchFile(file.file_path, ctx.api.token);
+    return { ok: true, buffer: buf, isSticker: false, isVideo: true, isAnimated: false };
+  }
+  if (target?.video_note) {
+    const file = await ctx.api.getFile(target.video_note.file_id);
+    const buf = await fetchFile(file.file_path, ctx.api.token);
+    return { ok: true, buffer: buf, isSticker: false, isVideo: true, isAnimated: false };
+  }
+
+  // 4. Photos (largest resolution)
+  if (target?.photo && target.photo.length > 0) {
+    const photo = target.photo[target.photo.length - 1];
     const file = await ctx.api.getFile(photo.file_id);
     return { ok: true, buffer: await fetchFile(file.file_path, ctx.api.token), isSticker: false, isVideo: false };
   }
 
-  if (msg?.photo) {
-    const photo = msg.photo[msg.photo.length - 1];
-    const file = await ctx.api.getFile(photo.file_id);
-    return { ok: true, buffer: await fetchFile(file.file_path, ctx.api.token), isSticker: false, isVideo: false };
+  // 5. Documents (sticker files, webm, tgs, gif, mp4, webp, png)
+  if (target?.document) {
+    const doc = target.document;
+    const mime = (doc.mime_type || "").toLowerCase();
+    const name = (doc.file_name || "").toLowerCase();
+    const isTgs = name.endsWith(".tgs") || mime.includes("tgsticker") || mime.includes("gzip");
+    const isVid = mime.startsWith("video/") || name.endsWith(".webm") || name.endsWith(".mp4") || name.endsWith(".gif");
+    const isImg = mime.startsWith("image/") || name.endsWith(".webp") || name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg");
+
+    if (isTgs || isVid || isImg) {
+      const file = await ctx.api.getFile(doc.file_id);
+      const buf = await fetchFile(file.file_path, ctx.api.token);
+      if (isTgs || isTgsBuffer(buf)) {
+        return { ok: true, buffer: buf, isSticker: true, isVideo: false, isAnimated: true };
+      }
+      if (isVid) {
+        return { ok: true, buffer: buf, isSticker: name.endsWith(".webm"), isVideo: true, isAnimated: false };
+      }
+      return { ok: true, buffer: buf, isSticker: name.endsWith(".webp"), isVideo: false, isAnimated: false };
+    }
   }
 
   return { ok: false, reason: "none" };
@@ -532,7 +580,7 @@ export async function runMemeMaker(ctx: Context, cmd: "mmg" | "mms" | "mmgs" | "
       return replyEphemeral(
         ctx,
         `🎭 <b>MEME MAKER STUDIO 2.0</b> 💬\n` +
-        `Kisi photo/sticker ko reply karein:\n` +
+        `Kisi photo, static ya animated sticker ko reply karein:\n` +
         `• <code>/mmfs &lt;text&gt;</code> — Interactive button studio\n` +
         `• <code>/mmf top | bottom</code> — Instant meme\n` +
         `• <code>/mms bottom text</code>`,
@@ -581,12 +629,18 @@ export async function runMemeMaker(ctx: Context, cmd: "mmg" | "mms" | "mmgs" | "
 
     // Wizard panel ONLY for /mmgs (and legacy /mmfs)
     if (openWizard && ctx.from?.id) {
+      const isAnim = Boolean(imageData.isAnimated || isTgsBuffer(imageData.buffer));
+      (options as any)._isAnimated = isAnim;
+      (options as any)._isVideo = Boolean(result.isVideo);
+
       await openMemeWizard(ctx, {
         chatId: ctx.chat!.id,
         stickerMsgId: sent.message_id,
         imageBuffer: imageData.buffer,
         isVideo: result.isVideo,
-        isAnimated: imageData.isAnimated || isTgsBuffer(imageData.buffer),
+        isAnimated: isAnim,
+        cachedFrames: result.frames,
+        cachedFps: result.fps,
         top: topText,
         bottom: bottomText,
         options,
@@ -630,6 +684,8 @@ export interface MemeSession {
   imageBuffer: Buffer;
   isVideo: boolean;
   isAnimated?: boolean;
+  cachedFrames?: Buffer[];
+  cachedFps?: number;
   top: string;
   bottom: string;
   options: MemeOptions;
@@ -1015,11 +1071,14 @@ function panelText(session: MemeSession): string {
   const sizeDisplay = (o.fontSize || "m").toUpperCase();
   const caseDisplay = (o.textCase || "upper").toUpperCase();
 
+  const isAnim = Boolean(session.isAnimated || (session.options as any)?._isAnimated || isTgsBuffer(session.imageBuffer));
+  const typeBadge = isAnim ? " 🎞️ <i>[Animated]</i>" : (session.isVideo ? " 🎥 <i>[Video]</i>" : "");
+
   const previewText = [session.top, session.bottom].filter(Boolean).join(" | ");
   const textDisplay = previewText ? `<i>"${previewText}"</i>` : `<i>(No text yet — click ✏️ Edit Text or 🎲 AI Caption)</i>`;
 
   return (
-    `🎭 <b>Meme Maker Studio 2.0</b> 🎛️\n` +
+    `🎭 <b>Meme Maker Studio 2.0</b>${typeBadge} 🎛️\n` +
     `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
     `💬 ${textDisplay}\n\n` +
     `📐 <b>Layout:</b> ${layoutDisplay} | 🎨 <b>Style:</b> ${styleDisplay}\n` +
@@ -1042,14 +1101,22 @@ async function openMemeWizard(ctx: Context, session: MemeSession): Promise<void>
 }
 
 async function renderSticker(ctx: Context, session: MemeSession): Promise<void> {
+  const isAnim = Boolean(session.isAnimated || (session.options as any)?._isAnimated || isTgsBuffer(session.imageBuffer));
+  const isVid = Boolean(session.isVideo || (session.options as any)?._isVideo);
+
   const result = await renderMemeResult(
-    { ok: true, buffer: session.imageBuffer, isSticker: true, isVideo: session.isVideo, isAnimated: session.isAnimated },
+    { ok: true, buffer: session.imageBuffer, isSticker: true, isVideo: isVid, isAnimated: isAnim },
     session.top,
     session.bottom,
-    session.options
+    session.options,
+    session.cachedFrames,
+    session.cachedFps
   );
   session.lastStickerBuffer = result.buffer;
   session.isVideo = result.isVideo;
+  session.isAnimated = isAnim;
+  if (result.frames) session.cachedFrames = result.frames;
+  if (result.fps) session.cachedFps = result.fps;
 
   const sent = await ctx.api.sendSticker(
     session.chatId,
@@ -1079,6 +1146,9 @@ export async function handleMemeTextReply(ctx: Context): Promise<boolean> {
     const dbSession = await getDbMemeSession(userId);
     if (dbSession) {
       session = dbSession as any;
+      const opt = session!.options as any;
+      session!.isAnimated = session!.isAnimated || Boolean(opt?._isAnimated) || isTgsBuffer(session!.imageBuffer);
+      session!.isVideo = session!.isVideo || Boolean(opt?._isVideo);
       memeSessions.set(userId, session!);
     }
   }
@@ -1134,6 +1204,9 @@ export async function memeWizardCallbackHandler(ctx: Context) {
     const dbSession = await getDbMemeSession(userId);
     if (dbSession) {
       session = dbSession as any;
+      const opt = session!.options as any;
+      session!.isAnimated = session!.isAnimated || Boolean(opt?._isAnimated) || isTgsBuffer(session!.imageBuffer);
+      session!.isVideo = session!.isVideo || Boolean(opt?._isVideo);
       memeSessions.set(userId, session!);
     }
   }
@@ -1420,14 +1493,18 @@ export async function memeWizardCallbackHandler(ctx: Context) {
 
         if (action === "kang") {
           await ctx.answerCallbackQuery({ text: "➕ Sticker pack me add ho raha hai..." });
+          const isAnim = Boolean(session.isAnimated || (session.options as any)?._isAnimated || isTgsBuffer(session.imageBuffer));
+          const isVid = Boolean(session.isVideo || (session.options as any)?._isVideo);
           const resBuf = session.lastStickerBuffer || (await renderMemeResult(
-            { ok: true, buffer: session.imageBuffer, isSticker: true, isVideo: session.isVideo, isAnimated: session.isAnimated },
+            { ok: true, buffer: session.imageBuffer, isSticker: true, isVideo: isVid, isAnimated: isAnim },
             session.top,
             session.bottom,
-            session.options
+            session.options,
+            session.cachedFrames,
+            session.cachedFps
           )).buffer;
 
-          const kangRes = await addMemeStickerToPack(ctx, userId, resBuf, session.isVideo, "🎭");
+          const kangRes = await addMemeStickerToPack(ctx, userId, resBuf, isVid || isAnim, "🎭");
           if (kangRes.ok) {
             await ctx.reply(
               `✅ <b>Sticker Successfully Added to Your Pack!</b>\n\n` +
