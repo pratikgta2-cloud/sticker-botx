@@ -70,6 +70,7 @@ export async function waifuHandler(ctx: Context) {
 
 /**
  * Handles all 30 anime reaction commands (/hug, /pat, /slap, /bonk, /feed, etc.)
+ * Produces clean anime GIF + text output without ANY inline buttons.
  */
 export async function reactionHandler(ctx: Context, categoryOverride?: string) {
   const cmd = (
@@ -93,7 +94,6 @@ export async function reactionHandler(ctx: Context, categoryOverride?: string) {
   const isReply = Boolean(targetUser && targetUser.id !== senderId);
 
   let caption: string;
-  let kb: InlineKeyboard | undefined;
 
   if (isReply) {
     const targetName = targetUser!.first_name;
@@ -102,15 +102,10 @@ export async function reactionHandler(ctx: Context, categoryOverride?: string) {
       `<blockquote>${info.emoji} <b><a href="tg://user?id=${senderId}">${senderName}</a></b> ` +
       `<i>${info.action}</i> ` +
       `<b><a href="tg://user?id=${targetId}">${targetName}</a></b>! 💕</blockquote>`;
-
-    // Clean: only 1 subtle button for the replied user to react back
-    kb = new InlineKeyboard().text(`${info.emoji} React Back`, `waifu:react:${cmd}:${senderId}`);
   } else {
     caption =
       `<blockquote>${info.emoji} <b><a href="tg://user?id=${senderId}">${senderName}</a></b> ` +
       `<i>${info.verb} everyone with radiant anime energy!</i> 💕</blockquote>`;
-    // Zero buttons when not replying to keep chat clean
-    kb = undefined;
   }
 
   const reaction = await fetchWaifuReaction(cmd);
@@ -120,7 +115,6 @@ export async function reactionHandler(ctx: Context, categoryOverride?: string) {
       await ctx.replyWithAnimation(reaction.url, {
         caption,
         parse_mode: "HTML",
-        reply_markup: kb,
         reply_to_message_id: ctx.message?.message_id,
       });
       return;
@@ -130,7 +124,6 @@ export async function reactionHandler(ctx: Context, categoryOverride?: string) {
         await ctx.replyWithPhoto(reaction.url, {
           caption,
           parse_mode: "HTML",
-          reply_markup: kb,
           reply_to_message_id: ctx.message?.message_id,
         });
         return;
@@ -140,7 +133,6 @@ export async function reactionHandler(ctx: Context, categoryOverride?: string) {
 
   await ctx.reply(caption, {
     parse_mode: "HTML",
-    reply_markup: kb,
     reply_to_message_id: ctx.message?.message_id,
   });
 }
@@ -164,14 +156,9 @@ export async function waifuCallbackHandler(ctx: Context) {
         `━━━━━━━━━━━━━━━━━━━━\n` +
         `<i>Artist: <b>${waifu.artist || "Anime Artist"}</b></i> • <i>Source: ${waifu.source || "Web"}</i></blockquote>`;
 
-      const kb = new InlineKeyboard()
-        .switchInlineCurrent("🔎 Search Reactions", "waifu ")
-        .text("🎲 Another Artwork", "waifu:random_art");
-
       await ctx.replyWithPhoto(waifu.url, {
         caption,
         parse_mode: "HTML",
-        reply_markup: kb,
       });
     }
     return;
@@ -193,14 +180,12 @@ export async function waifuCallbackHandler(ctx: Context) {
     await ctx.answerCallbackQuery({ text: `${info.emoji} ${category.toUpperCase()}!` });
 
     let caption: string;
-    let kb: InlineKeyboard | undefined;
 
     if (targetId && targetId !== senderId) {
       caption =
         `<blockquote>${info.emoji} <b><a href="tg://user?id=${senderId}">${senderName}</a></b> ` +
         `<i>${info.action}</i> ` +
         `<b><a href="tg://user?id=${targetId}">friend</a></b>! 💕</blockquote>`;
-      kb = new InlineKeyboard().text(`${info.emoji} React Back`, `waifu:react:${category}:${senderId}`);
     } else {
       caption =
         `<blockquote>${info.emoji} <b><a href="tg://user?id=${senderId}">${senderName}</a></b> ` +
@@ -213,7 +198,6 @@ export async function waifuCallbackHandler(ctx: Context) {
         await ctx.replyWithAnimation(reaction.url, {
           caption,
           parse_mode: "HTML",
-          reply_markup: kb,
         });
         return;
       } catch {
@@ -221,13 +205,12 @@ export async function waifuCallbackHandler(ctx: Context) {
           await ctx.replyWithPhoto(reaction.url, {
             caption,
             parse_mode: "HTML",
-            reply_markup: kb,
           });
           return;
         } catch {}
       }
     }
 
-    await ctx.reply(caption, { parse_mode: "HTML", reply_markup: kb });
+    await ctx.reply(caption, { parse_mode: "HTML" });
   }
 }
