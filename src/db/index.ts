@@ -1397,22 +1397,21 @@ export async function getAllAfk() {
   `;
 }
 
-let botStateCache: { value: boolean; timestamp: number } | null = null;
+let botStateCache: { value: boolean; timestamp: number } = { value: true, timestamp: Date.now() };
 
 export async function getBotState(): Promise<boolean> {
   const now = Date.now();
-  if (botStateCache && now - botStateCache.timestamp < 60000) {
-    return botStateCache.value;
+  if (now - botStateCache.timestamp > 60000) {
+    // Non-blocking asynchronous refresh
+    sql`SELECT is_active FROM bot_state WHERE id = 1 LIMIT 1`
+      .then((rows) => {
+        if (rows.length > 0) {
+          botStateCache = { value: Boolean(rows[0].is_active), timestamp: Date.now() };
+        }
+      })
+      .catch(() => {});
   }
-  try {
-    const rows = await sql`SELECT is_active FROM bot_state WHERE id = 1 LIMIT 1`;
-    const val = rows.length > 0 ? Boolean(rows[0].is_active) : true;
-    botStateCache = { value: val, timestamp: now };
-    return val;
-  } catch (err) {
-    console.error("[DB] getBotState error:", err);
-    return true;
-  }
+  return botStateCache.value;
 }
 
 export async function setBotState(active: boolean): Promise<void> {

@@ -173,8 +173,15 @@ export function parseEmojiStudioInput(rawInput: string): {
   };
 }
 
+// High-speed RAM caches for 0ms instant sticker serving
+const kitchenCache = new Map<string, Buffer>();
+const brandCache = new Map<string, Buffer>();
+
 /** Fetches Google Emoji Kitchen mashup sticker */
 export async function fetchEmojiKitchen(e1: string, e2: string): Promise<Buffer | null> {
+  const cacheKey = `${e1}_${e2}`;
+  if (kitchenCache.has(cacheKey)) return kitchenCache.get(cacheKey)!;
+
   const enc1 = encodeURIComponent(e1);
   const enc2 = encodeURIComponent(e2);
 
@@ -185,14 +192,20 @@ export async function fetchEmojiKitchen(e1: string, e2: string): Promise<Buffer 
 
   for (const url of urls) {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(7000) });
+      const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
       if (res.ok) {
         const raw = Buffer.from(await res.arrayBuffer());
         if (raw.length > 500) {
-          return await sharp(raw)
+          const buf = await sharp(raw)
             .resize(512, 512, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
-            .webp({ quality: 95, effort: 1 })
+            .webp({ quality: 90, effort: 0 })
             .toBuffer();
+          kitchenCache.set(cacheKey, buf);
+          if (kitchenCache.size > 250) {
+            const first = kitchenCache.keys().next().value;
+            if (first) kitchenCache.delete(first);
+          }
+          return buf;
         }
       }
     } catch {}
@@ -206,18 +219,27 @@ export async function fetchBrandEmoji(
   emoji: string,
   brand: "apple" | "google" | "twitter"
 ): Promise<Buffer | null> {
+  const cacheKey = `${emoji}_${brand}`;
+  if (brandCache.has(cacheKey)) return brandCache.get(cacheKey)!;
+
   const enc = encodeURIComponent(emoji);
   const url = `https://emojicdn.elk.sh/${enc}?style=${brand}`;
 
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
     if (res.ok) {
       const raw = Buffer.from(await res.arrayBuffer());
       if (raw.length > 300) {
-        return await sharp(raw)
+        const buf = await sharp(raw)
           .resize(512, 512, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
-          .webp({ quality: 95, effort: 1 })
+          .webp({ quality: 90, effort: 0 })
           .toBuffer();
+        brandCache.set(cacheKey, buf);
+        if (brandCache.size > 250) {
+          const first = brandCache.keys().next().value;
+          if (first) brandCache.delete(first);
+        }
+        return buf;
       }
     }
   } catch {}
@@ -230,13 +252,15 @@ export async function fetchBrandEmoji(
         .filter((h) => h !== "fe0f")
         .join("-");
       const twUrl = `https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/${codePoints}.svg`;
-      const twRes = await fetch(twUrl, { signal: AbortSignal.timeout(5000) });
+      const twRes = await fetch(twUrl, { signal: AbortSignal.timeout(3500) });
       if (twRes.ok) {
         const svgBuf = Buffer.from(await twRes.arrayBuffer());
-        return await sharp(svgBuf)
+        const buf = await sharp(svgBuf)
           .resize(512, 512, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
-          .webp({ quality: 95, effort: 1 })
+          .webp({ quality: 90, effort: 0 })
           .toBuffer();
+        brandCache.set(cacheKey, buf);
+        return buf;
       }
     } catch {}
   }

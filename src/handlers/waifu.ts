@@ -108,6 +108,9 @@ export async function reactionHandler(ctx: Context, categoryOverride?: string) {
       `<i>${info.verb} everyone with radiant anime energy!</i> 💕</blockquote>`;
   }
 
+  // Send instant non-blocking chat action indicator
+  ctx.replyWithChatAction("choose_sticker").catch(() => {});
+
   const reaction = await fetchWaifuReaction(cmd);
 
   if (reaction?.url) {
