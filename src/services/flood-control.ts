@@ -128,7 +128,8 @@ export async function isUserFloodThrottled(userId: number): Promise<boolean> {
   if (isOwner(userId)) return false; // Owners are never throttled
 
   if (!isInitialized) {
-    await initFloodControl();
+    isInitialized = true;
+    initFloodControl().catch(() => {});
   }
 
   const limitSec = userFloodLimits.get(userId);

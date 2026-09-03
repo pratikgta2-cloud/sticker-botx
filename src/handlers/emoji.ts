@@ -47,10 +47,8 @@ export async function emojiHandler(ctx: Context) {
     return;
   }
 
-  const statusMsg = await ctx.reply("✨ <b>Sticker ban raha hai...</b>", {
-    parse_mode: "HTML",
-    reply_to_message_id: replyToId,
-  });
+  // Send instant non-blocking chat action indicator
+  ctx.replyWithChatAction("choose_sticker").catch(() => {});
 
   try {
     const result = await renderEmojiStudio(text);
@@ -60,11 +58,8 @@ export async function emojiHandler(ctx: Context) {
       new InputFile(result.buffer, "sticker.webp"),
       { reply_to_message_id: replyToId }
     );
-
-    await ctx.api.deleteMessage(ctx.chat!.id, statusMsg.message_id).catch(() => {});
   } catch (err: any) {
     console.error("[EmojiStudio] Error:", err?.message || err);
-    await ctx.api.deleteMessage(ctx.chat!.id, statusMsg.message_id).catch(() => {});
     await ctx.reply("❌ Sticker nahi ban paya! Valid emoji try karein (jaise: <code>/emoji 🔥</code> ya <code>/emoji 🤡🔥</code>).", {
       parse_mode: "HTML",
       reply_to_message_id: replyToId,

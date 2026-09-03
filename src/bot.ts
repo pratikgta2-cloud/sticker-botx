@@ -353,45 +353,49 @@ bot.use(async (ctx, next) => {
       ? msg.photo[msg.photo.length - 1].file_id
       : (msg.animation?.file_id || msg.video?.file_id || msg.voice?.file_id || msg.audio?.file_id || msg.video_note?.file_id || msg.document?.file_id || null);
 
-    const isGame = isGameMessage(ctx, text);
-    if (!isGame) {
-      trackDbWrite(
-        logChatMessage(
-          chatId,
-          userId,
-          username,
-          text,
-          replyTo,
-          null,
-          firstName,
-          chatTitle,
-          false,
-          stickerFileId,
-          photoFileId,
-          null,
-          msg.message_id,
-          msg.reply_to_message?.message_id ?? null,
-          replyToSenderName
-        ).catch(err => console.error("[MIDDLEWARE-LOG-ERR]:", JSON.stringify({
-          chatId, userId, textPreview: text.slice(0, 50), error: err?.message || err
-        })))
-      );
-    }
+    const isCommand = Boolean(msg.text?.startsWith("/") || msg.caption?.startsWith("/"));
 
-    // Check & send automated weekly/monthly group wrapped if due
-    void checkAndSendAutoWrapped(ctx).catch(() => { });
+    if (!isCommand) {
+      const isGame = isGameMessage(ctx, text);
+      if (!isGame) {
+        trackDbWrite(
+          logChatMessage(
+            chatId,
+            userId,
+            username,
+            text,
+            replyTo,
+            null,
+            firstName,
+            chatTitle,
+            false,
+            stickerFileId,
+            photoFileId,
+            null,
+            msg.message_id,
+            msg.reply_to_message?.message_id ?? null,
+            replyToSenderName
+          ).catch(err => console.error("[MIDDLEWARE-LOG-ERR]:", JSON.stringify({
+            chatId, userId, textPreview: text.slice(0, 50), error: err?.message || err
+          })))
+        );
+      }
 
-    // AI Game Winner Congratulation & Loser Roast Commentary
-    void handleGameCommentary(ctx).catch(() => { });
+      // Check & send automated weekly/monthly group wrapped if due
+      void checkAndSendAutoWrapped(ctx).catch(() => { });
 
-    // Throttled self-learning: run memory extraction only 1-in-5 messages per group for non-game messages
-    if (!isGame) {
-      const memoryKey = `mem_${chatId}`;
-      const memCount = ((globalThis as any).__memCount ||= new Map<string, number>());
-      const count = (memCount.get(memoryKey) || 0) + 1;
-      memCount.set(memoryKey, count);
-      if (count % 5 === 0) {
-        void runMemoryExtraction(chatId).catch(() => { });
+      // AI Game Winner Congratulation & Loser Roast Commentary
+      void handleGameCommentary(ctx).catch(() => { });
+
+      // Throttled self-learning: run memory extraction only 1-in-5 messages per group for non-game messages
+      if (!isGame) {
+        const memoryKey = `mem_${chatId}`;
+        const memCount = ((globalThis as any).__memCount ||= new Map<string, number>());
+        const count = (memCount.get(memoryKey) || 0) + 1;
+        memCount.set(memoryKey, count);
+        if (count % 5 === 0) {
+          void runMemoryExtraction(chatId).catch(() => { });
+        }
       }
     }
   }
