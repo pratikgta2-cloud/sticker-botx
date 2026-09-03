@@ -1,6 +1,7 @@
 import { Context, InlineKeyboard, InputFile } from "grammy";
 import { renderEmojiStudio, EmojiStudioResult, EmojiStyle, splitEmojis } from "../services/emoji-studio.js";
 import { addMemeStickerToPack } from "./kang.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 interface EmojiSession {
   userId: number;
@@ -98,7 +99,7 @@ export async function emojiHandler(ctx: Context) {
   }
 
   if (!text) {
-    await ctx.reply(EMOJI_HELP_TEXT, {
+    await replyEphemeral(ctx, EMOJI_HELP_TEXT, {
       parse_mode: "HTML",
       reply_to_message_id: replyToId,
     });

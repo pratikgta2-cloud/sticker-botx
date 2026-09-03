@@ -1,8 +1,9 @@
 import { Context } from "grammy";
 
 /**
- * Sends a message in Ephemeral mode to the calling user in group chats (so only they see the instruction/hint),
- * while falling back to standard reply in PM or when the message contains an inline keyboard.
+ * Sends a message in Telegram Ephemeral mode in group chats so that ONLY the calling user
+ * sees the instruction/hint, completely eliminating chat spam.
+ * In private PM chats or unsupported chats, seamlessly falls back to standard reply.
  */
 export async function replyEphemeral(
   ctx: Context,
@@ -12,30 +13,25 @@ export async function replyEphemeral(
   if (!ctx.chat || !ctx.from) return;
 
   const isGroup = ctx.chat.type === "group" || ctx.chat.type === "supergroup";
-  const hasInline = Boolean(
-    options?.reply_markup &&
-      ((options.reply_markup.inline_keyboard &&
-        options.reply_markup.inline_keyboard.length > 0) ||
-        (Array.isArray(options.reply_markup) && options.reply_markup.length > 0))
-  );
 
-  // If in PM (private chat) or has inline keyboard, send normal reply
-  if (!isGroup || hasInline) {
+  // In private chat (DM), only the calling user is present, so standard reply
+  if (!isGroup) {
     return await ctx.reply(text, options);
   }
 
+  // In groups / supergroups: Send strictly in Ephemeral Mode so ONLY the sender sees it!
   try {
-    return await ctx.api.raw.sendMessage({
+    return await (ctx.api.raw.sendMessage as any)({
       chat_id: ctx.chat.id,
       text: text,
-      parse_mode: options.parse_mode,
+      parse_mode: options.parse_mode || "HTML",
       ephemeral_message_parameters: {
         receiver_user_id: ctx.from.id,
       },
-      ...options,
+      disable_web_page_preview: options.disable_web_page_preview ?? true,
     });
   } catch (err) {
-    // Graceful fallback to normal reply if ephemeral parameter is rejected
+    // Graceful fallback to normal reply if ephemeral parameter is rejected by Telegram
     return await ctx.reply(text, options).catch(() => {});
   }
 }

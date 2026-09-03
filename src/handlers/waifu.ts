@@ -6,6 +6,7 @@ import {
   REACTION_TITLES,
   ReactionCategory,
 } from "../services/waifu.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 /**
  * Builds the stylish Anime Reaction Directory
@@ -32,12 +33,20 @@ function buildWaifuDirectoryText(): string {
 }
 
 /**
- * Main /waifu command handler: displays full directory + random waifu art
+ * Main /waifu command handler: displays full directory strictly in Ephemeral Mode in groups
  */
 export async function waifuHandler(ctx: Context) {
-  const waifu = await fetchRandomWaifuArtwork();
+  const isGroup = ctx.chat?.type === "group" || ctx.chat?.type === "supergroup";
   const caption = buildWaifuDirectoryText();
 
+  // In groups: Send directory strictly in Ephemeral Mode so ONLY the user who typed /waifu sees it!
+  if (isGroup) {
+    await replyEphemeral(ctx, caption, { parse_mode: "HTML" });
+    return;
+  }
+
+  // In private DMs: Show with random waifu artwork and search buttons
+  const waifu = await fetchRandomWaifuArtwork();
   const kb = new InlineKeyboard()
     .switchInlineCurrent("🔎 Search Reactions", "waifu ")
     .text("🎲 Random Waifu Art", "waifu:random_art");
