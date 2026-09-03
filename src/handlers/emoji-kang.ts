@@ -2,6 +2,7 @@ import { Context, InputFile } from "grammy";
 import { BOT_TOKEN } from "../config.js";
 import { convertToVideoSticker } from "../services/video-sticker.js";
 import { packQueue, formatPackTitle, uploadStickerWithRetry } from "../services/pack-queue.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 import sharp from "sharp";
 import zlib from "zlib";
 
@@ -107,7 +108,7 @@ export async function emojiKangHandler(ctx: Context) {
   const replyToId = reply?.message_id || ctx.message?.message_id;
 
   if (!reply) {
-    return ctx.reply("❌ Reply to a message containing premium/custom emojis with `/emojikang` to kang them as stickers!", {
+    return replyEphemeral(ctx, "❌ Reply to a message containing premium/custom emojis with `/emojikang` to kang them as stickers!", {
       parse_mode: "Markdown",
       reply_to_message_id: replyToId
     });
@@ -260,7 +261,7 @@ export async function emojiPackHandler(ctx: Context) {
   if (args) {
     setName = extractEmojiPackName(args);
     if (!setName) {
-      return ctx.reply("❌ Invalid emoji pack link or name!\n\nUsage:\n`/emojipack https://t.me/addemoji/pack_name`\n`/emojipack pack_name`\nOr reply to a message with premium emojis.", {
+      return replyEphemeral(ctx, "❌ Invalid emoji pack link or name!\n\nUsage:\n`/emojipack https://t.me/addemoji/pack_name`\n`/emojipack pack_name`\nOr reply to a message with premium emojis.", {
         parse_mode: "Markdown",
         reply_to_message_id: replyToId
       });
@@ -268,7 +269,7 @@ export async function emojiPackHandler(ctx: Context) {
   } else if (reply) {
     const emojiIds = extractCustomEmojiIds(reply);
     if (emojiIds.length === 0) {
-      return ctx.reply("❌ No premium/custom emojis found in the replied message!\n\nYou can also use: `/emojipack https://t.me/addemoji/pack_name`", {
+      return replyEphemeral(ctx, "❌ No premium/custom emojis found in the replied message!\n\nYou can also use: `/emojipack https://t.me/addemoji/pack_name`", {
         parse_mode: "Markdown",
         reply_to_message_id: replyToId
       });
@@ -276,13 +277,13 @@ export async function emojiPackHandler(ctx: Context) {
 
     const stickers = await ctx.api.getCustomEmojiStickers([emojiIds[0]]);
     if (stickers.length === 0 || !stickers[0].set_name) {
-      return ctx.reply("❌ Could not find emoji pack from this emoji!", {
+      return replyEphemeral(ctx, "❌ Could not find emoji pack from this emoji!", {
         reply_to_message_id: replyToId
       });
     }
     setName = stickers[0].set_name;
   } else {
-    return ctx.reply("❌ Reply to a premium emoji or provide a link!\n\nUsage:\n`/emojipack https://t.me/addemoji/pack_name`\n`/emojipack pack_name`\nOr reply to a message with premium emojis.", {
+    return replyEphemeral(ctx, "❌ Reply to a premium emoji or provide a link!\n\nUsage:\n`/emojipack https://t.me/addemoji/pack_name`\n`/emojipack pack_name`\nOr reply to a message with premium emojis.", {
       parse_mode: "Markdown",
       reply_to_message_id: replyToId
     });

@@ -1,6 +1,7 @@
 import { Context, InputFile } from "grammy";
 import { generateVoice, findVoice, listVoices } from "../services/tts.js";
 import { getLangForContext } from "../utils/i18n.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 const VOICE_TIMEOUT_MS = 30000;
 
@@ -41,7 +42,8 @@ export async function voiceHandler(ctx: Context) {
   }
 
   if (!speakText) {
-    await ctx.reply(
+    await replyEphemeral(
+      ctx,
       `🗣️ <b>Natural Human Text-to-Speech Engine</b> 🎙️\n` +
       `━━━━━━━━━━━━━━━━━━━━━\n` +
       `Text ko realistic human voice me sunne ke liye message par reply karein ya text likhein:\n\n` +
@@ -55,7 +57,7 @@ export async function voiceHandler(ctx: Context) {
       `💡 <i>Tip: Kisi ke message par reply karke bhi <code>/say</code> likh sakte ho!</i>`,
       {
         parse_mode: "HTML",
-        reply_parameters: ctx.message?.message_id ? { message_id: ctx.message.message_id } : undefined,
+        reply_to_message_id: ctx.message?.message_id,
       }
     );
     return;
@@ -132,5 +134,5 @@ export async function voicesHandler(ctx: Context) {
   msg += "Usage: <code>/say &lt;voice&gt; &lt;text&gt;</code>\n";
   msg += "Example: <code>/say swara bhai sun na kahan ja raha hai</code>";
 
-  await ctx.reply(msg, { parse_mode: "HTML" });
+  await replyEphemeral(ctx, msg, { parse_mode: "HTML" });
 }

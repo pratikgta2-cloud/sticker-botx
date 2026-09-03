@@ -12,6 +12,7 @@ import {
 } from "../services/ai-client.js";
 import { sanitizeBotReply } from "../utils/text-sanitizer.js";
 import { getLangForContext } from "../utils/i18n.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 const TEXT_PROVIDERS = [
   PROVIDERS.sambanova("Meta-Llama-3.3-70B-Instruct"),
@@ -187,7 +188,8 @@ export async function gptHandler(ctx: Context) {
 
   // If no question, no image, and no replied message: show beautiful interactive usage card
   if (!hasQuery && !hasImage && !hasRepliedText) {
-    await ctx.reply(
+    await replyEphemeral(
+      ctx,
       `🧠 *PAW PAW GPT & VISION AI* 🐾\n` +
       `━━━━━━━━━━━━━━━━━━━━━━\n\n` +
       `*World-Class AI Brain + Game & Riddle Solver!* ⚡\n\n` +

@@ -1,6 +1,7 @@
 import { Context } from "grammy";
 import { BOT_TOKEN } from "../config.js";
 import { transcribeAudio, resolveLanguageCode, translateText } from "../services/transcribe.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 export async function transcribeHandler(ctx: Context) {
   const msg = ctx.message;
@@ -156,7 +157,8 @@ export async function transcribeHandler(ctx: Context) {
   // ──────────────────────────────────────────────────────────
   // CASE 4: Help Info
   // ──────────────────────────────────────────────────────────
-  await ctx.reply(
+  await replyEphemeral(
+    ctx,
     `🌐 <b>Voice Transcriber & AI Language Translator</b> 🎙️\n` +
     `━━━━━━━━━━━━━━━━━━━━━\n` +
     `Kisi bhi <b>Voice Note</b> ya <b>Text message</b> par reply karein:\n\n` +
@@ -169,7 +171,7 @@ export async function transcribeHandler(ctx: Context) {
     `💡 <i>Voice note par reply karne se bina kisi card/header ke seedha clean text aayega!</i>`,
     {
       parse_mode: "HTML",
-      reply_parameters: { message_id: msg.message_id },
+      reply_to_message_id: msg.message_id,
     }
   );
 }
