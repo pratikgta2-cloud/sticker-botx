@@ -29,6 +29,7 @@ import { txtHandler, txtsHandler } from "./handlers/txt.js";
 import { aniHandler, aniStylesHandler } from "./handlers/ani.js";
 import { emojiHandler, emojiCallbackHandler } from "./handlers/emoji.js";
 import { dubuHandler } from "./handlers/dudu-bubu.js";
+import { waifuHandler, reactionHandler, waifuCallbackHandler } from "./handlers/waifu.js";
 import { addStickerHandler } from "./handlers/addsticker.js";
 
 import { tnrHandler } from "./handlers/tnr.js";
@@ -1208,6 +1209,15 @@ bot.command(["kangset", "kangpacks", "kangsettings", "kangs"], kangSettingsComma
 
 
 bot.command("random", randomHandler);
+bot.command(["waifu", "miku"], waifuHandler);
+bot.command(
+  [
+    "hug", "pat", "kiss", "wave", "cuddle", "smile", "wink",
+    "highfive", "slap", "bonk", "dance", "cry", "bite", "smug",
+    "poke", "yeet", "blush",
+  ],
+  (ctx) => reactionHandler(ctx)
+);
 
 bot.command("gif", gifHandler);
 bot.command("wrap", wrapHandler);
@@ -1513,6 +1523,12 @@ bot.on("callback_query:data", async (ctx) => {
   // ── Emoji Studio 2.0 callback router ──
   if (data.startsWith("emojw:")) {
     await emojiCallbackHandler(ctx);
+    return;
+  }
+
+  // ── Waifu & Anime Reactions callback router ──
+  if (data.startsWith("waifu:")) {
+    await waifuCallbackHandler(ctx);
     return;
   }
 

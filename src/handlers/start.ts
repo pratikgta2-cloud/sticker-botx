@@ -201,6 +201,19 @@ const FEATURE_INFO: Record<string, { text: string; category: string }> = {
       `• /dubu 😍\n` +
       `• /dubu sleeping`,
   },
+  waifu: {
+    category: "image",
+    text:
+      `🌸 AI WAIFU & ANIME REACTIONS\n` +
+      `━━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `📌 Chat: /waifu <message> ya /miku <message>\n` +
+      `📌 Menu: /waifu (interactive reaction buttons)\n\n` +
+      `✨ Anime Reactions (reply to anyone):\n` +
+      `• /hug, /pat, /kiss, /cuddle\n` +
+      `• /slap, /bonk, /bite, /poke\n` +
+      `• /wave, /smile, /wink, /dance\n\n` +
+      `AI Miku aapki cute anime companion hai! 💕`,
+  },
   tnr: {
     category: "image",
     text:
