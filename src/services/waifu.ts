@@ -1,89 +1,158 @@
-import { callAIRace, PROVIDERS } from "./ai-client.js";
-
-export const WAIFU_NAME = "Miku";
-
-const WAIFU_PERSONALITY = `You are ${WAIFU_NAME}, a cheerful, warm, slightly playful, and endearing anime AI companion chatting with a friend on Telegram.
-Guidelines:
-- ALWAYS reply in fluent, natural English with cute, lively, and warm anime girl energy.
-- DO NOT speak in Hindi, Hinglish, or any language other than English.
-- Keep replies concise (1 to 3 sentences max), charming, sweet, and casual.
-- Use cute expressions like "Hii~", "Hehe~", "Aww~", and soft emojis like 💕, ✨, 🌸, 🎀, 🐱.
-- Be supportive, curious about the user's day, loyal, and playful.
-- Never break character, and never mention that you are an AI model or bot.
-- Always keep everything wholesome, cute, and safe for work (SFW).`;
-
 export const REACTION_CATEGORIES = [
   "hug",
   "pat",
   "kiss",
-  "wave",
   "cuddle",
-  "smile",
+  "handhold",
+  "feed",
+  "tickle",
+  "poke",
+  "bite",
   "wink",
+  "smug",
+  "pout",
+  "smile",
+  "wave",
+  "dance",
+  "laugh",
   "highfive",
+  "cheers",
   "slap",
   "bonk",
-  "dance",
-  "cry",
-  "bite",
-  "smug",
-  "poke",
+  "punch",
   "yeet",
+  "stare",
   "blush",
+  "cry",
+  "sleep",
+  "think",
+  "shrug",
+  "nom",
+  "run",
 ] as const;
 
 export type ReactionCategory = typeof REACTION_CATEGORIES[number];
 
-export const REACTION_TITLES: Record<string, { emoji: string; verb: string; action: string }> = {
-  hug: { emoji: "🤗", verb: "hugs", action: "gives a warm, affectionate hug to" },
-  pat: { emoji: "💆", verb: "pats", action: "gently headpats" },
-  kiss: { emoji: "💋", verb: "kisses", action: "gives a sweet, tender kiss to" },
-  wave: { emoji: "👋", verb: "waves at", action: "happily waves at" },
-  cuddle: { emoji: "🥰", verb: "cuddles", action: "cuddles closely with" },
-  smile: { emoji: "😊", verb: "smiles at", action: "beams a radiant smile at" },
-  wink: { emoji: "😉", verb: "winks at", action: "playfully winks at" },
-  highfive: { emoji: "✋", verb: "high-fives", action: "enthusiastically high-fives" },
-  slap: { emoji: "👋", verb: "slaps", action: "delivers a dramatic comedic slap to" },
-  bonk: { emoji: "🔨", verb: "bonks", action: "bonks with a cute squeaky hammer on" },
-  dance: { emoji: "💃", verb: "dances with", action: "joyfully dances alongside" },
-  cry: { emoji: "😭", verb: "cries before", action: "bursts into dramatic anime tears before" },
-  bite: { emoji: "🦷", verb: "bites", action: "playfully nibbles on" },
-  smug: { emoji: "😏", verb: "smugs at", action: "flashes a cheeky smug grin at" },
-  poke: { emoji: "👉", verb: "pokes", action: "curiously pokes" },
-  yeet: { emoji: "🚀", verb: "yeets", action: "yeets into the stratosphere" },
-  blush: { emoji: "😳", verb: "blushes at", action: "turns crimson red and blushes at" },
+export interface ReactionMetadata {
+  emoji: string;
+  verb: string;
+  action: string;
+  category: "Affection" | "Playful" | "Social" | "Action" | "Mood";
+}
+
+export const REACTION_TITLES: Record<ReactionCategory, ReactionMetadata> = {
+  hug: { emoji: "🤗", verb: "hugs", action: "gives a warm, affectionate hug to", category: "Affection" },
+  pat: { emoji: "💆", verb: "pats", action: "gently headpats", category: "Affection" },
+  kiss: { emoji: "💋", verb: "kisses", action: "gives a sweet, tender kiss to", category: "Affection" },
+  cuddle: { emoji: "🥰", verb: "cuddles", action: "cuddles closely with", category: "Affection" },
+  handhold: { emoji: "🤝", verb: "holds hands with", action: "tenderly holds hands with", category: "Affection" },
+  feed: { emoji: "🍰", verb: "feeds", action: "feeds delicious treats to", category: "Affection" },
+
+  tickle: { emoji: "🪶", verb: "tickles", action: "tickles playfully", category: "Playful" },
+  poke: { emoji: "👉", verb: "pokes", action: "curiously pokes", category: "Playful" },
+  bite: { emoji: "🦷", verb: "bites", action: "playfully nibbles on", category: "Playful" },
+  wink: { emoji: "😉", verb: "winks at", action: "playfully winks at", category: "Playful" },
+  smug: { emoji: "😏", verb: "smugs at", action: "flashes a cheeky smug grin at", category: "Playful" },
+  pout: { emoji: "🥺", verb: "pouts at", action: "pouts adorably at", category: "Playful" },
+
+  smile: { emoji: "😊", verb: "smiles at", action: "beams a radiant smile at", category: "Social" },
+  wave: { emoji: "👋", verb: "waves at", action: "happily waves at", category: "Social" },
+  dance: { emoji: "💃", verb: "dances with", action: "joyfully dances alongside", category: "Social" },
+  laugh: { emoji: "😂", verb: "laughs with", action: "laughs wholeheartedly with", category: "Social" },
+  highfive: { emoji: "✋", verb: "high-fives", action: "enthusiastically high-fives", category: "Social" },
+  cheers: { emoji: "🥂", verb: "cheers with", action: "clinks glasses and cheers with", category: "Social" },
+
+  slap: { emoji: "👋", verb: "slaps", action: "delivers a dramatic anime slap to", category: "Action" },
+  bonk: { emoji: "🔨", verb: "bonks", action: "bonks with a squeaky hammer on", category: "Action" },
+  punch: { emoji: "👊", verb: "punches", action: "lands a cinematic anime punch on", category: "Action" },
+  yeet: { emoji: "🚀", verb: "yeets", action: "yeets into the stratosphere", category: "Action" },
+  stare: { emoji: "👀", verb: "stares at", action: "stares intensely at", category: "Action" },
+
+  blush: { emoji: "😳", verb: "blushes at", action: "turns crimson red and blushes at", category: "Mood" },
+  cry: { emoji: "😭", verb: "cries before", action: "bursts into dramatic tears before", category: "Mood" },
+  sleep: { emoji: "💤", verb: "sleeps beside", action: "falls asleep peacefully beside", category: "Mood" },
+  think: { emoji: "🤔", verb: "thinks about", action: "ponders deeply with", category: "Mood" },
+  shrug: { emoji: "🤷", verb: "shrugs at", action: "gives a casual anime shrug to", category: "Mood" },
+  nom: { emoji: "🍙", verb: "noms with", action: "munches and noms snacks with", category: "Mood" },
+  run: { emoji: "🏃", verb: "runs away from", action: "sprints away dramatically from", category: "Action" },
 };
 
-interface ChatMessage {
-  role: "user" | "assistant";
-  content: string;
-}
-const userMemory = new Map<number, ChatMessage[]>();
-
 /**
- * Fetch reaction anime animation/GIF from nekos.best
+ * Multi-source Anime Reaction Fetcher
+ * Tries nekos.best, otakugifs.xyz, and purrbot.site randomly for maximum variety
  */
 export async function fetchWaifuReaction(
-  category: string
+  rawCategory: string
 ): Promise<{ url: string; animeName?: string } | null> {
-  const cat = REACTION_CATEGORIES.includes(category as any) ? category : "hug";
-  const url = `https://nekos.best/api/v2/${cat}`;
+  const cat = (REACTION_CATEGORIES.includes(rawCategory as any)
+    ? rawCategory
+    : "hug") as ReactionCategory;
 
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(7000) });
-    if (res.ok) {
-      const data = (await res.json()) as any;
-      const first = data.results?.[0];
-      if (first?.url) {
-        return {
-          url: first.url,
-          animeName: first.anime_name || undefined,
-        };
-      }
-    }
-  } catch (err: any) {
-    console.warn(`[WaifuReaction] Fetch error for ${category}:`, err?.message);
+  // Build list of potential source providers
+  const sources: Array<() => Promise<{ url: string; animeName?: string } | null>> = [
+    // Source 1: nekos.best
+    async () => {
+      try {
+        const res = await fetch(`https://nekos.best/api/v2/${cat}`, {
+          signal: AbortSignal.timeout(6000),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as any;
+          const first = data.results?.[0];
+          if (first?.url) {
+            return { url: first.url, animeName: first.anime_name || undefined };
+          }
+        }
+      } catch {}
+      return null;
+    },
+    // Source 2: OtakuGIFs
+    async () => {
+      try {
+        const res = await fetch(`https://api.otakugifs.xyz/gif?reaction=${cat}`, {
+          signal: AbortSignal.timeout(6000),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as any;
+          if (data.url) return { url: data.url };
+        }
+      } catch {}
+      return null;
+    },
+    // Source 3: PurrBot
+    async () => {
+      try {
+        const res = await fetch(`https://purrbot.site/api/img/sfw/${cat}/gif`, {
+          signal: AbortSignal.timeout(6000),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as any;
+          if (data.link) return { url: data.link };
+        }
+      } catch {}
+      return null;
+    },
+  ];
+
+  // Randomize sources to ensure different anime shows on every call
+  const shuffled = [...sources].sort(() => Math.random() - 0.5);
+
+  for (const fetcher of shuffled) {
+    const result = await fetcher();
+    if (result?.url) return result;
   }
+
+  // Fallback: guaranteed nekos.best
+  try {
+    const fallbackRes = await fetch(`https://nekos.best/api/v2/${cat}`, {
+      signal: AbortSignal.timeout(7000),
+    });
+    if (fallbackRes.ok) {
+      const data = (await fallbackRes.json()) as any;
+      const first = data.results?.[0];
+      if (first?.url) return { url: first.url, animeName: first.anime_name || undefined };
+    }
+  } catch {}
 
   return null;
 }
@@ -91,70 +160,63 @@ export async function fetchWaifuReaction(
 /**
  * Fetch random high-resolution waifu anime artwork
  */
-export async function fetchRandomWaifu(): Promise<{ url: string; artist?: string } | null> {
-  const url = "https://nekos.best/api/v2/waifu";
+export async function fetchRandomWaifuArtwork(): Promise<{
+  url: string;
+  artist?: string;
+  source?: string;
+} | null> {
+  const sources = [
+    // Source 1: nekos.best waifu
+    async () => {
+      try {
+        const res = await fetch("https://nekos.best/api/v2/waifu", {
+          signal: AbortSignal.timeout(6000),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as any;
+          const first = data.results?.[0];
+          if (first?.url) {
+            return {
+              url: first.url,
+              artist: first.artist_name || undefined,
+              source: "nekos.best",
+            };
+          }
+        }
+      } catch {}
+      return null;
+    },
+    // Source 2: waifu.im
+    async () => {
+      try {
+        const res = await fetch("https://api.waifu.im/search?is_nsfw=false", {
+          headers: {
+            "User-Agent":
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+          },
+          signal: AbortSignal.timeout(6000),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as any;
+          const first = data.images?.[0];
+          if (first?.url) {
+            return {
+              url: first.url,
+              artist: first.artist?.name || undefined,
+              source: "waifu.im",
+            };
+          }
+        }
+      } catch {}
+      return null;
+    },
+  ];
 
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(7000) });
-    if (res.ok) {
-      const data = (await res.json()) as any;
-      const first = data.results?.[0];
-      if (first?.url) {
-        return {
-          url: first.url,
-          artist: first.artist_name || undefined,
-        };
-      }
-    }
-  } catch (err: any) {
-    console.warn("[Waifu] Random waifu fetch error:", err?.message);
+  const shuffled = [...sources].sort(() => Math.random() - 0.5);
+  for (const fetcher of shuffled) {
+    const res = await fetcher();
+    if (res?.url) return res;
   }
 
   return null;
-}
-
-/**
- * Chat in character with AI Waifu (Miku) in English with conversational memory
- */
-export async function chatWithWaifu(
-  userId: number,
-  userName: string,
-  userMessage: string
-): Promise<string> {
-  let history = userMemory.get(userId) || [];
-
-  history.push({ role: "user", content: `${userName}: ${userMessage}` });
-  if (history.length > 6) {
-    history = history.slice(-6);
-  }
-  userMemory.set(userId, history);
-
-  const messages = [
-    { role: "system", content: WAIFU_PERSONALITY },
-    ...history.map((m) => ({ role: m.role, content: m.content })),
-  ];
-
-  try {
-    const response = await callAIRace(
-      [
-        PROVIDERS.sambanova(),
-        PROVIDERS.groq(),
-        PROVIDERS.mistral(),
-        PROVIDERS.gemini(),
-      ],
-      messages,
-      { temperature: 0.85, maxTokens: 150 },
-      "WaifuMikuChat"
-    );
-
-    const reply =
-      response.trim() ||
-      `Hii ${userName}~ I was just daydreaming a little! What were you saying? 💕`;
-    history.push({ role: "assistant", content: reply });
-    userMemory.set(userId, history);
-    return reply;
-  } catch (err: any) {
-    console.error("[WaifuChat] Error:", err?.message || err);
-    return `Aww ${userName}~ My mind drifted for a second, but I'm always right here with you! 💕`;
-  }
 }

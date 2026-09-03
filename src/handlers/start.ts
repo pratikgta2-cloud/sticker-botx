@@ -204,15 +204,17 @@ const FEATURE_INFO: Record<string, { text: string; category: string }> = {
   waifu: {
     category: "image",
     text:
-      `🌸 AI WAIFU & ANIME REACTIONS\n` +
+      `🌸 ANIME WAIFU & REACTIONS (30 Commands)\n` +
       `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-      `📌 Chat: /waifu <message> ya /miku <message>\n` +
-      `📌 Menu: /waifu (interactive reaction buttons)\n\n` +
-      `✨ Anime Reactions (reply to anyone):\n` +
-      `• /hug, /pat, /kiss, /cuddle\n` +
-      `• /slap, /bonk, /bite, /poke\n` +
-      `• /wave, /smile, /wink, /dance\n\n` +
-      `AI Miku aapki cute anime companion hai! 💕`,
+      `📌 Command: /waifu (browse full directory)\n` +
+      `📌 Inline: @bot waifu or @bot hug\n\n` +
+      `✨ 30 Reactions (reply to anyone):\n` +
+      `• Affection: /hug, /pat, /kiss, /cuddle, /handhold, /feed\n` +
+      `• Playful: /tickle, /poke, /bite, /wink, /smug, /pout\n` +
+      `• Social: /smile, /wave, /dance, /laugh, /highfive, /cheers\n` +
+      `• Action: /slap, /bonk, /punch, /yeet, /stare, /run\n` +
+      `• Mood: /blush, /cry, /sleep, /think, /shrug, /nom\n\n` +
+      `Multi-source animated anime GIFs from PurrBot, OtakuGIFs & Nekos! 💕`,
   },
   tnr: {
     category: "image",

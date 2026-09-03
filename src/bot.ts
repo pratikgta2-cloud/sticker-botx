@@ -30,6 +30,7 @@ import { aniHandler, aniStylesHandler } from "./handlers/ani.js";
 import { emojiHandler, emojiCallbackHandler } from "./handlers/emoji.js";
 import { dubuHandler } from "./handlers/dudu-bubu.js";
 import { waifuHandler, reactionHandler, waifuCallbackHandler } from "./handlers/waifu.js";
+import { REACTION_CATEGORIES, REACTION_TITLES } from "./services/waifu.js";
 import { addStickerHandler } from "./handlers/addsticker.js";
 
 import { tnrHandler } from "./handlers/tnr.js";
@@ -1209,12 +1210,14 @@ bot.command(["kangset", "kangpacks", "kangsettings", "kangs"], kangSettingsComma
 
 
 bot.command("random", randomHandler);
-bot.command(["waifu", "miku"], waifuHandler);
+bot.command("waifu", waifuHandler);
 bot.command(
   [
-    "hug", "pat", "kiss", "wave", "cuddle", "smile", "wink",
-    "highfive", "slap", "bonk", "dance", "cry", "bite", "smug",
-    "poke", "yeet", "blush",
+    "hug", "pat", "kiss", "cuddle", "handhold", "feed",
+    "tickle", "poke", "bite", "wink", "smug", "pout",
+    "smile", "wave", "dance", "laugh", "highfive", "cheers",
+    "slap", "bonk", "punch", "yeet", "stare",
+    "blush", "cry", "sleep", "think", "shrug", "nom", "run",
   ],
   (ctx) => reactionHandler(ctx)
 );
@@ -1730,6 +1733,26 @@ bot.on("callback_query:data", async (ctx) => {
 // ═══════════════════════════════════════
 bot.on("inline_query", async (ctx) => {
   const query = ctx.inlineQuery.query.trim();
+
+  // Inline Anime Reactions: @bot waifu or @bot hug / pat / kiss / etc.
+  if (/^(?:waifu|reaction|hug|pat|kiss|cuddle|slap|bonk|dance|feed|bite|poke|wink|pout|smug|handhold)/i.test(query)) {
+    const rawSearch = query.toLowerCase().replace(/^(?:waifu|reaction)\s*/i, "").trim();
+    const matching = REACTION_CATEGORIES.filter((c) => !rawSearch || c.includes(rawSearch));
+    const results = (matching.length > 0 ? matching : REACTION_CATEGORIES).slice(0, 25).map((cat) => {
+      const meta = REACTION_TITLES[cat];
+      return {
+        type: "article" as const,
+        id: `waifu_inline_${cat}:${Date.now()}_${Math.random()}`,
+        title: `${meta.emoji} /${cat} (${meta.category})`,
+        description: `Anime reaction: ${meta.action}`,
+        input_message_content: {
+          message_text: `/${cat}`,
+        },
+      };
+    });
+    await ctx.answerInlineQuery(results, { cache_time: 30 });
+    return;
+  }
 
   // Specific inline prefix: @PawPawKitten_bot say <text> or voice <text>
   if (/^(?:say|speak|voice)\s+/i.test(query)) {
