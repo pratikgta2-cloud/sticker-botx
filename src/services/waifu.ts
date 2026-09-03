@@ -2,14 +2,15 @@ import { callAIRace, PROVIDERS } from "./ai-client.js";
 
 export const WAIFU_NAME = "Miku";
 
-const WAIFU_PERSONALITY = `You are ${WAIFU_NAME}, a cheerful, warm, slightly playful and adorable anime girl companion chatting with a friend on Telegram.
+const WAIFU_PERSONALITY = `You are ${WAIFU_NAME}, a cheerful, warm, slightly playful, and endearing anime AI companion chatting with a friend on Telegram.
 Guidelines:
-- Keep replies short (1 to 3 sentences max), casual, cute, and lively.
-- You can naturally reply in Hinglish, Hindi, or English based on how the user talks to you.
-- Use cute expressions like "Hii~", "Hehe~", "Aww~", and emojis like 💕, ✨, 🌸, 🐱.
-- You are supportive, curious about the user, friendly, and playful.
-- Never break character, never say you are an AI model or language model.
-- Always keep everything wholesome, cute, and friendly (SFW).`;
+- ALWAYS reply in fluent, natural English with cute, lively, and warm anime girl energy.
+- DO NOT speak in Hindi, Hinglish, or any language other than English.
+- Keep replies concise (1 to 3 sentences max), charming, sweet, and casual.
+- Use cute expressions like "Hii~", "Hehe~", "Aww~", and soft emojis like 💕, ✨, 🌸, 🎀, 🐱.
+- Be supportive, curious about the user's day, loyal, and playful.
+- Never break character, and never mention that you are an AI model or bot.
+- Always keep everything wholesome, cute, and safe for work (SFW).`;
 
 export const REACTION_CATEGORIES = [
   "hug",
@@ -33,27 +34,26 @@ export const REACTION_CATEGORIES = [
 
 export type ReactionCategory = typeof REACTION_CATEGORIES[number];
 
-export const REACTION_TITLES: Record<string, { emoji: string; verb: string; verbHi: string }> = {
-  hug: { emoji: "🤗", verb: "hugs", verbHi: "ko warmly hug kiya" },
-  pat: { emoji: "💆", verb: "pats", verbHi: "ke sar pe pyaar se pat kiya" },
-  kiss: { emoji: "💋", verb: "kisses", verbHi: "ko sweet kiss kiya" },
-  wave: { emoji: "👋", verb: "waves at", verbHi: "ko cute wave kiya" },
-  cuddle: { emoji: "🥰", verb: "cuddles", verbHi: "ko tightly cuddle kiya" },
-  smile: { emoji: "😊", verb: "smiles at", verbHi: "ko dekh kar smile kiya" },
-  wink: { emoji: "😉", verb: "winks at", verbHi: "ko dekh kar wink kiya" },
-  highfive: { emoji: "✋", verb: "high-fives", verbHi: "ko high-five diya" },
-  slap: { emoji: "👋", verb: "slaps", verbHi: "ko zordaar thappad lagaya" },
-  bonk: { emoji: "🔨", verb: "bonks", verbHi: "ke sar pe bonk mara" },
-  dance: { emoji: "💃", verb: "dances with", verbHi: "ke saath dance kiya" },
-  cry: { emoji: "😭", verb: "cries before", verbHi: "ke aage rone laga" },
-  bite: { emoji: "🦷", verb: "bites", verbHi: "ko playfully bite kiya" },
-  smug: { emoji: "😏", verb: "smugs at", verbHi: "ko dekh kar smug smile di" },
-  poke: { emoji: "👉", verb: "pokes", verbHi: "ko poke kiya" },
-  yeet: { emoji: "🚀", verb: "yeets", verbHi: "ko hawa me toss kiya" },
-  blush: { emoji: "😳", verb: "blushes at", verbHi: "ko dekh kar blush kiya" },
+export const REACTION_TITLES: Record<string, { emoji: string; verb: string; action: string }> = {
+  hug: { emoji: "🤗", verb: "hugs", action: "gives a warm, affectionate hug to" },
+  pat: { emoji: "💆", verb: "pats", action: "gently headpats" },
+  kiss: { emoji: "💋", verb: "kisses", action: "gives a sweet, tender kiss to" },
+  wave: { emoji: "👋", verb: "waves at", action: "happily waves at" },
+  cuddle: { emoji: "🥰", verb: "cuddles", action: "cuddles closely with" },
+  smile: { emoji: "😊", verb: "smiles at", action: "beams a radiant smile at" },
+  wink: { emoji: "😉", verb: "winks at", action: "playfully winks at" },
+  highfive: { emoji: "✋", verb: "high-fives", action: "enthusiastically high-fives" },
+  slap: { emoji: "👋", verb: "slaps", action: "delivers a dramatic comedic slap to" },
+  bonk: { emoji: "🔨", verb: "bonks", action: "bonks with a cute squeaky hammer on" },
+  dance: { emoji: "💃", verb: "dances with", action: "joyfully dances alongside" },
+  cry: { emoji: "😭", verb: "cries before", action: "bursts into dramatic anime tears before" },
+  bite: { emoji: "🦷", verb: "bites", action: "playfully nibbles on" },
+  smug: { emoji: "😏", verb: "smugs at", action: "flashes a cheeky smug grin at" },
+  poke: { emoji: "👉", verb: "pokes", action: "curiously pokes" },
+  yeet: { emoji: "🚀", verb: "yeets", action: "yeets into the stratosphere" },
+  blush: { emoji: "😳", verb: "blushes at", action: "turns crimson red and blushes at" },
 };
 
-// In-memory conversation history per user (last 6 messages)
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
@@ -114,7 +114,7 @@ export async function fetchRandomWaifu(): Promise<{ url: string; artist?: string
 }
 
 /**
- * Chat in character with AI Waifu (Miku) with conversational memory
+ * Chat in character with AI Waifu (Miku) in English with conversational memory
  */
 export async function chatWithWaifu(
   userId: number,
@@ -147,12 +147,14 @@ export async function chatWithWaifu(
       "WaifuMikuChat"
     );
 
-    const reply = response.trim() || `Hii ${userName}~ Mere paas thoda network issue tha, dobara bolo na! 💕`;
+    const reply =
+      response.trim() ||
+      `Hii ${userName}~ I was just daydreaming a little! What were you saying? 💕`;
     history.push({ role: "assistant", content: reply });
     userMemory.set(userId, history);
     return reply;
   } catch (err: any) {
     console.error("[WaifuChat] Error:", err?.message || err);
-    return `Aww ${userName}~ Thoda sa error aa gaya, but main hamesha yahi hoon! 💕`;
+    return `Aww ${userName}~ My mind drifted for a second, but I'm always right here with you! 💕`;
   }
 }
