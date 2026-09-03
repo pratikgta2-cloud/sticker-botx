@@ -3,6 +3,7 @@ import { generateQuotlySticker, QuotlyMessage } from "../services/quotly-rendere
 import { getCachedReply, getCachedMessage } from "../utils/reply-cache.js";
 import { BOT_TOKEN } from "../config.js";
 import { sql } from "../db/index.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 export const COLORS = [
   "red", "blue", "green", "yellow", "pink", "purple", "orange", "cyan", "white", "black",
@@ -597,7 +598,8 @@ export interface QuoteOptions {
 export async function handleQuoteCore(ctx: Context, options: QuoteOptions = {}) {
   const repliedMessage = ctx.message?.reply_to_message;
   if (!repliedMessage) {
-    return ctx.reply(
+    return replyEphemeral(
+      ctx,
       "✨ <b>PAW PAW QUOTE STUDIO</b> 🐱💬\n" +
       "━━━━━━━━━━━━━━━━━━━━━\n" +
       "<i>Kisi bhi message par reply karke instant quote sticker ya video animation banayein!</i>\n\n" +
@@ -1082,6 +1084,6 @@ export async function qcolorHandler(ctx: Context) {
     `• <code>/qtrf orange Main party dunga</code> (Fake quote + reply chain)\n` +
     `• <code>/qt -r -f Main party dunga</code> (Combined flags)`;
 
-  await ctx.reply(text, { parse_mode: "HTML" });
+  await replyEphemeral(ctx, text, { parse_mode: "HTML" });
 }
 

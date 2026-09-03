@@ -2,6 +2,7 @@ import { Context, InputFile } from "grammy";
 import { scaleStickerBuffer } from "../services/sticker-scaler.js";
 import { packQueue, formatPackTitle, uploadStickerWithRetry } from "../services/pack-queue.js";
 import { upsertPackInDb } from "./kang.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 const PACK_NAME_MAX = 64;
 
@@ -113,7 +114,7 @@ export async function shrinkHandler(ctx: Context) {
   const replyToId = reply?.message_id;
 
   if (!reply) {
-    return ctx.reply("❌ Reply to any sticker, photo, GIF, or video with `/shrink [percent]` (e.g. `/shrink 50`) to resize it!", {
+    return replyEphemeral(ctx, "❌ Reply to any sticker, photo, GIF, or video with `/shrink [percent]` (e.g. `/shrink 50`) to resize it!", {
       parse_mode: "Markdown",
       reply_to_message_id: replyToId
     });
@@ -165,7 +166,7 @@ export async function shrinkPackHandler(ctx: Context) {
   const replyToId = reply?.message_id;
 
   if (!reply || !reply.sticker) {
-    return ctx.reply("❌ Reply to any sticker from a pack with `/shrinkpack [percent] [custom name]`\n\n<b>Examples:</b>\n• <code>/shrinkpack 50 My Cool Pack</code>\n• <code>/shrinkpack 40</code>\n• <code>/shrinkpack Cute Kittens</code>", {
+    return replyEphemeral(ctx, "❌ Reply to any sticker from a pack with `/shrinkpack [percent] [custom name]`\n\n<b>Examples:</b>\n• <code>/shrinkpack 50 My Cool Pack</code>\n• <code>/shrinkpack 40</code>\n• <code>/shrinkpack Cute Kittens</code>", {
       parse_mode: "HTML",
       reply_to_message_id: replyToId
     });

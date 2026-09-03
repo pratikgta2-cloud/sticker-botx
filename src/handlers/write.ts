@@ -2,6 +2,7 @@ import { Context, InputFile } from "grammy";
 import { generateHandwritingImage } from "../services/handwriting.js";
 import { afterWriteKeyboard } from "../utils/keyboard.js";
 import { getLangForContext } from "../utils/i18n.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 const lastWriteTexts = new Map<number, string>();
 const MAX_TEXT_LENGTH = 500;
@@ -13,7 +14,8 @@ export async function handwritingHandler(ctx: Context) {
 
   if (!text) {
     if (lang === "en") {
-      await ctx.reply(
+      await replyEphemeral(
+        ctx,
         "✍️ **WRITE** — Handwritten on notebook paper!\n" +
         "━━━━━━━━━━━━━━━━━━━━━\n\n" +
         "Usage: `/write <text>`\n\n" +
@@ -24,7 +26,8 @@ export async function handwritingHandler(ctx: Context) {
         { parse_mode: "Markdown", reply_to_message_id: replyToId }
       );
     } else {
-      await ctx.reply(
+      await replyEphemeral(
+        ctx,
         "✍️ **WRITE** — Notebook pe likho!\n" +
         "━━━━━━━━━━━━━━━━━━━━━\n\n" +
         "Usage: `/write <text>`\n\n" +

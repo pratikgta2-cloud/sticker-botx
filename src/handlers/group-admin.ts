@@ -2,6 +2,7 @@ import { Context, InlineKeyboard } from "grammy";
 import { sql } from "../db/index.js";
 import { isOwner } from "../config.js";
 import { getLangForContext } from "../utils/i18n.js";
+import { replyEphemeral } from "../utils/ephemeral.js";
 
 // ═══════════════════════════════════════
 //  ADMIN PERMISSION HELPERS
@@ -78,13 +79,13 @@ export async function banHandler(ctx: Context) {
   }
 
   if (!(await isGroupAdmin(ctx))) {
-    await ctx.reply(lang === "en" ? "❌ Only Group Admins can run this command!" : "❌ Ye command sirf Group Admins chala sakte hain!", { reply_to_message_id: replyToId });
+    await replyEphemeral(ctx, lang === "en" ? "❌ Only Group Admins can run this command!" : "❌ Ye command sirf Group Admins chala sakte hain!", { reply_to_message_id: replyToId });
     return;
   }
 
   const target = await extractTargetUser(ctx);
   if (!target || !target.userId) {
-    await ctx.reply(lang === "en" 
+    await replyEphemeral(ctx, lang === "en" 
       ? "⚠️ Specify target user! Reply to a message or mention User ID.\nUsage: `/ban @user [reason]`" 
       : "⚠️ Target user batao! Kisi message pe reply karo ya User ID mention karo.\nUsage: `/ban @user [reason]`", {
       parse_mode: "Markdown",
@@ -157,13 +158,13 @@ export async function muteHandler(ctx: Context) {
   const replyToId = ctx.message?.reply_to_message?.message_id || ctx.message?.message_id;
   if (!ctx.chat || ctx.chat.type === "private") return;
   if (!(await isGroupAdmin(ctx))) {
-    await ctx.reply("❌ Ye command sirf Group Admins ke liye hai!", { reply_to_message_id: replyToId });
+    await replyEphemeral(ctx, "❌ Ye command sirf Group Admins ke liye hai!", { reply_to_message_id: replyToId });
     return;
   }
 
   const target = await extractTargetUser(ctx);
   if (!target || !target.userId) {
-    await ctx.reply("⚠️ Target user batao! Usage: `/mute @user` ya reply karo.", { parse_mode: "Markdown", reply_to_message_id: replyToId });
+    await replyEphemeral(ctx, "⚠️ Target user batao! Usage: `/mute @user` ya reply karo.", { parse_mode: "Markdown", reply_to_message_id: replyToId });
     return;
   }
 
