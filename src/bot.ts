@@ -27,7 +27,7 @@ import { clearHandler } from "./handlers/clear.js";
 import { txtHandler, txtsHandler } from "./handlers/txt.js";
 
 import { aniHandler, aniStylesHandler } from "./handlers/ani.js";
-import { emojiHandler } from "./handlers/emoji.js";
+import { emojiHandler, emojiCallbackHandler } from "./handlers/emoji.js";
 import { dubuHandler } from "./handlers/dudu-bubu.js";
 import { addStickerHandler } from "./handlers/addsticker.js";
 
@@ -1507,6 +1507,12 @@ bot.on("callback_query:data", async (ctx) => {
   // ── Meme Editor Wizard callback router ──
   if (data.startsWith("memew:")) {
     await memeWizardCallbackHandler(ctx);
+    return;
+  }
+
+  // ── Emoji Studio 2.0 callback router ──
+  if (data.startsWith("emojw:")) {
+    await emojiCallbackHandler(ctx);
     return;
   }
 
