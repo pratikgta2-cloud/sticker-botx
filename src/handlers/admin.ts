@@ -155,21 +155,24 @@ const aiDrafts = new Map<string, AIDraft>();
  * Uses AI to transform raw admin bullet points or announcements into a stunning, professional broadcast message.
  */
 export async function formatBroadcastWithAI(draft: string): Promise<string> {
-  const systemPrompt = `You are a professional Telegram Broadcast Copywriter and Formatting Expert.
-The admin will provide rough lines, update notes, or an announcement.
-Transform it into a stunning, eye-catching, highly professional Telegram broadcast message:
-- Start with a bold, exciting headline with matching emojis (e.g. 🚀 *MAJOR UPDATE IS LIVE!* 🐾).
-- Organize the content cleanly with clear sections, bullet points, and neat spacing.
-- Enhance the tone to make it enthusiastic, engaging, and clear (Hinglish/English as per the input).
-- Add a compelling Call to Action (CTA) at the bottom.
+  const systemPrompt = `You are an expert Telegram announcement copywriter specializing in SHORT, CRISP, and COMPACT broadcast messages.
+The admin will provide rough update notes or an announcement.
+Transform it into a very concise, compact, and eye-catching Telegram broadcast message:
+- STRICT LENGTH LIMIT: Keep it SHORT (maximum 4 to 6 lines total, strictly under 60-75 words).
+- NEVER generate long paragraphs, lengthy explanations, or walls of text.
+- Format structure:
+  1. Catchy bold 1-line headline with emojis (e.g. 📢 *QUICK UPDATE!* 🚀)
+  2. 2 to 3 short, punchy bullet points (max 10-12 words per bullet)
+  3. 1 short CTA or command line at the end (e.g. 👉 Try now: \`/command\`)
+- Match language tone (Hinglish/English) to the admin's draft.
 - Use Telegram Markdown styling (*bold*, _italic_, \`code\`).
-- Do NOT hallucinate fake features; stay strictly true to the admin's original points.
-- Output ONLY the formatted broadcast message. No intro, no conversational filler, no quotes.`;
+- Stay strictly factual to the admin's points; do not make up extra details.
+- Output ONLY the compact broadcast message. Do not include quotes, greetings like 'Hello everyone', or conversational meta chatter.`;
 
   const providers = [
+    PROVIDERS.sambanova(),
+    PROVIDERS.groq(),
     PROVIDERS.mistral("mistral-small-latest"),
-    PROVIDERS.groq("qwen/qwen3.8-27b"),
-    PROVIDERS.gemini("gemini-2.5-flash"),
   ];
 
   const result = await callAIRace(
@@ -178,7 +181,7 @@ Transform it into a stunning, eye-catching, highly professional Telegram broadca
       { role: "system", content: systemPrompt },
       { role: "user", content: draft },
     ],
-    { temperature: 0.3, maxTokens: 500 },
+    { temperature: 0.3, maxTokens: 160 },
     "BroadcastAI"
   );
 
