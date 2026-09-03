@@ -2,28 +2,31 @@ import { Context, InputFile } from "grammy";
 import { renderEmojiStudio } from "../services/emoji-studio.js";
 import { replyEphemeral } from "../utils/ephemeral.js";
 
-const EMOJI_HELP_TEXT = `🎭 <b>EMOJI STICKER STUDIO</b> 🌟
+const EMOJI_HELP_TEXT = `👑 <b>GOD-MODE 3D EMOJI STUDIO</b> 🌟
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Kuch bhi emoji likho, instant clean transparent sticker ban jayega!
+Direct transparent 3D stickers — No flat keyboard emojis, pure 3D!
 
 <b>🔥 Easy Usage:</b>
-• <b>Single Emoji (HD Sticker):</b>
+• <b>3D Emoji Sticker:</b>
   👉 <code>/emoji 🔥</code>
   👉 <code>/emoji 🤡</code>
   👉 <code>/emoji 👑</code>
 
-• <b>Emoji Kitchen (2 Emojis Mashup):</b>
+• <b>3D Multi-Emoji Fusion:</b>
   👉 <code>/emoji 🤡🔥</code>
   👉 <code>/emoji 🐱🚀</code>
-  👉 <code>/emoji 🐶🍕</code>
+  👉 <code>/emoji 👑🦁⚡</code>
 
-• <b>3D & AI Mascot:</b>
+• <b>God-Mode & AI 3D Mascot:</b>
   👉 <code>/emoji baby dragon</code>
-  👉 <code>/emoji cat -style anime</code>
-  👉 <code>/emoji skull -style neon</code>
+  👉 <code>/emoji cyber samurai -style godmode</code>
+  👉 <code>/emoji 🤡🔥 -ai</code>
 
-• <b>Emoji + Text Overlay:</b>
-  👉 <code>/emoji 🤡 Oye Bhai</code>`;
+• <b>3D Emoji + Custom Text:</b>
+  👉 <code>/emoji 🤡 Oye Bhai</code>
+  👉 <code>/emoji 🔥 System Hang</code>
+
+• <b>Styles:</b> <code>-style godmode</code> | <code>-style pixar</code> | <code>-style glass</code> | <code>-style neon</code> | <code>-style anime</code> | <code>-style gold</code>`;
 
 export async function emojiHandler(ctx: Context) {
   let text = ctx.message?.text?.replace(/^\/emoji(?:@\w+)?\s*/, "").trim() || "";
