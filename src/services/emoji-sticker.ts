@@ -192,6 +192,16 @@ export async function generateEmojiSticker(text: string): Promise<Buffer> {
   const cleaned = text.trim();
   if (!cleaned) throw new Error("Empty input");
 
+  try {
+    const { renderEmojiStudio } = await import("./emoji-studio.js");
+    const result = await renderEmojiStudio(cleaned);
+    if (result && result.buffer && result.buffer.length > 100) {
+      return result.buffer;
+    }
+  } catch (err: any) {
+    console.warn("[generateEmojiSticker] renderEmojiStudio fallback:", err?.message);
+  }
+
   const { emojis, overlayText } = parseEmojiInput(cleaned);
 
   if (emojis.length > 0) {
@@ -214,7 +224,7 @@ export async function generateEmojiSticker(text: string): Promise<Buffer> {
     if (overlayText) {
       finalBuffer = await drawTextOverlay(baseBuf, overlayText);
     } else {
-      finalBuffer = baseBuf; // processStickerImage already outputted 512x512 WebP!
+      finalBuffer = baseBuf;
     }
 
     setCache(key, finalBuffer);
