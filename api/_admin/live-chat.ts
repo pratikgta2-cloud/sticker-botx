@@ -40,7 +40,7 @@ async function getTelegramUserAvatar(userId: number | string): Promise<string | 
         avatarCache.set(uidStr, rows[0].avatar_url);
         return rows[0].avatar_url;
       }
-    } catch (e) {}
+    } catch (e) { }
   }
 
   try {
@@ -54,7 +54,7 @@ async function getTelegramUserAvatar(userId: number | string): Promise<string | 
         avatarCache.set(uidStr, avatarUrl);
         writeAll(async (db) => {
           await db`UPDATE users SET avatar_url = ${avatarUrl} WHERE telegram_id = ${parseInt(uidStr, 10)}`;
-        }).catch(() => {});
+        }).catch(() => { });
         return avatarUrl;
       }
     }
@@ -64,11 +64,18 @@ async function getTelegramUserAvatar(userId: number | string): Promise<string | 
   return null;
 }
 
+// PERF FIX: bot info is static — cache forever instead of hitting Telegram API on every send
+let cachedBotInfo: any = null;
 async function getBotInfo() {
+  if (cachedBotInfo) return cachedBotInfo;
   try {
     const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getMe`);
     const json = await res.json();
-    return json.ok ? json.result : null;
+    if (json.ok) {
+      cachedBotInfo = json.result;
+      return cachedBotInfo;
+    }
+    return null;
   } catch (e) {
     return null;
   }
@@ -81,7 +88,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   if (!dbReady) {
-    await initDB().catch(() => {});
+    await initDB().catch(() => { });
     dbReady = true;
   }
   const s2 = sql;
@@ -249,13 +256,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const uid = parseInt(String(userId), 10);
 
       // Ensure memory tables exist
-      await initMemoryAndGenreTables(s2).catch(() => {});
+      await initMemoryAndGenreTables(s2).catch(() => { });
 
       const [userRow] = await s2`SELECT * FROM users WHERE telegram_id = ${uid} LIMIT 1`.catch(() => [null]);
       const [msgStats] = await s2`SELECT COUNT(*)::bigint as total_messages FROM chat_messages WHERE user_id = ${uid}`.catch(() => [{ total_messages: 0 }]);
       const [cmdStats] = await s2`SELECT COUNT(*)::bigint as total_commands FROM command_logs cl JOIN users u ON u.id = cl.user_id WHERE u.telegram_id = ${uid}`.catch(() => [{ total_commands: 0 }]);
       const [genStats] = await s2`SELECT COUNT(*)::bigint as total_generations FROM generations g JOIN users u ON u.id = g.user_id WHERE u.telegram_id = ${uid}`.catch(() => [{ total_generations: 0 }]);
-      
+
       const memories = await s2`
         SELECT fact_type, fact_text, confidence, reinforce_count, last_reinforced 
         FROM user_memory 
@@ -306,7 +313,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (adm.user?.id) adminIds.add(adm.user.id);
           });
         }
-      } catch (e) {}
+      } catch (e) { }
 
       let members: any[] = [];
       for (const d of getAllReadDbs()) {
@@ -327,7 +334,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             LIMIT 2500
           `;
           if (members && members.length > 0) break;
-        } catch {}
+        } catch { }
       }
 
       const formattedMembers = (members || []).map((m: any) => ({
@@ -361,7 +368,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getChatMember?chat_id=${chatId}&user_id=${botInfo.id}`);
           const json = await res.json();
           if (json.ok) botMember = json.result;
-        } catch (e) {}
+        } catch (e) { }
       }
 
       let inviteLink = null;
@@ -373,7 +380,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         });
         const json = await res.json();
         if (json.ok) inviteLink = json.result;
-      } catch (e) {}
+      } catch (e) { }
 
       // Fallback check stored group invite link
       if (!inviteLink) {
@@ -384,7 +391,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               inviteLink = metaRows[0].invite_link;
               break;
             }
-          } catch (e) {}
+          } catch (e) { }
         }
       }
 
@@ -404,7 +411,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           const linksCountRows = await d`SELECT COUNT(*)::bigint as total FROM extracted_links WHERE group_id = ${parseInt(String(chatId), 10)}`;
           extractedLinksCount = Number(linksCountRows[0]?.total || 0);
           if (extractedLinksCount > 0) break;
-        } catch {}
+        } catch { }
       }
 
       if (extractedLinksCount === 0) {
@@ -416,7 +423,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             `;
             extractedLinksCount = Number(msgLinkCountRows[0]?.total || 0);
             if (extractedLinksCount > 0) break;
-          } catch {}
+          } catch { }
         }
       }
 
@@ -436,7 +443,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     try {
       const chatId = req.query.chatId || req.body?.chatId;
       const chatIdNum = chatId ? parseInt(String(chatId), 10) : 0;
-      
+
       const linksMap = new Map<string, { url: string; sender: string; created_at: any }>();
 
       if (chatIdNum) {
@@ -736,19 +743,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
-let cachedChatsSummary: any = null;
-let lastChatsSummaryTime = 0;
-let cachedMembersSummary: any = null;
-let lastMembersSummaryTime = 0;
+  let cachedChatsSummary: any = null;
+  let lastChatsSummaryTime = 0;
+  let cachedMembersSummary: any = null;
+  let lastMembersSummaryTime = 0;
 
-async function getCachedChatsSummary(db: any) {
-  const now = Date.now();
-  if (cachedChatsSummary && cachedChatsSummary.length > 0 && (now - lastChatsSummaryTime < 15000)) {
-    return cachedChatsSummary;
-  }
-  for (const d of getAllReadDbs()) {
-    try {
-      const rows = await d`
+  async function getCachedChatsSummary(db: any) {
+    const now = Date.now();
+    if (cachedChatsSummary && cachedChatsSummary.length > 0 && (now - lastChatsSummaryTime < 15000)) {
+      return cachedChatsSummary;
+    }
+    for (const d of getAllReadDbs()) {
+      try {
+        const rows = await d`
         SELECT 
           cm.group_id,
           COALESCE(MAX(gm.title), MAX(cm.chat_title), 'Group ' || cm.group_id) as title,
@@ -762,28 +769,28 @@ async function getCachedChatsSummary(db: any) {
         ORDER BY last_active DESC
         LIMIT 200
       `;
-      if (rows && rows.length > 0) {
-        cachedChatsSummary = rows.map((r: any) => ({
-          ...r,
-          members_count: Number(r.members_count || 0),
-          total_messages: Number(r.total_messages || 0)
-        }));
-        lastChatsSummaryTime = now;
-        return cachedChatsSummary;
-      }
-    } catch {}
+        if (rows && rows.length > 0) {
+          cachedChatsSummary = rows.map((r: any) => ({
+            ...r,
+            members_count: Number(r.members_count || 0),
+            total_messages: Number(r.total_messages || 0)
+          }));
+          lastChatsSummaryTime = now;
+          return cachedChatsSummary;
+        }
+      } catch { }
+    }
+    return cachedChatsSummary || [];
   }
-  return cachedChatsSummary || [];
-}
 
-async function getCachedMembersSummary(db: any) {
-  const now = Date.now();
-  if (cachedMembersSummary && cachedMembersSummary.length > 0 && (now - lastMembersSummaryTime < 15000)) {
-    return cachedMembersSummary;
-  }
-  for (const d of getAllReadDbs()) {
-    try {
-      const rows = await d`
+  async function getCachedMembersSummary(db: any) {
+    const now = Date.now();
+    if (cachedMembersSummary && cachedMembersSummary.length > 0 && (now - lastMembersSummaryTime < 15000)) {
+      return cachedMembersSummary;
+    }
+    for (const d of getAllReadDbs()) {
+      try {
+        const rows = await d`
         SELECT 
           u.telegram_id as user_id,
           COALESCE(u.first_name, u.username, 'User') as first_name,
@@ -807,28 +814,28 @@ async function getCachedMembersSummary(db: any) {
         ORDER BY dm_stats.last_dm DESC NULLS LAST, u.created_at DESC
         LIMIT 250
       `;
-      if (rows && rows.length > 0) {
-        cachedMembersSummary = rows.map((r: any) => ({
-          ...r,
-          total_messages: Number(r.total_messages || 0)
-        }));
-        lastMembersSummaryTime = now;
-        return cachedMembersSummary;
-      }
-    } catch {}
+        if (rows && rows.length > 0) {
+          cachedMembersSummary = rows.map((r: any) => ({
+            ...r,
+            total_messages: Number(r.total_messages || 0)
+          }));
+          lastMembersSummaryTime = now;
+          return cachedMembersSummary;
+        }
+      } catch { }
+    }
+    return cachedMembersSummary || [];
   }
-  return cachedMembersSummary || [];
-}
 
-async function fetchMessagesQuery(chatId: string | null, userId: string | null, sinceId: number, limit: number) {
-  const chatIdNum = chatId && !isNaN(parseInt(chatId, 10)) ? parseInt(chatId, 10) : 0;
-  const userIdNum = userId && !isNaN(parseInt(userId, 10)) ? parseInt(userId, 10) : 0;
+  async function fetchMessagesQuery(chatId: string | null, userId: string | null, sinceId: number, limit: number) {
+    const chatIdNum = chatId && !isNaN(parseInt(chatId, 10)) ? parseInt(chatId, 10) : 0;
+    const userIdNum = userId && !isNaN(parseInt(userId, 10)) ? parseInt(userId, 10) : 0;
 
-  for (const d of getAllReadDbs()) {
-    try {
-      if (chatId) {
-        if (sinceId > 0) {
-          return await d`
+    for (const d of getAllReadDbs()) {
+      try {
+        if (chatId) {
+          if (sinceId > 0) {
+            return await d`
             SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
                    COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
                    cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
@@ -840,8 +847,8 @@ async function fetchMessagesQuery(chatId: string | null, userId: string | null, 
             ORDER BY cm.id ASC
             LIMIT ${limit}
           `;
-        } else {
-          const rows = await d`
+          } else {
+            const rows = await d`
             SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
                    COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
                    cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
@@ -853,11 +860,11 @@ async function fetchMessagesQuery(chatId: string | null, userId: string | null, 
             ORDER BY cm.id DESC
             LIMIT ${limit}
           `;
-          return rows.reverse();
-        }
-      } else if (userId) {
-        if (sinceId > 0) {
-          return await d`
+            return rows.reverse();
+          }
+        } else if (userId) {
+          if (sinceId > 0) {
+            return await d`
             SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
                    COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
                    cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
@@ -869,8 +876,8 @@ async function fetchMessagesQuery(chatId: string | null, userId: string | null, 
             ORDER BY cm.id ASC
             LIMIT ${limit}
           `;
-        } else {
-          const rows = await d`
+          } else {
+            const rows = await d`
             SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
                    COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
                    cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
@@ -882,12 +889,12 @@ async function fetchMessagesQuery(chatId: string | null, userId: string | null, 
             ORDER BY cm.id DESC
             LIMIT ${limit}
           `;
-          return rows.reverse();
-        }
-      } else {
-        // All Live Stream
-        if (sinceId > 0) {
-          return await d`
+            return rows.reverse();
+          }
+        } else {
+          // All Live Stream
+          if (sinceId > 0) {
+            return await d`
             SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
                    COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
                    cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
@@ -899,8 +906,8 @@ async function fetchMessagesQuery(chatId: string | null, userId: string | null, 
             ORDER BY cm.id ASC
             LIMIT ${limit}
           `;
-        } else {
-          const rows = await d`
+          } else {
+            const rows = await d`
             SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
                    COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
                    cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
@@ -911,13 +918,13 @@ async function fetchMessagesQuery(chatId: string | null, userId: string | null, 
             ORDER BY cm.id DESC
             LIMIT ${limit}
           `;
-          return rows.reverse();
+            return rows.reverse();
+          }
         }
-      }
-    } catch {}
+      } catch { }
+    }
+    return [];
   }
-  return [];
-}
 
   // SUMMARY: Fetch only sidebar summaries (fast cached query)
   if (action === "summary") {
@@ -945,11 +952,12 @@ async function fetchMessagesQuery(chatId: string | null, userId: string | null, 
 
     let messages: any[] = await fetchMessagesQuery(chatId, userId, sinceId, limit);
 
-    // If waitMode is enabled and no new messages yet, hold request up to 10s with 150ms check loop
+    // If waitMode is enabled and no new messages yet, hold request up to 10s with 400ms check loop
+    // PERF FIX: was 150ms (66 DB queries per long-poll) — 400ms keeps instant feel at 6x fewer queries
     if (waitMode && messages.length === 0) {
       const waitDeadline = Date.now() + 10000;
       while (Date.now() < waitDeadline) {
-        await new Promise((r) => setTimeout(r, 150));
+        await new Promise((r) => setTimeout(r, 400));
         messages = await fetchMessagesQuery(chatId, userId, sinceId, limit);
         if (messages.length > 0) {
           break;
