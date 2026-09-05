@@ -2,5 +2,173 @@
   "$schema": "https://opencode.ai/config.json",
   "plugin": [
     ".opencode/plugins/graphify.js"
-  ]
+  ],
+  "provider": {
+    "experiential": {
+      "options": {
+        "apiKey": "xpl_5bde5ae3aea0931177db39b76a187865355b69f0",
+        "baseURL": "https://api.experientiallabs.ai"
+      },
+      "models": {
+        "gpt-6-astra": {
+          "id": "gpt-6-astra",
+          "name": "GPT-6 Astra",
+          "family": "openai",
+          "tool_call": true
+        },
+        "gpt-5.6-luna": {
+          "id": "gpt-5.6-luna",
+          "name": "GPT-5.6 Luna",
+          "family": "openai",
+          "tool_call": true
+        },
+        "gpt-5.6-luna-pro": {
+          "id": "gpt-5.6-luna-pro",
+          "name": "GPT-5.6 Luna Pro",
+          "family": "openai",
+          "tool_call": true
+        },
+        "gpt-5.6-sol": {
+          "id": "gpt-5.6-sol",
+          "name": "GPT-5.6 Sol",
+          "family": "openai",
+          "tool_call": true
+        },
+        "gpt-5.6-sol-pro": {
+          "id": "gpt-5.6-sol-pro",
+          "name": "GPT-5.6 Sol Pro",
+          "family": "openai",
+          "tool_call": true
+        },
+        "gpt-5.6-terra": {
+          "id": "gpt-5.6-terra",
+          "name": "GPT-5.6 Terra",
+          "family": "openai",
+          "tool_call": true
+        },
+        "gpt-5.6-terra-pro": {
+          "id": "gpt-5.6-terra-pro",
+          "name": "GPT-5.6 Terra Pro",
+          "family": "openai",
+          "tool_call": true
+        },
+        "claude-fable-5": {
+          "id": "claude-fable-5",
+          "name": "Claude Fable 5",
+          "family": "anthropic",
+          "tool_call": true
+        },
+        "claude-fable-5.1": {
+          "id": "claude-fable-5.1",
+          "name": "Claude Fable 5.1",
+          "family": "anthropic",
+          "tool_call": true
+        },
+        "claude-opus-5": {
+          "id": "claude-opus-5",
+          "name": "Claude Opus 5",
+          "family": "anthropic",
+          "tool_call": true
+        },
+        "claude-opus-4.8": {
+          "id": "claude-opus-4.8",
+          "name": "Claude Opus 4.8",
+          "family": "anthropic",
+          "tool_call": true
+        },
+        "claude-sonnet-5": {
+          "id": "claude-sonnet-5",
+          "name": "Claude Sonnet 5",
+          "family": "anthropic",
+          "tool_call": true
+        },
+        "claude-haiku-4.5": {
+          "id": "claude-haiku-4.5",
+          "name": "Claude Haiku 4.5",
+          "family": "anthropic",
+          "tool_call": true
+        },
+        "deepseek-v4-flash": {
+          "id": "deepseek-v4-flash",
+          "name": "DeepSeek V4 Flash",
+          "family": "deepseek",
+          "tool_call": true
+        },
+        "gemini-2.5-flash": {
+          "id": "gemini-2.5-flash",
+          "name": "Gemini 2.5 Flash",
+          "family": "google",
+          "tool_call": true
+        },
+        "gemini-3.8-flash": {
+          "id": "gemini-3.8-flash",
+          "name": "Gemini 3.8 Flash",
+          "family": "google",
+          "tool_call": true
+        },
+        "gemma-4-31b": {
+          "id": "gemma-4-31b",
+          "name": "Gemma 4 31B",
+          "family": "google",
+          "tool_call": true
+        },
+        "mimo-v2.5": {
+          "id": "mimo-v2.5",
+          "name": "Mimo V2.5",
+          "family": "xiaomi",
+          "tool_call": true
+        },
+        "kimi-k3": {
+          "id": "kimi-k3",
+          "name": "Kimi K3",
+          "family": "moonshot",
+          "tool_call": true
+        },
+        "qwen3.8-max": {
+          "id": "qwen3.8-max",
+          "name": "Qwen 3.8 Max",
+          "family": "alibaba",
+          "tool_call": true
+        },
+        "phi-4": {
+          "id": "phi-4",
+          "name": "Phi-4",
+          "family": "microsoft",
+          "tool_call": true
+        },
+        "codestral-2508": {
+          "id": "codestral-2508",
+          "name": "Codestral 2508",
+          "family": "mistral",
+          "tool_call": true
+        },
+        "llama-4-maverick": {
+          "id": "llama-4-maverick",
+          "name": "Llama 4 Maverick",
+          "family": "meta",
+          "tool_call": true
+        },
+        "qwen3-coder-plus": {
+          "id": "qwen3-coder-plus",
+          "name": "Qwen3 Coder Plus",
+          "family": "alibaba",
+          "tool_call": true
+        },
+        "glm-5.3": {
+          "id": "glm-5.3",
+          "name": "GLM 5.3",
+          "family": "zhipu",
+          "tool_call": true
+        },
+        "claude-fable-latest": {
+          "id": "claude-fable-latest",
+          "name": "Claude Fable Latest",
+          "family": "anthropic",
+          "tool_call": true
+        }
+      }
+    }
+  },
+  "model": "experiential/gpt-6-astra",
+  "small_model": "experiential/deepseek-v4-flash"
 }
