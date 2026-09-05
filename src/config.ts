@@ -32,6 +32,40 @@ export const OMNIROUTE_API_KEY = (process.env.OMNIROUTE_API_KEY || "sk-309ce9032
 export const OMNIROUTE_BASE_URL = (process.env.OMNIROUTE_BASE_URL || "https://omniroute.nubcoders.com/v1").trim();
 export const VERCEL_TOKEN = (process.env.VERCEL_TOKEN || "vcp_27nfSVdiUYqZ1QgGXyCEZiU2Li4VTg4h4BZoY8V768KBdU91xx0mQ8br").trim();
 
+// Multi-account TTS Configurations
+function parseKeyList(envValue?: string, individualKeys: (string | undefined)[] = []): string[] {
+  const list: string[] = [];
+  if (envValue) {
+    const split = envValue.split(",").map((k) => k.trim()).filter(Boolean);
+    list.push(...split);
+  }
+  for (const k of individualKeys) {
+    if (k && k.trim() && !list.includes(k.trim())) {
+      list.push(k.trim());
+    }
+  }
+  return list;
+}
+
+export const PUTER_AUTH_TOKENS = parseKeyList(process.env.PUTER_AUTH_TOKENS, [
+  process.env.PUTER_AUTH_TOKEN,
+  process.env.PUTER_AUTH_TOKEN_BACKUP,
+  process.env.PUTER_AUTH_TOKEN_BACKUP2,
+  process.env.PUTER_AUTH_TOKEN_BACKUP3,
+]);
+
+export const SARVAM_API_KEYS = parseKeyList(process.env.SARVAM_API_KEYS, [
+  process.env.SARVAM_API_KEY,
+  process.env.SARVAM_API_KEY_BACKUP,
+  process.env.SARVAM_API_KEY_BACKUP2,
+  process.env.SARVAM_API_KEY_BACKUP3,
+]);
+
+export const ELEVENLABS_API_KEYS = parseKeyList(process.env.ELEVENLABS_API_KEYS, [
+  process.env.ELEVENLABS_API_KEY,
+  process.env.ELEVENLABS_API_KEY_BACKUP,
+]);
+
 export const BLOCKED_UNREG_USER_IDS = [8203674624];
 export function isUnregBlocked(userId?: number): boolean {
   if (!userId) return false;

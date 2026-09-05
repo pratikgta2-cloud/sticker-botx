@@ -248,10 +248,10 @@ button { cursor:pointer; border:none; background:none; color:inherit; }
           <span id="ping-text">LIVE</span>
         </div>
         <select id="poll-speed" onchange="changePollSpeed(this.value)" style="background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:2px 6px;color:var(--text);font-size:.7rem;font-weight:700">
-          <option value="400">⚡ 0.4s Burst</option>
-          <option value="800" selected>⚡ 0.8s Live</option>
-          <option value="1500">⏱️ 1.5s Fast</option>
-          <option value="3000">🧘 3s Chill</option>
+          <option value="stream" selected>⚡ Instant Push (0ms)</option>
+          <option value="300">⚡ 0.3s Ultra</option>
+          <option value="600">⚡ 0.6s Fast</option>
+          <option value="1500">⏱️ 1.5s Normal</option>
           <option value="0">⏸️ Pause</option>
         </select>
         <button class="hbtn" id="sound-btn" onclick="toggleSound()" title="Toggle Notification Audio" style="padding:3px 7px;font-size:.78rem">🔔</button>
@@ -451,7 +451,7 @@ button { cursor:pointer; border:none; background:none; color:inherit; }
 
 <script>
 var KEY='', activeChatId=null, activeChatTitle='', sinceId=0, replyTo=null, rxTarget=null;
-var allGroups=[], allMembers=[], currentTab='groups', pollTimer=null, pollInterval=800, soundEnabled=true;
+var allGroups=[], allMembers=[], currentTab='groups', pollTimer=null, pollInterval=0, pollMode='stream', soundEnabled=true;
 var COLOR_PALETTE=['#7c3aed','#ec4899','#06b6d4','#1db954','#f59e0b','#ef4444','#3b82f6'];
 var lastPingTime = Date.now();
 
@@ -485,15 +485,22 @@ function toggleSound(){
 }
 
 function changePollSpeed(v){
-  pollInterval = parseInt(v, 10);
   if(pollTimer) clearTimeout(pollTimer);
   pollTimer = null;
-  if(pollInterval > 0){
-    schedulePoll();
-    toast('⚡ Live stream interval set to ' + (pollInterval/1000) + 's');
+  if(v === 'stream'){
+    pollMode = 'stream';
+    pollInterval = 0;
+    toast('⚡ Instant Push Streaming active (0ms delay)');
   } else {
-    toast('⏸️ Live stream paused');
+    pollMode = 'poll';
+    pollInterval = parseInt(v, 10);
+    if(pollInterval > 0){
+      toast('⚡ Interval polling set to ' + (pollInterval/1000) + 's');
+    } else {
+      toast('⏸️ Live stream paused');
+    }
   }
+  schedulePoll();
 }
 
 function getUserColor(str){
@@ -557,6 +564,10 @@ function start(){
   // Instant render from local cache
   hydrateFromCache();
 
+  // Decoupled background summary update every 20 seconds
+  fetchSummaries();
+  setInterval(fetchSummaries, 20000);
+
   // Instant fetch without waiting
   fetchTelemetry();
 }
@@ -601,9 +612,26 @@ var lastMembersFetchTime = 0;
 function schedulePoll(){
   if(pollTimer) clearTimeout(pollTimer);
   pollTimer = null;
-  if(pollInterval > 0){
-    pollTimer = setTimeout(function(){ fetchTelemetry(); }, pollInterval);
+  if(pollMode === 'stream'){
+    pollTimer = setTimeout(fetchTelemetry, 30);
+  } else if(pollInterval > 0){
+    pollTimer = setTimeout(fetchTelemetry, pollInterval);
   }
+}
+
+function fetchSummaries(){
+  if(!KEY) return;
+  api({ action: 'summary' }).then(function(d){
+    if(d.chats){
+      allGroups = d.chats;
+      try { localStorage.setItem('lc_cache_groups', JSON.stringify(d.chats)); } catch(e){}
+    }
+    if(d.members){
+      allMembers = d.members;
+      try { localStorage.setItem('lc_cache_members', JSON.stringify(d.members)); } catch(e){}
+    }
+    if(d.chats || d.members) renderSbList();
+  }).catch(function(){});
 }
 
 function fetchTelemetry(){
@@ -612,33 +640,35 @@ function fetchTelemetry(){
 
   isFetching = true;
   var sendTime = Date.now();
-  var needSummary = (allGroups.length === 0 || sendTime - lastSidebarFetchTime > 6000 || (currentTab === 'members' && sendTime - lastMembersFetchTime > 6000));
-
   var p = { limit: 50 };
   if(activeChatId) p.chatId = activeChatId;
-  if(!activeChatId && currentTab === 'members' && allMembers.length > 0) {
-    // Don't fetch messages when on members tab with no active chat
-  }
   if(sinceId > 0) p.sinceId = sinceId;
-  if(needSummary) p.withSummary = 'true';
+  if(allGroups.length === 0) p.withSummary = 'true';
+  if(pollMode === 'stream' && sinceId > 0) p.wait = 'true';
 
   api(p).then(function(d){
     isFetching = false;
-    schedulePoll();
     var pingMs = Date.now() - sendTime;
     var pingEl = $('ping-text');
-    if(pingEl) pingEl.textContent = 'LIVE ' + pingMs + 'ms';
+    if(pingEl) {
+      if(pollMode === 'stream'){
+        pingEl.textContent = 'PUSH ' + (d.messages && d.messages.length > 0 ? pingMs + 'ms' : 'LIVE');
+      } else {
+        pingEl.textContent = 'LIVE ' + pingMs + 'ms';
+      }
+    }
 
-    if(d.error) return;
+    if(d.error){
+      schedulePoll();
+      return;
+    }
 
     if(d.chats){
       allGroups = d.chats;
-      lastSidebarFetchTime = sendTime;
       try { localStorage.setItem('lc_cache_groups', JSON.stringify(d.chats)); } catch(e){}
     }
     if(d.members){
       allMembers = d.members;
-      lastMembersFetchTime = sendTime;
       try { localStorage.setItem('lc_cache_members', JSON.stringify(d.members)); } catch(e){}
     }
     if(d.chats || d.members) renderSbList();
@@ -656,9 +686,11 @@ function fetchTelemetry(){
       });
       if(!isFirst) playDing();
     }
+    schedulePoll();
   }).catch(function(){
     isFetching = false;
-    schedulePoll();
+    if(pollTimer) clearTimeout(pollTimer);
+    pollTimer = setTimeout(fetchTelemetry, 600);
   });
 }
 
@@ -1104,8 +1136,13 @@ function sendMsg(){
     if(d.commandExecuted) toast('⚡ Executed: ' + t.split(' ')[0]);
     else toast('✔ Sent');
     
-    // Quick single refresh without flooding
-    setTimeout(fetchTelemetry, 300);
+    if(d.message && d.message.id){
+      var nid = Number(d.message.id) || 0;
+      if(nid > sinceId) sinceId = nid;
+    }
+    // Instant poll after dispatch (zero lag)
+    if(pollTimer) clearTimeout(pollTimer);
+    pollTimer = setTimeout(fetchTelemetry, 30);
   })
   .catch(function(err){
     var optEl = $('m' + tempId);

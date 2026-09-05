@@ -42,6 +42,9 @@ export function imageMenuKeyboard() {
     .text("🎨 Generate Image", "menu:gen")
     .text("🎬 Animate (/ani)", "menu:ani")
     .row()
+    .text("✨ AI Upscaler (/upscale)", "menu:upscale")
+    .text("🎬 Animated GIF (/gif)", "menu:gif")
+    .row()
     .text("🎭 Ani Styles (/anistyles)", "menu:anistyles")
     .text("✏️ Text Sticker", "menu:txt")
     .row()
@@ -80,6 +83,7 @@ export function imageMenuKeyboard() {
 export function memeMenuKeyboard() {
   return new InlineKeyboard()
     .text("📸 Photo Meme (/mmf /mms)", "menu:meme_photo")
+    .text("🎛️ Meme Studio 2.0 (/mmfs)", "menu:mmfs")
     .row()
     .text("🤖 AI Meme Text (/meme)", "menu:meme_ai")
     .text("🤠 Wanted Poster", "menu:wanted")
@@ -116,17 +120,18 @@ export function wrapGroupSelectKeyboard(groups: { chat_id: number; title: string
 export function chatMenuKeyboard() {
   return new InlineKeyboard()
     .text("🗣️ Chat with Paw Paw", "menu:gpt")
+    .text("🧩 Game / Quiz Solver", "menu:solve")
+    .row()
     .text("🎭 21 Chat Modes", "menu:chatmode")
-    .row()
     .text("🧠 Group Brain (/gbrain)", "menu:groupbrain")
+    .row()
     .text("🧠 My Memories", "menu:memories")
-    .row()
     .text("💡 Teach Memory (/remember)", "menu:remember")
+    .row()
     .text("👥 Group Memory", "menu:groupmemory")
-    .row()
     .text("🐾 Bot Mood (/pawmood)", "menu:pawmood")
-    .text("🔥 Roast Someone", "menu:roast")
     .row()
+    .text("🔥 Roast Someone", "menu:roast")
     .text("🧹 Clear Memory", "menu:clear")
     .row()
     .text("⬅️ Main Menu", "menu:back");
@@ -144,7 +149,7 @@ export function funMenuKeyboard() {
     .text("🎤 Rap", "menu:rap")
     .row()
     .text("🌡️ Vibe Check", "menu:vibe")
-    .text("🧠 Group Brain", "menu:groupbrain")
+    .text("🌸 Anime Waifu", "menu:waifu")
     .row()
     .text("🎲 Surprise Me", "menu:random")
     .row()
@@ -178,6 +183,9 @@ export function groupMenuKeyboard() {
     .text("⚖️ Kalesh Judge", "menu:judge")
     .text("🚶 AFK", "menu:afk")
     .row()
+    .text("📢 Tag Everyone (/all)", "menu:tagall")
+    .text("📊 Leaderboard", "menu:leaderboard")
+    .row()
     .text("📊 Group Wrapped", "menu:wrap")
     .row()
     .text("⬅️ Main Menu", "menu:back");
@@ -186,8 +194,10 @@ export function groupMenuKeyboard() {
 export function voiceMenuKeyboard() {
   return new InlineKeyboard()
     .text("🔊 Voice TTS (/voice)", "menu:voice")
+    .text("🗣️ Speak Text (/say)", "menu:say")
     .row()
-    .text("📋 List 28+ Voices (/voices)", "menu:voices")
+    .text("🎙️ Transcribe (/tr)", "menu:tr")
+    .text("📋 List Voices (/voices)", "menu:voices")
     .row()
     .text("⬅️ Main Menu", "menu:back");
 }
@@ -195,6 +205,7 @@ export function voiceMenuKeyboard() {
 export function devtoolsMenuKeyboard() {
   return new InlineKeyboard()
     .text("🌐 Web Screenshot (/ss)", "menu:ss")
+    .text("📱 Mobile Lookup (/num)", "menu:num")
     .row()
     .text("⬅️ Main Menu", "menu:back");
 }

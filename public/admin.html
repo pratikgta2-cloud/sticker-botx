@@ -835,6 +835,8 @@ function init(){
   hydrateAdminCache();
   syncAll();
   startLiveEngine();
+  // Pre-warm Live Chat stream iframe in background for instant 0ms tab opening
+  setTimeout(loadLiveChatEmbed, 400);
 }
 
 function startLiveEngine(){

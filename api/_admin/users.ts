@@ -2,6 +2,8 @@ import { VercelRequest, VercelResponse } from "@vercel/node";
 import { sql, initDB, getAllReadDbs } from "../../src/db/index.js";
 
 let dbReady = false;
+let cachedUsersData: any = null;
+let lastUsersFetchTime = 0;
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const key = req.query.key;
@@ -15,6 +17,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   res.setHeader("Cache-Control", "private, no-cache, no-transform");
+
+  const forceRefresh = req.query.refresh === "true" || req.query.refresh === "1";
+  if (!forceRefresh && cachedUsersData && (Date.now() - lastUsersFetchTime < 6000)) {
+    return res.status(200).json(cachedUsersData);
+  }
 
   for (const db of getAllReadDbs()) {
     try {
@@ -43,11 +50,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       ]);
 
       if (users.length > 0 || groups.length > 0) {
-        return res.status(200).json({
+        cachedUsersData = {
           users,
           groups,
           timestamp: Date.now()
-        });
+        };
+        lastUsersFetchTime = Date.now();
+        return res.status(200).json(cachedUsersData);
       }
     } catch (err: any) {
       console.error("Users API error on db:", err);

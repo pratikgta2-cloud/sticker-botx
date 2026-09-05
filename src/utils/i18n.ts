@@ -576,10 +576,12 @@ export function getHelpText(lang: Lang): string {
       `  /gen <prompt> — AI image generator\n` +
       `  /gen1 — Convert last image to sticker\n` +
       `  /txt <text> — Text sticker (fonts, colors, sparkles)\n` +
-      `  /txts — Catalog of 30+ text design styles\n` +
+      `  /txts — Catalog of 40+ text design styles\n` +
       `  /fx <filter> — Visual FX (glitch, neon, gold, cyber...)\n` +
       `  /ani <prompt> — Animate photo/sticker/GIF into video sticker\n` +
       `  /anistyles — Catalog of 25+ animation presets\n` +
+      `  /upscale — ✨ AI Image Upscaler (2x/4x/8x GPU HD)\n` +
+      `  /rmbg — ✂️ Remove background from photo/sticker\n` +
       `  /faceswap [template] — 29+ meme poster templates\n` +
       `  /faceswap list — List all faceswap templates\n` +
       `  /emoji <word> — Large vector emoji sticker\n` +
@@ -603,6 +605,7 @@ export function getHelpText(lang: Lang): string {
       `  /meme — AI generated meme punchlines from chat\n\n` +
       `🗣️ AI CHAT & BRAIN\n` +
       `  /gpt <msg> — Chat with Paw Paw thinking brain\n` +
+      `  /solve — 🧩 Solve game/puzzle/riddle from photo or text\n` +
       `  /chatmode [mode] — Switch between 21 AI personas\n` +
       `  /chatmode on|off — Toggle auto group reply (Admin)\n` +
       `  /genremode on|off — Rotating genre chat mode\n` +
@@ -610,7 +613,9 @@ export function getHelpText(lang: Lang): string {
       `  /remember <fact> — Teach Paw Paw a memory about you\n` +
       `  /forget <fact> — Delete a learned memory\n` +
       `  /memories — Show your active learned memories\n` +
+      `  /clear_memory — Delete all your memories\n` +
       `  /groupmemory — View group learned memory profile\n` +
+      `  /forgetgroup — Reset group collective memory\n` +
       `  /pawmood [mood] — Set temporary group mood flavor\n` +
       `  /roast [@user] — Savage personalized roast\n` +
       `  /clear /reset — Clear conversation context\n\n` +
@@ -619,10 +624,14 @@ export function getHelpText(lang: Lang): string {
       `  /shayari [type] — AI Hindi/Urdu Shayari\n` +
       `  /quote [text] — Elegant glassmorphic quote card\n` +
       `  /q [color] [count] — Quotly Telegram message bubble\n` +
+      `  /qr [color] — Quotly reply-chain quote\n` +
+      `  /qf [color] <text> — Quotly fake quote on user\n` +
+      `  /qtrf [color] <text> — Quotly fake quote + reply chain\n` +
       `  /qtop /qrand /qcolor — Quotly rankings & color tools\n` +
       `  /dare — Spicy group member dares\n` +
       `  /rap — Group rap battle & diss track\n` +
       `  /vibe — Group vibe check & mood meter\n` +
+      `  /waifu — 🌸 Anime reaction GIFs (/hug, /pat, /kiss, /slap...)\n` +
       `  /random — Surprise random sticker card\n\n` +
       `💕 RELATIONSHIPS\n` +
       `  /ship @u1 @u2 — Compatibility score & ship report\n` +
@@ -653,6 +662,7 @@ export function getHelpText(lang: Lang): string {
       `  /mycount — Your daily + lifetime message count\n` +
       `  /roulette on|off|smart — Emoji reaction roulette\n` +
       `  /all /everyone [msg] — Tag all members (Admin)\n` +
+      `  /qall — Toggle/disable tagall mentions (Admin)\n` +
       `  /unreg /reg — Opt-out / Opt-in to tagall mentions\n` +
       `  /afk [reason] — AFK status with auto-replies\n` +
       `  /commentary — Sports style group commentary\n` +
@@ -666,8 +676,11 @@ export function getHelpText(lang: Lang): string {
       `  /fakechat @u1: msg | @u2: msg — Fake chat bubble sticker\n\n` +
       `🎵 VOICE & DEV TOOLS\n` +
       `  /voice <text> — TTS voice note (28+ voices)\n` +
+      `  /say <text> — Speak text or replied message into voice note\n` +
       `  /voices — List all 28+ TTS voices\n` +
-      `  /ss <url> — Live website screenshot & preview\n\n` +
+      `  /tr [lang] — Transcribe voice note to text (Whisper AI)\n` +
+      `  /ss <url> — Live website screenshot & preview\n` +
+      `  /num <number> — Lookup mobile database records & info\n\n` +
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
       `💡 Tip: Tap any category button below to explore interactive features!`
     );
@@ -680,10 +693,12 @@ export function getHelpText(lang: Lang): string {
     `  /gen <prompt> — AI image generator\n` +
     `  /gen1 — Convert last image to sticker\n` +
     `  /txt <text> — Text sticker (fonts, colors, sparkles)\n` +
-    `  /txts — Catalog of 30+ text design styles\n` +
+    `  /txts — Catalog of 40+ text design styles\n` +
     `  /fx <filter> — Visual FX (glitch, neon, gold, cyber...)\n` +
     `  /ani <prompt> — Animate photo/sticker/GIF into video sticker\n` +
     `  /anistyles — Catalog of 25+ animation presets\n` +
+    `  /upscale — ✨ AI Image Upscaler (2x/4x/8x GPU HD)\n` +
+    `  /rmbg — ✂️ Remove background from photo/sticker\n` +
     `  /faceswap [template] — 29+ meme poster templates\n` +
     `  /faceswap list — List all faceswap templates\n` +
     `  /emoji <word> — Large vector emoji sticker\n` +
@@ -707,6 +722,7 @@ export function getHelpText(lang: Lang): string {
     `  /meme — AI generated meme punchlines from chat\n\n` +
     `🗣️ AI CHAT & BRAIN\n` +
     `  /gpt <msg> — Chat with Paw Paw thinking brain\n` +
+    `  /solve — 🧩 Solve game/puzzle/riddle from photo or text\n` +
     `  /chatmode [mode] — Switch between 21 AI personas\n` +
     `  /chatmode on|off — Toggle auto group reply (Admin)\n` +
     `  /genremode on|off — Rotating genre chat mode\n` +
@@ -714,7 +730,9 @@ export function getHelpText(lang: Lang): string {
     `  /remember <fact> — Teach Paw Paw a memory about you\n` +
     `  /forget <fact> — Delete a learned memory\n` +
     `  /memories — Show your active learned memories\n` +
+    `  /clear_memory — Delete all your memories\n` +
     `  /groupmemory — View group learned memory profile\n` +
+    `  /forgetgroup — Reset group collective memory\n` +
     `  /pawmood [mood] — Set temporary group mood flavor\n` +
     `  /roast [@user] — Savage personalized roast\n` +
     `  /clear /reset — Clear conversation context\n\n` +
@@ -723,10 +741,14 @@ export function getHelpText(lang: Lang): string {
     `  /shayari [type] — AI Hindi/Urdu Shayari\n` +
     `  /quote [text] — Elegant glassmorphic quote card\n` +
     `  /q [color] [count] — Quotly Telegram message bubble\n` +
+    `  /qr [color] — Quotly reply-chain quote\n` +
+    `  /qf [color] <text> — Quotly fake quote on user\n` +
+    `  /qtrf [color] <text> — Quotly fake quote + reply chain\n` +
     `  /qtop /qrand /qcolor — Quotly rankings & color tools\n` +
     `  /dare — Spicy group member dares\n` +
     `  /rap — Group rap battle & diss track\n` +
     `  /vibe — Group vibe check & mood meter\n` +
+    `  /waifu — 🌸 Anime reaction GIFs (/hug, /pat, /kiss, /slap...)\n` +
     `  /random — Surprise random sticker card\n\n` +
     `💕 RELATIONSHIPS\n` +
     `  /ship @u1 @u2 — Compatibility score & ship report\n` +
@@ -757,6 +779,7 @@ export function getHelpText(lang: Lang): string {
     `  /mycount — Your daily + lifetime message count\n` +
     `  /roulette on|off|smart — Emoji reaction roulette\n` +
     `  /all /everyone [msg] — Tag all members (Admin)\n` +
+    `  /qall — Toggle/disable tagall mentions (Admin)\n` +
     `  /unreg /reg — Opt-out / Opt-in to tagall mentions\n` +
     `  /afk [reason] — AFK status with auto-replies\n` +
     `  /commentary — Cricket/IPL style group commentary\n` +
@@ -770,8 +793,11 @@ export function getHelpText(lang: Lang): string {
     `  /fakechat @u1: msg | @u2: msg — Fake chat bubble sticker\n\n` +
     `🎵 VOICE & DEV TOOLS\n` +
     `  /voice <text> — TTS voice note (28+ voices)\n` +
+    `  /say <text> — Speak text or replied message into voice note\n` +
     `  /voices — List all 28+ TTS voices\n` +
-    `  /ss <url> — Live website screenshot & preview\n\n` +
+    `  /tr [lang] — Transcribe voice note to text (Whisper AI)\n` +
+    `  /ss <url> — Live website screenshot & preview\n` +
+    `  /num <number> — Lookup mobile database records & info\n\n` +
     `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
     `💡 Tip: Tap any category button below to explore with interactive buttons!`
   );
