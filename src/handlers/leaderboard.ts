@@ -6,6 +6,7 @@ import {
   initMessageCountTable,
   updateGroupMetadata,
   extractAndSaveInviteLink,
+  trackDbWrite,
   sql,
 } from "../db/index.js";
 import { callAIRace, PROVIDERS } from "../services/ai-client.js";
@@ -84,21 +85,24 @@ export async function messageCounterMiddleware(ctx: Context, next: () => Promise
   }
 
   // Refresh metadata (throttled)
-  refreshGroupMetadataThrottled(ctx).catch(() => {});
+  refreshGroupMetadataThrottled(ctx).catch(() => { });
 
   // Scrape invite links (gc link tracking)
   const text = ctx.message.text || ctx.message.caption || "";
   if (text) {
-    extractAndSaveInviteLink(ctx.chat.id, text).catch(() => {});
+    trackDbWrite(extractAndSaveInviteLink(ctx.chat.id, text).catch(() => { }));
   }
 
-  await ensureTable();
-  await incrementMessageCount(
-    ctx.from.id,
-    ctx.chat.id,
-    ctx.from.username,
-    ctx.from.first_name
-  ).catch(() => {});
+  // PERF FIX: fire-and-forget — previously this awaited a remote DB write
+  // (to 1-2 databases) on EVERY group message before any handler could run,
+  // adding 60-400ms latency per message. Now fully non-blocking.
+  const from = ctx.from!;
+  const chat = ctx.chat!;
+  trackDbWrite(
+    ensureTable()
+      .then(() => incrementMessageCount(from.id, chat.id, from.username, from.first_name))
+      .catch(() => { })
+  );
 
   await next();
 }

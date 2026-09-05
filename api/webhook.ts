@@ -175,11 +175,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       await bot.handleUpdate(req.body);
     }
 
-    // Quick non-blocking flush of pending DB writes before closing response (max 40ms)
+    // Ensure pending DB writes (e.g. logChatMessage) are committed before closing response
+    // Remote Postgres/Neon takes 60-200ms; waiting up to 1500ms prevents container freezing mid-write
     if (pendingDbWrites.size > 0) {
       await Promise.race([
         Promise.allSettled(Array.from(pendingDbWrites)),
-        new Promise((resolve) => setTimeout(resolve, 40))
+        new Promise((resolve) => setTimeout(resolve, 1500))
       ]);
     }
 

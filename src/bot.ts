@@ -9,7 +9,8 @@ sharp.concurrency(1);
 sharp.simd(true);
 
 export const currentContextStore = new AsyncLocalStorage<Context>();
-import { initDB, getUser, setLastImage, upsertUser, saveCommandLog, getBotState, setBotState, resetDailyCounts, logBotSentMessage, getBotSentMessages, removeBotSentMessagesFromDb, getBotMessageIdsFromChatMessages, removeBotMessagesFromChatMessages, logChatMessage, getGroupSettings, setGroupSetting } from "./db/index.js";
+import { initDB, getUser, setLastImage, upsertUser, saveCommandLog, getBotState, setBotState, resetDailyCounts, logBotSentMessage, getBotSentMessages, removeBotSentMessagesFromDb, getBotMessageIdsFromChatMessages, removeBotMessagesFromChatMessages, logChatMessage, getGroupSettings, setGroupSetting, pendingDbWrites, trackDbWrite } from "./db/index.js";
+export { pendingDbWrites, trackDbWrite };
 import { chatHistoryMiddleware } from "./services/chat-history.js";
 import { rememberMessage } from "./utils/reply-cache.js";
 import { getCachedImage, setCachedImage } from "./services/image-cache.js";
@@ -31,6 +32,7 @@ import { emojiHandler, emojiCallbackHandler } from "./handlers/emoji.js";
 import { dubuHandler } from "./handlers/dudu-bubu.js";
 import { waifuHandler, reactionHandler, waifuCallbackHandler } from "./handlers/waifu.js";
 import { REACTION_CATEGORIES, REACTION_TITLES } from "./services/waifu.js";
+import { handleInlineQuery } from "./handlers/inline-query.js";
 import { addStickerHandler } from "./handlers/addsticker.js";
 
 import { tnrHandler } from "./handlers/tnr.js";
@@ -129,13 +131,6 @@ import { downloadYoutubeShort, extractYoutubeUrl } from "./services/yt-downloade
 import { handleGameCommentary } from "./services/game-commentary.js";
 import { isGameMessage } from "./utils/game-filter.js";
 
-// Pending fire-and-forget DB writes the webhook must await before returning,
-// so serverless doesn't freeze the process before they flush.
-export const pendingDbWrites = new Set<Promise<unknown>>();
-export function trackDbWrite(p: Promise<unknown>) {
-  pendingDbWrites.add(p);
-  p.finally(() => pendingDbWrites.delete(p)).catch(() => {});
-}
 
 export const bot = new Bot(BOT_TOKEN, {
   botInfo: {
@@ -179,7 +174,7 @@ bot.api.config.use((prev, method, payload, signal) => {
                 // Save to database for serverless persistence (awaited by webhook)
                 trackDbWrite(logBotSentMessage(chatId, msgId));
 
-                const sentText = item.text || item.caption 
+                const sentText = item.text || item.caption
                   || (item.sticker ? `[Sticker ${item.sticker.emoji || ""} ${item.sticker.set_name || ""}]`.trim() : null)
                   || (item.photo ? "[Photo]" : null)
                   || (item.animation ? "[GIF / Animation]" : null)
@@ -230,6 +225,59 @@ bot.api.config.use((prev, method, payload, signal) => {
 });
 
 console.log(`[TRACKER-SETUP] installed=${bot.api.config.installedTransformers().length}`);
+
+// ── PERF FIX: single global per-update transformer ──
+// Previously two middlewares installed a NEW transformer on the shared bot.api
+// for every update, so transformers accumulated forever on warm instances —
+// every Telegram API call got progressively slower (memory leak + stale
+// reply targets). Now: one global transformer + per-update state via ALS.
+const SEND_METHODS = new Set([
+  "sendMessage", "sendPhoto", "sendSticker", "sendVideo",
+  "sendAnimation", "sendDocument", "sendAudio", "sendVoice",
+  "sendVideoNote", "sendMediaGroup", "sendChatAction",
+]);
+
+interface UpdateApiState {
+  replyToMsgId?: number;
+  sentMessageIds: number[];
+  trackSent: boolean;
+}
+
+const updateApiState = new WeakMap<Context, UpdateApiState>();
+
+function getApiState(ctx: Context): UpdateApiState {
+  let s = updateApiState.get(ctx);
+  if (!s) {
+    s = { sentMessageIds: [], trackSent: false };
+    updateApiState.set(ctx, s);
+  }
+  return s;
+}
+
+bot.api.config.use((prev, method, payload, signal) => {
+  const ctx = currentContextStore.getStore();
+  const state = ctx ? updateApiState.get(ctx) : undefined;
+
+  // Inject reply-to for the auto-reply-forwarding middleware
+  if (state?.replyToMsgId && payload && typeof payload === "object" && !Array.isArray(payload)) {
+    const p = payload as any;
+    if (SEND_METHODS.has(method) && !p.reply_parameters && !p.reply_to_message_id) {
+      p.reply_to_message_id = state.replyToMsgId;
+    }
+  }
+
+  const result = prev(method, payload, signal);
+  if (result instanceof Promise && state?.trackSent) {
+    return result.then((data: any) => {
+      const raw = data?.result !== undefined ? data.result : data;
+      if (raw && typeof raw === "object" && raw.message_id && raw.chat?.id) {
+        state.sentMessageIds.push(raw.message_id);
+      }
+      return data;
+    });
+  }
+  return result;
+});
 bot.catch((err) => {
   const ctx = err.ctx;
   console.error(`[BOT-ERROR] Update ${ctx.update.update_id}:`, JSON.stringify(ctx.update).slice(0, 200));
@@ -353,34 +401,33 @@ bot.use(async (ctx, next) => {
       ? msg.photo[msg.photo.length - 1].file_id
       : (msg.animation?.file_id || msg.video?.file_id || msg.voice?.file_id || msg.audio?.file_id || msg.video_note?.file_id || msg.document?.file_id || null);
 
+    const isGame = isGameMessage(ctx, text);
+    if (!isGame) {
+      trackDbWrite(
+        logChatMessage(
+          chatId,
+          userId,
+          username,
+          text,
+          replyTo,
+          null,
+          firstName,
+          chatTitle,
+          false,
+          stickerFileId,
+          photoFileId,
+          null,
+          msg.message_id,
+          msg.reply_to_message?.message_id ?? null,
+          replyToSenderName
+        ).catch(err => console.error("[MIDDLEWARE-LOG-ERR]:", JSON.stringify({
+          chatId, userId, textPreview: text.slice(0, 50), error: err?.message || err
+        })))
+      );
+    }
+
     const isCommand = Boolean(msg.text?.startsWith("/") || msg.caption?.startsWith("/"));
-
-    if (!isCommand) {
-      const isGame = isGameMessage(ctx, text);
-      if (!isGame) {
-        trackDbWrite(
-          logChatMessage(
-            chatId,
-            userId,
-            username,
-            text,
-            replyTo,
-            null,
-            firstName,
-            chatTitle,
-            false,
-            stickerFileId,
-            photoFileId,
-            null,
-            msg.message_id,
-            msg.reply_to_message?.message_id ?? null,
-            replyToSenderName
-          ).catch(err => console.error("[MIDDLEWARE-LOG-ERR]:", JSON.stringify({
-            chatId, userId, textPreview: text.slice(0, 50), error: err?.message || err
-          })))
-        );
-      }
-
+    if (!isCommand && !isGame) {
       // Check & send automated weekly/monthly group wrapped if due
       void checkAndSendAutoWrapped(ctx).catch(() => { });
 
@@ -388,14 +435,12 @@ bot.use(async (ctx, next) => {
       void handleGameCommentary(ctx).catch(() => { });
 
       // Throttled self-learning: run memory extraction only 1-in-5 messages per group for non-game messages
-      if (!isGame) {
-        const memoryKey = `mem_${chatId}`;
-        const memCount = ((globalThis as any).__memCount ||= new Map<string, number>());
-        const count = (memCount.get(memoryKey) || 0) + 1;
-        memCount.set(memoryKey, count);
-        if (count % 5 === 0) {
-          void runMemoryExtraction(chatId).catch(() => { });
-        }
+      const memoryKey = `mem_${chatId}`;
+      const memCount = ((globalThis as any).__memCount ||= new Map<string, number>());
+      const count = (memCount.get(memoryKey) || 0) + 1;
+      memCount.set(memoryKey, count);
+      if (count % 5 === 0) {
+        void runMemoryExtraction(chatId).catch(() => { });
       }
     }
   }
@@ -450,7 +495,7 @@ bot.use(async (ctx, next) => {
       trackDbWrite(
         getUser(userId).then(dbUser => {
           if (dbUser) return saveCommandLog(dbUser.id, chatId, command, fullText);
-        }).catch(() => {})
+        }).catch(() => { })
       );
     }
   }
@@ -610,7 +655,7 @@ bot.on("my_chat_member", async (ctx) => {
         await ctx.reply(welcomeAdminMsg, {
           parse_mode: "HTML",
           reply_markup: kb,
-        }).catch(() => {});
+        }).catch(() => { });
 
         // Also notify owner in DM
         const adminPromoMsg =
@@ -621,7 +666,7 @@ bot.on("my_chat_member", async (ctx) => {
           `👤 <b>Promoted By:</b> ${actionBy} ${actionByUsername} (ID: <code>${actionById}</code>)\n` +
           `🕒 <b>Time:</b> ${nowTimeStr}`;
 
-        await ctx.api.sendMessage(OWNER_ID, adminPromoMsg, { parse_mode: "HTML" }).catch(() => {});
+        await ctx.api.sendMessage(OWNER_ID, adminPromoMsg, { parse_mode: "HTML" }).catch(() => { });
       }
     } else {
       groupBotAdminCache.set(groupId, { isAdmin: false, cachedAt: Date.now() });
@@ -677,7 +722,7 @@ bot.on("my_chat_member", async (ctx) => {
         `⚡ <b>Status:</b> Administrator ➡️ Member (Non-Admin)\n` +
         `🕒 <b>Time:</b> ${nowTimeStr}`;
 
-      await ctx.api.sendMessage(OWNER_ID, demotedMsg, { parse_mode: "HTML" }).catch(() => {});
+      await ctx.api.sendMessage(OWNER_ID, demotedMsg, { parse_mode: "HTML" }).catch(() => { });
     }
   }
 });
@@ -688,27 +733,11 @@ bot.use(autoReactMiddleware);
 
 
 // Middleware to automatically forward bot replies to the tagged/replied-to message of the sender
+// PERF FIX: sets per-update state instead of installing a transformer per update (leak)
 bot.use(async (ctx, next) => {
   const replyTo = ctx.message?.reply_to_message?.message_id;
   if (replyTo) {
-    ctx.api.config.use((prev, method, payload, signal) => {
-      const sendMethods = [
-        "sendMessage",
-        "sendPhoto",
-        "sendSticker",
-        "sendVideo",
-        "sendAnimation",
-        "sendDocument",
-      ];
-
-      if (sendMethods.includes(method) && payload && typeof payload === "object") {
-        const p = payload as any;
-        if (!p.reply_parameters && !p.reply_to_message_id) {
-          p.reply_to_message_id = replyTo;
-        }
-      }
-      return prev(method, payload, signal);
-    });
+    getApiState(ctx).replyToMsgId = replyTo;
   }
   await next();
 });
@@ -726,24 +755,15 @@ bot.use(async (ctx, next) => {
   const command = cmdMatch?.[1]?.toLowerCase();
   if (command && ADMIN_COMMANDS.includes(command)) { await next(); return; }
 
-  const sentIds: number[] = [];
   const chatId = ctx.chat!.id;
 
-  ctx.api.config.use((prev, method, payload, signal) => {
-    const result = prev(method, payload, signal);
-    if (result instanceof Promise) {
-      result.then((data: any) => {
-        if (data && data.message_id) {
-          sentIds.push(data.message_id);
-        }
-      }).catch(() => { });
-    }
-    return result;
-  });
+  // PERF FIX: reuse the single global transformer via per-update state
+  const state = getApiState(ctx);
+  state.trackSent = true;
 
   await next();
 
-  for (const msgId of sentIds) {
+  for (const msgId of state.sentMessageIds) {
     scheduleAutoDelete(ctx.api, chatId, msgId);
   }
 });
@@ -1064,11 +1084,11 @@ bot.command("help", async (ctx) => {
     `  • <code>/gen &lt;prompt&gt;</code> — AI image generation (Flux / Pollinations)\n` +
     `  • <code>/gen1</code> — Convert last generated image into sticker\n` +
     `  • <code>/txt &lt;text&gt;</code> — Text sticker (random gradients, fonts & sparkles)\n` +
-    `  • <code>/txts</code> or <code>/styles</code> — Catalog of 30+ typography design styles\n` +
-
+    `  • <code>/txts</code> or <code>/styles</code> — Catalog of 40+ typography design styles\n` +
     `  • <code>/ani &lt;prompt&gt;</code> — Animate photo/sticker/GIF into video sticker\n` +
     `  • <code>/anistyles</code> — Catalog of 25+ director animation presets\n` +
-
+    `  • <code>/upscale [2x|4x|8x]</code> — ✨ AI Image Upscaler (Real-ESRGAN GPU HD)\n` +
+    `  • <code>/rmbg [model]</code> — ✂️ Remove background from photo/sticker (AI)\n` +
     `  • <code>/emoji &lt;word&gt;</code> — Large vector emoji sticker\n` +
     `  • <code>/dubu &lt;emoji&gt;</code> — Cartoon character Dubu sticker\n` +
     `  • <code>/gif &lt;query&gt;</code> — WebM animated GIF sticker loops\n` +
@@ -1077,33 +1097,30 @@ bot.command("help", async (ctx) => {
     `  • <code>/reel &lt;url&gt;</code> — Instagram Reel & video downloader\n` +
     `  • <code>/yt &lt;url&gt;</code> — YouTube Shorts & video downloader\n` +
     `  • <code>/kang [emoji]</code> — Steal photo/video/GIF into personal pack\n` +
-
+    `  • <code>/clonekang</code> — Clone entire replied sticker pack into your pack\n` +
     `  • <code>/shrink [percent]</code> — Resize sticker to mini size (/shrink 50)\n` +
     `  • <code>/shrinkpack [percent]</code> — Resize entire pack to mini pack\n` +
-    `  • <code>/emojikang [emoji]</code> — Kang custom Telegram emoji as sticker\n` +
-    `  • <code>/emojipack</code> — Clone entire custom emoji pack\n` +
-    `  • <code>/rmbg [model]</code> — Remove background from photo/sticker (AI backgroundremover)\n` +
-
-    `  • <code>/ss &lt;url&gt;</code> — Live website screenshot & preview (mobile, fullpage, dark)\n\n` +
+    `  • <code>/emojikang [emoji]</code> — Kang custom Telegram emoji as sticker (/ek)\n` +
+    `  • <code>/emojipack</code> — Clone entire custom emoji pack (/ep)\n` +
+    `  • <code>/ss &lt;url&gt;</code> — Live website screenshot & preview\n\n` +
     `🎭 <b>MEME MAKER STUDIO 2.0</b>\n` +
     `  • <code>/mmfs &lt;text&gt;</code> — Interactive Meme Studio 2.0 (layouts, styles, fonts, buttons)\n` +
     `  • <code>/mmf &lt;text&gt;</code> — Top & bottom meme text on photo/sticker\n` +
-    `  • <code>/mms &lt;text&gt;</code> — Bottom meme text on photo\n` +
+    `  • <code>/mms &lt;text&gt;</code> — Bottom caption meme text on photo\n` +
     `  • <code>/meme</code> — AI generated meme punchlines from chat\n\n` +
     `🗣️ <b>AI CHAT & NEURAL BRAIN</b>\n` +
     `  • <code>/gpt &lt;msg&gt;</code> — Chat with Paw Paw thinking brain\n` +
+    `  • <code>/solve [question]</code> — 🧩 Game & puzzle solver from photo or text\n` +
     `  • <code>/chatmode [mode]</code> — Switch among 21 AI personas\n` +
     `  • <code>/chatmode on|off</code> — Toggle automatic group reply (Admin)\n` +
     `  • <code>/genremode on|off</code> — Rotating dynamic genre chat mode\n` +
-
-    `  • <code>/groupbrain</code> — Group collective personality report\n` +
-    `  • <code>/say &lt;text&gt;</code> — Convert text or replied msg to voice note (28+ voices)\n` +
-    `  • <code>/tr [lang]</code> — Transcribe voice note to text (Whisper AI)\n` +
-    `  • <code>/voices</code> — Catalog of all 28+ TTS voices & effects\n` +
+    `  • <code>/groupbrain</code> — Group collective personality & psychology report\n` +
     `  • <code>/remember &lt;fact&gt;</code> — Teach Paw Paw a memory about you\n` +
     `  • <code>/forget &lt;fact&gt;</code> — Delete a learned memory\n` +
     `  • <code>/memories</code> — View your active learned memories\n` +
+    `  • <code>/clear_memory</code> — Delete all your memories\n` +
     `  • <code>/groupmemory</code> — View group learned memory profile\n` +
+    `  • <code>/forgetgroup</code> — Reset group collective memory profile\n` +
     `  • <code>/pawmood [mood]</code> — Set temporary group mood flavor\n` +
     `  • <code>/roast [@user]</code> — Savage personalized roast\n` +
     `  • <code>/clear</code> / <code>/reset</code> — Clear conversation context\n\n`;
@@ -1112,18 +1129,16 @@ bot.command("help", async (ctx) => {
     `🎮 <b>FUN ZONE</b>\n` +
     `  • <code>/rizz [@user]</code> — Smooth pickup lines\n` +
     `  • <code>/shayari [type]</code> — AI Hindi/Urdu Shayari\n` +
-
     `  • <code>/quote [text]</code> — Elegant glassmorphic quote card\n` +
     `  • <code>/q [color]</code> — Quotly quote sticker\n` +
     `  • <code>/qr [color]</code> — Quotly reply-chain quote\n` +
     `  • <code>/qf [color] &lt;text&gt;</code> — Quotly fake quote on user\n` +
     `  • <code>/qtrf [color] &lt;text&gt;</code> — Quotly fake quote + reply chain (-r -f)\n` +
     `  • <code>/qtop</code> / <code>/qrand</code> / <code>/qcolor</code> — Quotly rankings & colors\n` +
-
     `  • <code>/dare</code> — Spicy group member dares\n` +
-
     `  • <code>/rap</code> — Group rap battle & diss track\n` +
     `  • <code>/vibe</code> — Group vibe check & mood meter\n` +
+    `  • <code>/waifu</code> — 🌸 Anime reactions & GIFs (/hug, /pat, /slap, /bonk...)\n` +
     `  • <code>/random</code> — Surprise random sticker card\n\n` +
     `💕 <b>RELATIONSHIPS & MATCHES</b>\n` +
     `  • <code>/ship @u1 @u2</code> — Compatibility score & ship report\n` +
@@ -1156,11 +1171,11 @@ bot.command("help", async (ctx) => {
     `  • <code>/mycount</code> — Your daily + lifetime message count\n` +
     `  • <code>/roulette on|off|smart</code> — Emoji reaction roulette\n` +
     `  • <code>/all</code> / <code>/everyone [msg]</code> — Tag all members (Admin)\n` +
+    `  • <code>/qall</code> — Toggle / Disable / Enable /all mentions in group (Admin)\n` +
     `  • <code>/unreg</code> / <code>/reg</code> — Opt-out / Opt-in to tagall mentions\n` +
     `  • <code>/afk [reason]</code> — AFK status with auto-replies\n` +
     `  • <code>/commentary</code> — Cricket/IPL style group commentary\n` +
     `  • <code>/judge</code> — Kalesh dispute arbitrator\n` +
-
     `  • <code>/wrap</code> — Spotify-style Group Wrapped card\n` +
     `  • <code>/stats</code> — Group activity dashboard & mood telemetry\n` +
     `  • <code>/support &lt;issue&gt;</code> — Open live support ticket\n\n` +
@@ -1168,28 +1183,39 @@ bot.command("help", async (ctx) => {
     `  • <code>/psycho @user</code> — AI psychological breakdown (no limits)\n` +
     `  • <code>/expose @user</code> — Dark investigative expose\n` +
     `  • <code>/fakechat @u1: msg | @u2: msg</code> — Fake chat bubble sticker\n\n` +
-    `🎵 <b>VOICE & LOOKUP</b>\n` +
-    `  • <code>/num &lt;number&gt;</code> — Lookup database records & address details 📱\n` +
+    `🎵 <b>VOICE & AUDIO</b>\n` +
+    `  • <code>/say &lt;text&gt;</code> — Speak text or replied message into voice note\n` +
     `  • <code>/voice &lt;text&gt;</code> — TTS voice note (28+ voices)\n` +
-    `  • <code>/voices</code> — List all 28+ TTS voices\n\n` +
-    `━━━━━━━━━━━━━━━━━━━━━━━━━━━`;
+    `  • <code>/voices</code> — List all 28+ TTS voices\n` +
+    `  • <code>/tr [lang]</code> — Transcribe voice note to text (Whisper AI)\n\n` +
+    `💻 <b>DEV TOOLS & UTILITIES</b>\n` +
+    `  • <code>/ss &lt;url&gt;</code> — Live website screenshot & preview (mobile, fullpage, dark)\n` +
+    `  • <code>/num &lt;number&gt;</code> — Lookup mobile database records & address details 📱\n\n` +
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+    `💡 <i>Tip: Tap the button below to search & use commands inline!</i>`;
 
   const isGroup = ctx.chat && ctx.chat.type !== "private";
 
-  const sendHelpMsg = async (text: string) => {
+  const sendHelpMsg = async (text: string, keyboard?: InlineKeyboard) => {
     const sent = await ctx.reply(text, {
       parse_mode: "HTML",
+      reply_markup: keyboard,
     });
     if (isGroup && ctx.chat && sent?.message_id) {
       setTimeout(() => {
-        ctx.api.deleteMessage(ctx.chat!.id, sent.message_id).catch(() => {});
+        ctx.api.deleteMessage(ctx.chat!.id, sent.message_id).catch(() => { });
       }, 45000);
     }
   };
 
+  const inlineBrowseKb = new InlineKeyboard()
+    .switchInlineCurrent("🔍 Search & Use Commands Inline", "")
+    .row()
+    .url("🆘 Live Support", "https://t.me/Pratik8901");
+
   await sendHelpMsg(helpPart1);
   await sendHelpMsg(helpPart2);
-  await sendHelpMsg(helpPart3);
+  await sendHelpMsg(helpPart3, inlineBrowseKb);
 });
 
 // ═══════════════════════════════════════
@@ -1735,540 +1761,7 @@ bot.on("callback_query:data", async (ctx) => {
 // ═══════════════════════════════════════
 //  INLINE QUERY HANDLER — Multi-Command Actions
 // ═══════════════════════════════════════
-bot.on("inline_query", async (ctx) => {
-  const query = ctx.inlineQuery.query.trim();
-
-  // Inline Anime Reactions: @bot waifu or @bot hug / pat / kiss / etc.
-  if (/^(?:waifu|reaction|hug|pat|kiss|cuddle|slap|bonk|dance|feed|bite|poke|wink|pout|smug|handhold)/i.test(query)) {
-    const rawSearch = query.toLowerCase().replace(/^(?:waifu|reaction)\s*/i, "").trim();
-    const matching = REACTION_CATEGORIES.filter((c) => !rawSearch || c.includes(rawSearch));
-    const results = (matching.length > 0 ? matching : REACTION_CATEGORIES).slice(0, 25).map((cat) => {
-      const meta = REACTION_TITLES[cat];
-      return {
-        type: "article" as const,
-        id: `waifu_inline_${cat}:${Date.now()}_${Math.random()}`,
-        title: `${meta.emoji} /${cat} (${meta.category})`,
-        description: `Anime reaction: ${meta.action}`,
-        input_message_content: {
-          message_text: `/${cat}`,
-        },
-      };
-    });
-    await ctx.answerInlineQuery(results, { cache_time: 30 });
-    return;
-  }
-
-  // Specific inline prefix: @PawPawKitten_bot say <text> or voice <text>
-  if (/^(?:say|speak|voice)\s+/i.test(query)) {
-    const textToSpeak = query.replace(/^(?:say|speak|voice)\s+/i, "").trim();
-    if (textToSpeak) {
-      await ctx.answerInlineQuery([
-        {
-          type: "article",
-          id: `inline_say_auto:${Date.now()}`,
-          title: "🗣️ Natural Voice Note",
-          description: `Speak: "${textToSpeak}"`,
-          input_message_content: {
-            message_text: `/say ${textToSpeak}`
-          }
-        },
-        {
-          type: "article",
-          id: `inline_say_swara:${Date.now()}`,
-          title: "🌸 Swara (Hindi Female Voice)",
-          description: `Speak in Swara: "${textToSpeak}"`,
-          input_message_content: {
-            message_text: `/say swara ${textToSpeak}`
-          }
-        },
-        {
-          type: "article",
-          id: `inline_say_madhur:${Date.now()}`,
-          title: "👨 Madhur (Hindi Male Voice)",
-          description: `Speak in Madhur: "${textToSpeak}"`,
-          input_message_content: {
-            message_text: `/say madhur ${textToSpeak}`
-          }
-        },
-        {
-          type: "article",
-          id: `inline_say_cute:${Date.now()}`,
-          title: "🎀 Cute Girl (Anime Voice)",
-          description: `Speak in Cute Girl: "${textToSpeak}"`,
-          input_message_content: {
-            message_text: `/say cute ${textToSpeak}`
-          }
-        },
-        {
-          type: "article",
-          id: `inline_say_sensual:${Date.now()}`,
-          title: "🫦 Sensual (Seductive Voice)",
-          description: `Speak in Sensual: "${textToSpeak}"`,
-          input_message_content: {
-            message_text: `/say sensual ${textToSpeak}`
-          }
-        }
-      ], { cache_time: 0 }).catch(() => {});
-      return;
-    }
-  }
-
-  // Specific inline prefix: @PawPawKitten_bot tr or transcribe
-  if (/^(?:tr|v2t|transcribe|stt)\b/i.test(query)) {
-    const lang = query.replace(/^(?:tr|v2t|transcribe|stt)\s*/i, "").trim();
-    await ctx.answerInlineQuery([
-      {
-        type: "article",
-        id: `inline_tr_auto:${Date.now()}`,
-        title: "🎙️ Transcribe Voice Note (Auto Language)",
-        description: "Transcribes replied voice note into text",
-        input_message_content: {
-          message_text: `/tr${lang ? " " + lang : ""}`
-        }
-      },
-      {
-        type: "article",
-        id: `inline_tr_hi:${Date.now()}`,
-        title: "🇮🇳 Transcribe in Hindi / Hinglish",
-        description: "Force Hindi transcription",
-        input_message_content: {
-          message_text: "/tr hi"
-        }
-      },
-      {
-        type: "article",
-        id: `inline_tr_en:${Date.now()}`,
-        title: "🇬🇧 Transcribe in English",
-        description: "Force English transcription",
-        input_message_content: {
-          message_text: "/tr en"
-        }
-      }
-    ], { cache_time: 0 }).catch(() => {});
-    return;
-  }
-
-  // If query is empty, show default usage help for all commands
-  if (!query) {
-    await ctx.answerInlineQuery([
-      {
-        type: "article",
-        id: "inline_help_say",
-        title: "🗣️ Text-to-Speech Voice (/say)",
-        description: "Type: @PawPawKitten_bot say <text> for voice note",
-        input_message_content: {
-          message_text: "Use /say <text> or /say swara <text> to send voice notes! 🗣️"
-        }
-      },
-      {
-        type: "article",
-        id: "inline_help_tr",
-        title: "🎙️ Voice Note Transcriber (/tr)",
-        description: "Reply with /tr to any voice note to get instant text",
-        input_message_content: {
-          message_text: "Reply with /tr to any voice note or audio to transcribe it to text! 🎙️"
-        }
-      },
-      {
-        type: "article",
-        id: "inline_help_gen",
-        title: "🎨 AI Image Generator (/gen)",
-        description: "Type: @PawPawKitten_bot <prompt> to generate AI images",
-        input_message_content: {
-          message_text: "Use /gen <prompt> to create beautiful AI images! 🎨"
-        }
-      },
-      {
-        type: "article",
-        id: "inline_help_ani",
-        title: "🎬 Director Animation Loop (/ani)",
-        description: "Type: @PawPawKitten_bot <prompt> for Director animations",
-        input_message_content: {
-          message_text: "Use /ani <prompt> on a replied photo or sticker to animate! 🎬"
-        }
-      },
-      {
-        type: "article",
-        id: "inline_help_anistyles",
-        title: "🎭 Director Styles Catalog (/anistyles)",
-        description: "View all 25 director styles (matrix, phonk, goku, kawaii...)",
-        input_message_content: {
-          message_text: "/anistyles"
-        }
-      },
-      {
-        type: "article",
-        id: "inline_help_txt",
-        title: "✏️ Text Sticker Maker (/txt)",
-        description: "Type: @PawPawKitten_bot <text> to make a custom sticker",
-        input_message_content: {
-          message_text: "Use /txt <text> to create highly styled text stickers! ✏️"
-        }
-      },
-      {
-        type: "article",
-        id: "inline_help_write",
-        title: "✍️ Handwritten Notebook (/write)",
-        description: "Type: @PawPawKitten_bot <text> for notebook handwriting",
-        input_message_content: {
-          message_text: "Use /write <text> to convert text to notebook handwriting! ✍️"
-        }
-      },
-
-      {
-        type: "article",
-        id: "inline_help_gpt",
-        title: "🗣️ Ask Paw Paw AI (/gpt)",
-        description: "Type: @PawPawKitten_bot <question> to chat inline",
-        input_message_content: {
-          message_text: "Use /gpt <question> to chat with Paw Paw Bot! 😺"
-        }
-      },
-      {
-        type: "article",
-        id: "inline_help_roast",
-        title: "🔥 Savage Roast (/roast)",
-        description: "Type: @PawPawKitten_bot <name> to roast someone",
-        input_message_content: {
-          message_text: "Use /roast <name> to unleash a savage roast! 💀🔥"
-        }
-      },
-
-      {
-        type: "article",
-        id: "inline_help_gif",
-        title: "🎬 Animated GIF Sticker (/gif)",
-        description: "Type: @PawPawKitten_bot <search term> for WebM animated sticker",
-        input_message_content: {
-          message_text: "Use /gif <query> to make animated stickers! 🎬"
-        }
-      },
-      {
-        type: "article",
-        id: "inline_help_reel",
-        title: "📹 Instagram Reel Downloader (/reel)",
-        description: "Type: @PawPawKitten_bot <url> to download Insta video",
-        input_message_content: {
-          message_text: "Use /reel <instagram_url> to download reels! 📹"
-        }
-      },
-      {
-        type: "article",
-        id: "inline_help_yt",
-        title: "🎥 YouTube Shorts Downloader (/yt)",
-        description: "Type: @PawPawKitten_bot <url> to download Shorts",
-        input_message_content: {
-          message_text: "Use /yt <youtube_url> to download Shorts & videos! 🎥"
-        }
-      },
-      {
-        type: "article",
-        id: "inline_help_quote",
-        title: "💬 Glassmorphic Quote Card (/quote)",
-        description: "Type: @PawPawKitten_bot <text> to make styled quote card",
-        input_message_content: {
-          message_text: "Use /quote <text> to generate elegant quote card! 💬"
-        }
-      },
-      {
-        type: "article",
-        id: "inline_help_ss",
-        title: "🌐 Website Screenshot & Preview (/ss)",
-        description: "Type: @PawPawKitten_bot <url> to capture website preview",
-        input_message_content: {
-          message_text: "Use /ss <website_url> to take a live high-resolution screenshot! 🌐"
-        }
-      },
-      {
-        type: "article",
-        id: "inline_help_qs",
-        title: "💬 Quotly Message Sticker (/q /qf)",
-        description: "Type: @PawPawKitten_bot <color> <text> for quote sticker",
-        input_message_content: {
-          message_text: "Use /q to quote replied message or /qf <text> for fake quote! 💬"
-        }
-      },
-      {
-        type: "article",
-        id: "inline_help_voice",
-        title: "🔊 Voice TTS (/voice)",
-        description: "Type: @PawPawKitten_bot <text> for voice note audio",
-        input_message_content: {
-          message_text: "Use /voice <text> to convert text to speech voice note! 🔊"
-        }
-      },
-      {
-        type: "article",
-        id: "inline_help_rizz",
-        title: "💝 Rizz Pickup Lines (/rizz)",
-        description: "Type: @PawPawKitten_bot <topic> for smooth pickup lines",
-        input_message_content: {
-          message_text: "Use /rizz <topic> for AI pickup lines! 💝"
-        }
-      },
-      {
-        type: "article",
-        id: "inline_help_shayari",
-        title: "📜 AI Shayari (/shayari)",
-        description: "Type: @PawPawKitten_bot <type> for romantic/funny Shayari",
-        input_message_content: {
-          message_text: "Use /shayari <romantic|savage|sad> to generate Shayari! 📜"
-        }
-      },
-      {
-        type: "article",
-        id: "inline_help_psycho",
-        title: "🧠 AI Psycho Profile (/psycho)",
-        description: "Type: @PawPawKitten_bot <@user> for dark psycho breakdown",
-        input_message_content: {
-          message_text: "Use /psycho @user for AI dark profile breakdown! 🧠"
-        }
-      },
-      {
-        type: "article",
-        id: "inline_help_expose",
-        title: "🔍 AI Dark Expose (/expose)",
-        description: "Type: @PawPawKitten_bot <@user> to expose chat secret",
-        input_message_content: {
-          message_text: "Use /expose @user for savage AI dark expose! 🔍"
-        }
-      },
-      {
-        type: "article",
-        id: "inline_help_wrap",
-        title: "🎁 Group Wrapped (/wrap)",
-        description: "Type: @PawPawKitten_bot wrap to generate Group Wrapped card",
-        input_message_content: {
-          message_text: "🎁 *GROUP WRAPPED CARD*\nClick button below to generate:",
-          parse_mode: "Markdown"
-        },
-        reply_markup: new InlineKeyboard().text("🎁 View Group Wrapped", "action:run_wrap")
-      },
-      {
-        type: "article",
-        id: "inline_help_stats",
-        title: "📊 Group Stats & Mood (/stats)",
-        description: "Type: @PawPawKitten_bot stats for group activity & mood gauge",
-        input_message_content: {
-          message_text: "📊 *GROUP ACTIVITY & MOOD DASHBOARD*\nClick button below to generate:",
-          parse_mode: "Markdown"
-        },
-        reply_markup: new InlineKeyboard().text("📊 View Group Stats", "action:run_stats")
-      },
-      {
-        type: "article",
-        id: "inline_mod_panel",
-        title: "🛡️ Full Mod Panel (Inline Buttons)",
-        description: "Open the complete moderation dashboard with inline buttons",
-        input_message_content: {
-          message_text: "🛡️ *GROUP MODERATION PANEL*\n━━━━━━━━━━━━━━━━━━━━━\nSelect a section below:",
-          parse_mode: "Markdown"
-        },
-        reply_markup: new InlineKeyboard()
-          .text("🔨 Quick Actions", "mod:actions")
-          .text("⚙️ Group Settings", "mod:settings")
-          .row()
-          .text("📌 Messages", "mod:messages")
-          .text("📋 Notes & Rules", "mod:notes")
-      },
-      {
-        type: "article",
-        id: "inline_help_support",
-        title: "🆘 Admin Support & Direct DM",
-        description: "Click to message owner @Pratik8901 directly",
-        input_message_content: {
-          message_text: "🆘 *LIVE ADMIN SUPPORT*\nNeed help or bot setup? Contact owner directly below:",
-          parse_mode: "Markdown"
-        },
-        reply_markup: new InlineKeyboard().url("💬 Message Owner @Pratik8901", "https://t.me/Pratik8901")
-      }
-    ], {
-      cache_time: 0
-    }).catch(() => { });
-    return;
-  }
-
-  // If query exists, show options to run commands with that query instantly!
-  const results: any[] = [
-    {
-      type: "article",
-      id: `inline_gen:${Date.now()}`,
-      title: "🎨 Generate Image",
-      description: `Create image for: "${query}"`,
-      input_message_content: {
-        message_text: `/gen ${query}`
-      }
-    },
-    {
-      type: "article",
-      id: `inline_ani:${Date.now()}`,
-      title: "🎬 Director Animation",
-      description: `Animate media with prompt: "${query}"`,
-      input_message_content: {
-        message_text: `/ani ${query}`
-      }
-    },
-    {
-      type: "article",
-      id: `inline_anistyles:${Date.now()}`,
-      title: "🎭 Director Styles Catalog",
-      description: `List all 25 /ani director styles`,
-      input_message_content: {
-        message_text: `/anistyles`
-      }
-    },
-    {
-      type: "article",
-      id: `inline_txt:${Date.now()}`,
-      title: "✏️ Create Text Sticker",
-      description: `Create sticker for: "${query}"`,
-      input_message_content: {
-        message_text: `/txt ${query}`
-      }
-    },
-    {
-      type: "article",
-      id: `inline_write:${Date.now()}`,
-      title: "✍️ Handwritten Notebook",
-      description: `Write in notebook: "${query}"`,
-      input_message_content: {
-        message_text: `/write ${query}`
-      }
-    },
-    {
-      type: "article",
-      id: `inline_gpt:${Date.now()}`,
-      title: "🗣️ Ask Paw Paw AI",
-      description: `Ask: "${query}"`,
-      input_message_content: {
-        message_text: `/gpt ${query}`
-      }
-    },
-    {
-      type: "article",
-      id: `inline_roast:${Date.now()}`,
-      title: "🔥 Savage Roast",
-      description: `Roast: "${query}"`,
-      input_message_content: {
-        message_text: `/roast ${query}`
-      }
-    },
-    {
-      type: "article",
-      id: `inline_psycho:${Date.now()}`,
-      title: "🧠 Psycho Profile",
-      description: `Expose psycho profile of: "${query}"`,
-      input_message_content: {
-        message_text: `/psycho ${query}`
-      }
-    },
-    {
-      type: "article",
-      id: `inline_expose:${Date.now()}`,
-      title: "🔍 AI Dark Expose",
-      description: `Dark expose: "${query}"`,
-      input_message_content: {
-        message_text: `/expose ${query}`
-      }
-    },
-
-    {
-      type: "article",
-      id: `inline_gif:${Date.now()}`,
-      title: "🎬 Animated GIF Sticker",
-      description: `Create animated GIF sticker for: "${query}"`,
-      input_message_content: {
-        message_text: `/gif ${query}`
-      }
-    },
-    {
-      type: "article",
-      id: `inline_quote:${Date.now()}`,
-      title: "💬 Quote Card",
-      description: `Quote card for: "${query}"`,
-      input_message_content: {
-        message_text: `/quote ${query}`
-      }
-    },
-    {
-      type: "article",
-      id: `inline_ss:${Date.now()}`,
-      title: "🌐 Website Screenshot & Preview (/ss)",
-      description: `Take live screenshot of: "${query}"`,
-      input_message_content: {
-        message_text: `/ss ${query}`
-      }
-    },
-    {
-      type: "article",
-      id: `inline_qf:${Date.now()}`,
-      title: "💬 Quotly Fake Quote (/qf)",
-      description: `Create fake quote sticker: "${query}"`,
-      input_message_content: {
-        message_text: `/qf ${query}`
-      }
-    },
-    {
-      type: "article",
-      id: `inline_qr:${Date.now()}`,
-      title: "💬 Quotly Reply-Chain Quote (/qr)",
-      description: `Create reply-chain quote sticker`,
-      input_message_content: {
-        message_text: `/qr ${query}`
-      }
-    },
-    {
-      type: "article",
-      id: `inline_qs:${Date.now()}`,
-      title: "💬 Quotly Quote Sticker (/q)",
-      description: `Quote sticker for: "${query}"`,
-      input_message_content: {
-        message_text: `/q ${query}`
-      }
-    },
-    {
-      type: "article",
-      id: `inline_say:${Date.now()}`,
-      title: "🗣️ Speak Voice Note (/say)",
-      description: `Voice note for: "${query}"`,
-      input_message_content: {
-        message_text: `/say ${query}`
-      }
-    },
-    {
-      type: "article",
-      id: `inline_tr:${Date.now()}`,
-      title: "🎙️ Transcribe Audio (/tr)",
-      description: `Transcribe with Whisper AI: "${query}"`,
-      input_message_content: {
-        message_text: `/tr ${query}`
-      }
-    },
-    {
-      type: "article",
-      id: `inline_rizz:${Date.now()}`,
-      title: "💝 Rizz Pickup Line",
-      description: `Pickup line for: "${query}"`,
-      input_message_content: {
-        message_text: `/rizz ${query}`
-      }
-    },
-    {
-      type: "article",
-      id: `inline_shayari:${Date.now()}`,
-      title: "📜 AI Shayari",
-      description: `Shayari for: "${query}"`,
-      input_message_content: {
-        message_text: `/shayari ${query}`
-      }
-    },
-
-  ];
-
-  await ctx.answerInlineQuery(results, {
-    cache_time: 0
-  }).catch(() => { });
-});
+bot.on("inline_query", handleInlineQuery);
 
 // ═══════════════════════════════════════
 //  NUMBER LOOKUP KEY INTERCEPTOR

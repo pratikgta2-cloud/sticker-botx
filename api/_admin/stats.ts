@@ -2,6 +2,8 @@ import { VercelRequest, VercelResponse } from "@vercel/node";
 import { sql, initDB, getAllReadDbs } from "../../src/db/index.js";
 
 let dbReady = false;
+let cachedStatsData: any = null;
+let lastStatsFetchTime = 0;
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const key = req.query.key;
@@ -15,6 +17,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   res.setHeader("Cache-Control", "private, no-cache, no-transform");
+
+  const forceRefresh = req.query.refresh === "true" || req.query.refresh === "1";
+  if (!forceRefresh && cachedStatsData && (Date.now() - lastStatsFetchTime < 6000)) {
+    return res.status(200).json(cachedStatsData);
+  }
 
   const dbs = getAllReadDbs();
   for (const currentDb of dbs) {
@@ -68,7 +75,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const totalCommands = parseInt(totalCommandsResult[0]?.count, 10) || 0;
 
       if (totalUsers > 0 || currentDb === dbs[dbs.length - 1]) {
-        return res.status(200).json({
+        cachedStatsData = {
           totalUsers,
           totalBlocked,
           totalGens,
@@ -79,7 +86,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           topGroups,
           botActive,
           timestamp: Date.now()
-        });
+        };
+        lastStatsFetchTime = Date.now();
+        return res.status(200).json(cachedStatsData);
       }
     } catch (err: any) {
       console.error("Stats API error for current DB:", err?.message || err);

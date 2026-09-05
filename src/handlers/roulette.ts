@@ -103,7 +103,8 @@ export async function autoReactMiddleware(ctx: Context, next: () => Promise<void
     return;
   }
 
-  await ensureTable();
+  // PERF FIX: non-blocking — table init runs in background, settings are cached (2min TTL)
+  void ensureTable().catch(() => { });
   const settings = await getGroupSettings(ctx.chat.id);
   if (settings.roulette_mode === "off") {
     await next();

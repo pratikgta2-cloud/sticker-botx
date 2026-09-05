@@ -4,16 +4,33 @@ import fs from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { EdgeTTS } from "edge-tts-universal";
-import { GROQ_API_KEY, GROQ_API_KEY_BACKUP, GROQ_API_URL } from "../config.js";
+import { createRequire } from "module";
+import {
+  PUTER_AUTH_TOKENS,
+  SARVAM_API_KEYS,
+  ELEVENLABS_API_KEYS,
+} from "../config.js";
+
+const require = createRequire(import.meta.url);
+
+let puterInitFn: any;
+try {
+  puterInitFn = require("@heyputer/puter.js/src/init.cjs")?.init;
+} catch (e: any) {
+  console.warn("[TTS] Could not load Puter init function:", e?.message || e);
+}
 
 export interface VoiceDef {
   name: string;
   label: string;
+  engine: "elevenlabs" | "sarvam" | "edge";
+  voiceId: string;
+  gender: "female" | "male";
   lang: string;
-  category: "cute" | "hinglish" | "male" | "horny" | "funny";
-  ffmpegFilter?: string;
+  category: "ultra" | "desi" | "cute" | "male" | "horny" | "funny";
   emoji: string;
-  edgeVoice?: string;
+  description: string;
+  ffmpegFilter?: string;
 }
 
 export interface VoiceInfo {
@@ -21,73 +38,214 @@ export interface VoiceInfo {
   label: string;
   emoji: string;
   category: string;
+  engine: string;
+  gender: "female" | "male";
+  description: string;
 }
 
-const VOICES: VoiceDef[] = [
-  // ── NATURAL HINDI & HINGLISH (HUMAN & EXPRESSIVE) ──
-  { name: "swara", label: "Swara (Natural Hindi Female — Warm & Lifelike)", lang: "hi-IN", category: "hinglish", emoji: "🌸", edgeVoice: "hi-IN-SwaraNeural" },
-  { name: "madhur", label: "Madhur (Natural Hindi Male — Deep & Clear)", lang: "hi-IN", category: "male", emoji: "👨", edgeVoice: "hi-IN-MadhurNeural" },
-  { name: "neerja", label: "Neerja (Indian English / Hinglish Expressive)", lang: "en-IN", category: "hinglish", emoji: "🌺", edgeVoice: "en-IN-NeerjaExpressiveNeural" },
-  { name: "ananya", label: "Ananya (Hindi Female — Conversational)", lang: "hi-IN", category: "hinglish", emoji: "✨", edgeVoice: "hi-IN-AnanyaNeural" },
-  { name: "aarav", label: "Aarav (Hindi Male — Youthful & Friendly)", lang: "hi-IN", category: "male", emoji: "👦", edgeVoice: "hi-IN-AaravNeural" },
-  { name: "prabhat", label: "Prabhat (Indian English Male)", lang: "en-IN", category: "male", emoji: "💼", edgeVoice: "en-IN-PrabhatNeural" },
-  { name: "google", label: "Google (Classic Hindi Voice)", lang: "hi-IN", category: "hinglish", emoji: "🌐" },
+// ── MULTI-ACCOUNT PUTER TOKEN POOL ──
+class PuterTokenPool {
+  private tokens: string[] = [];
+  private clients: Map<string, any> = new Map();
+  private currentIndex = 0;
 
-  // ── NATURAL CUTE & CHEERFUL ──
-  { name: "ana", label: "Ana (Cute Anime Style)", lang: "en-US", category: "cute", emoji: "🎀", edgeVoice: "en-US-AnaNeural" },
-  { name: "aria", label: "Aria (Expressive Cheerful)", lang: "en-US", category: "cute", emoji: "🎭", edgeVoice: "en-US-AriaNeural" },
-  { name: "jenny", label: "Jenny (American Friendly)", lang: "en-US", category: "cute", emoji: "😊", edgeVoice: "en-US-JennyNeural" },
-  { name: "sara", label: "Sara (Gentle Warm)", lang: "en-US", category: "cute", emoji: "🌸", edgeVoice: "en-US-EmmaMultilingualNeural" },
+  constructor(tokens: string[]) {
+    this.tokens = tokens.filter(Boolean);
+  }
 
-  // ── MALE VOICES ──
-  { name: "guy", label: "Guy (Natural US Male)", lang: "en-US", category: "male", emoji: "🧔", edgeVoice: "en-US-GuyNeural" },
-  { name: "brian", label: "Brian (Deep Storyteller)", lang: "en-US", category: "male", emoji: "🎙️", edgeVoice: "en-US-BrianNeural" },
+  public get hasTokens(): boolean {
+    return this.tokens.length > 0;
+  }
 
-  // ── SEDUCTIVE & ROMANTIC (Soft natural tones) ──
-  { name: "sensual", label: "Sensual (Intimate Soft Tone)", lang: "en-US", category: "horny", emoji: "🔥", edgeVoice: "en-US-JennyNeural", ffmpegFilter: "lowpass=f=4000,volume=1.2" },
-  { name: "sultry", label: "Sultry (British Deep Velvet)", lang: "en-GB", category: "horny", emoji: "🍷", edgeVoice: "en-GB-SoniaNeural" },
-  { name: "romantic", label: "Romantic (Hindi Soft Tone)", lang: "hi-IN", category: "horny", emoji: "💋", edgeVoice: "hi-IN-SwaraNeural" },
+  public get count(): number {
+    return this.tokens.length;
+  }
 
-  // ── FUNNY EFFECTS (Clean) ──
-  { name: "chipmunk", label: "Chipmunk (Cute Speedup)", lang: "en-US", category: "funny", emoji: "🐹", edgeVoice: "en-US-AnaNeural", ffmpegFilter: "atempo=1.2" },
-  { name: "echo", label: "Echo (Stadium Reverb)", lang: "en-US", category: "funny", emoji: "🔊", edgeVoice: "en-US-GuyNeural", ffmpegFilter: "aecho=0.8:0.6:300:0.3" },
+  public getClient(token: string): any {
+    if (!this.clients.has(token)) {
+      if (!puterInitFn) throw new Error("PUTER_INIT_NOT_AVAILABLE");
+      this.clients.set(token, puterInitFn(token));
+    }
+    return this.clients.get(token);
+  }
+
+  public async executeWithRotation<T>(fn: (client: any, token: string) => Promise<T>): Promise<T> {
+    if (this.tokens.length === 0) {
+      throw new Error("NO_PUTER_TOKENS_CONFIGURED");
+    }
+
+    let attempts = 0;
+    const maxAttempts = this.tokens.length;
+    let lastError: any = null;
+
+    while (attempts < maxAttempts) {
+      const token = this.tokens[this.currentIndex];
+      try {
+        const client = this.getClient(token);
+        const result = await fn(client, token);
+        return result;
+      } catch (err: any) {
+        lastError = err;
+        const msg = err?.message || err?.error || String(err);
+        console.warn(`[TTS PuterPool] Token index ${this.currentIndex} failed (${msg}). Rotating to next token...`);
+        this.currentIndex = (this.currentIndex + 1) % this.tokens.length;
+        attempts++;
+      }
+    }
+
+    throw new Error(`ALL_PUTER_TOKENS_EXHAUSTED: ${lastError?.message || lastError}`);
+  }
+}
+
+// ── MULTI-ACCOUNT SARVAM KEY POOL ──
+class SarvamKeyPool {
+  private keys: string[] = [];
+  private currentIndex = 0;
+
+  constructor(keys: string[]) {
+    this.keys = keys.filter(Boolean);
+  }
+
+  public get hasKeys(): boolean {
+    return this.keys.length > 0;
+  }
+
+  public get count(): number {
+    return this.keys.length;
+  }
+
+  public async executeWithRotation<T>(fn: (key: string) => Promise<T>): Promise<T> {
+    if (this.keys.length === 0) {
+      throw new Error("NO_SARVAM_KEYS_CONFIGURED");
+    }
+
+    let attempts = 0;
+    const maxAttempts = this.keys.length;
+    let lastError: any = null;
+
+    while (attempts < maxAttempts) {
+      const key = this.keys[this.currentIndex];
+      try {
+        const result = await fn(key);
+        return result;
+      } catch (err: any) {
+        lastError = err;
+        const msg = err?.message || String(err);
+        console.warn(`[TTS SarvamPool] Key index ${this.currentIndex} failed (${msg}). Rotating to next key...`);
+        this.currentIndex = (this.currentIndex + 1) % this.keys.length;
+        attempts++;
+      }
+    }
+
+    throw new Error(`ALL_SARVAM_KEYS_EXHAUSTED: ${lastError?.message || lastError}`);
+  }
+}
+
+// Global Pools
+const puterPool = new PuterTokenPool(PUTER_AUTH_TOKENS);
+const sarvamPool = new SarvamKeyPool(SARVAM_API_KEYS);
+
+// Direct ElevenLabs keys if available
+const directElevenLabsKeys = ELEVENLABS_API_KEYS.filter(Boolean);
+let directElevenIndex = 0;
+
+export const VOICES: VoiceDef[] = [
+  {
+    name: "shweta",
+    label: "Shweta (Native Sweet Hindi Female)",
+    engine: "sarvam",
+    voiceId: "shreya",
+    gender: "female",
+    lang: "hi-IN",
+    category: "desi",
+    emoji: "🌺",
+    description: "Sweet, fluent native Indian Hindi female voice",
+  },
+  {
+    name: "rachel",
+    label: "Rachel (Ultra-Realistic Natural Female)",
+    engine: "elevenlabs",
+    voiceId: "21m00Tcm4TlvDq8ikWAM",
+    gender: "female",
+    lang: "hi-IN",
+    category: "ultra",
+    emoji: "👩",
+    description: "Warm, lifelike, ultra-realistic conversational female",
+  },
+  {
+    name: "adam",
+    label: "Adam (Deep & Charismatic Male)",
+    engine: "elevenlabs",
+    voiceId: "pNInz6obpgDQGcFmaJgB",
+    gender: "male",
+    lang: "hi-IN",
+    category: "male",
+    emoji: "👨",
+    description: "Deep, narrative, podcast-grade realistic male voice",
+  },
 ];
-
-const CUTE_VOICES = VOICES.filter((v) => v.category === "cute");
-const HINGLISH_VOICES = VOICES.filter((v) => v.category === "hinglish");
-const HORNY_VOICES = VOICES.filter((v) => v.category === "horny");
-const MALE_VOICES = VOICES.filter((v) => v.category === "male");
-const FUNNY_VOICES = VOICES.filter((v) => v.category === "funny");
 
 const resolvedFfmpegPath =
   typeof ffmpegPath === "string"
     ? ffmpegPath
-    : (ffmpegPath as any).default || String(ffmpegPath);
+    : (ffmpegPath as any)?.default || String(ffmpegPath);
 
-export function getRandomVoice(category?: string): VoiceDef {
-  if (category) {
-    const catLower = category.toLowerCase();
-    if (catLower === "cute") return CUTE_VOICES[Math.floor(Math.random() * CUTE_VOICES.length)];
-    if (catLower === "hinglish") return HINGLISH_VOICES[Math.floor(Math.random() * HINGLISH_VOICES.length)];
-    if (catLower === "horny") return HORNY_VOICES[Math.floor(Math.random() * HORNY_VOICES.length)];
-    if (catLower === "male") return MALE_VOICES[Math.floor(Math.random() * MALE_VOICES.length)];
-    if (catLower === "funny") return FUNNY_VOICES[Math.floor(Math.random() * FUNNY_VOICES.length)];
-    const match = VOICES.find((v) => v.name === catLower);
-    if (match) return match;
+export function getRandomFemaleVoice(): VoiceDef {
+  const femaleVoices = VOICES.filter((v) => v.gender === "female"); // [shweta, rachel]
+  const available: VoiceDef[] = [];
+
+  for (const v of femaleVoices) {
+    if (v.engine === "elevenlabs" && (puterPool.hasTokens || directElevenLabsKeys.length > 0)) {
+      available.push(v);
+    } else if (v.engine === "sarvam" && sarvamPool.hasKeys) {
+      available.push(v);
+    }
   }
 
-  // Default distribution: heavily prioritize natural Hindi/Hinglish
-  const rand = Math.random();
-  if (rand < 0.60) return HINGLISH_VOICES[Math.floor(Math.random() * HINGLISH_VOICES.length)];
-  if (rand < 0.80) return CUTE_VOICES[Math.floor(Math.random() * CUTE_VOICES.length)];
-  return MALE_VOICES[Math.floor(Math.random() * MALE_VOICES.length)];
+  if (available.length > 0) {
+    return available[Math.floor(Math.random() * available.length)];
+  }
+
+  return femaleVoices[0] || VOICES[0];
 }
 
 export function findVoice(name: string): VoiceDef | undefined {
   const q = name.toLowerCase().trim();
-  if (q === "hindi" || q === "female" || q === "desi") return findVoice("swara");
-  if (q === "boy" || q === "ladka") return findVoice("madhur");
+  if (q === "adm" || q === "adam" || q === "male" || q === "boy" || q === "ladka") {
+    return VOICES.find((v) => v.name === "adam");
+  }
+  if (q === "rachel" || q === "rachael" || q === "rach") {
+    return VOICES.find((v) => v.name === "rachel");
+  }
+  if (
+    q === "shweta" ||
+    q === "sweta" ||
+    q === "swara" ||
+    q === "shreya" ||
+    q === "priya" ||
+    q === "desi" ||
+    q === "hindi"
+  ) {
+    return VOICES.find((v) => v.name === "shweta");
+  }
+  if (q === "girl" || q === "female" || q === "ladki" || q === "random") {
+    return getRandomFemaleVoice();
+  }
   return VOICES.find((v) => v.name === q);
+}
+
+export function getRandomVoice(category?: string): VoiceDef {
+  if (category) {
+    const catLower = category.toLowerCase();
+    if (catLower === "male" || catLower === "adm" || catLower === "adam") {
+      return findVoice("adam")!;
+    }
+    const matches = VOICES.filter((v) => v.category === catLower);
+    if (matches.length > 0) return matches[Math.floor(Math.random() * matches.length)];
+    const direct = findVoice(catLower);
+    if (direct) return direct;
+  }
+  return getRandomFemaleVoice();
 }
 
 export function listVoices(): VoiceInfo[] {
@@ -96,70 +254,97 @@ export function listVoices(): VoiceInfo[] {
     label: v.label,
     emoji: v.emoji,
     category: v.category,
+    engine: v.engine,
+    gender: v.gender,
+    description: v.description,
   }));
 }
 
-/**
- * Fast transliteration from Roman Hinglish to Devanagari script.
- * When Neural Hindi models receive Devanagari script, they sound 100% human,
- * emotional, and fluent with zero robotic glitches!
- */
-export async function toDevanagariIfHinglish(text: string): Promise<string> {
-  // If already Devanagari, keep directly
-  if (/[\u0900-\u097F]/.test(text)) return text;
+// ── SYNTHESIZERS ──
 
-  // Check if text has common Hinglish / Hindi words
-  const isHinglish = /\b(bhai|kya|nahi|hoga|karein|bolo|sun|haan|yaar|kaise|achha|theek|kuch|tera|mera|hum|aap|tu|chal|aaj|raha|rahi|wala|wali|mat|dekh|baat|kaun|kab|kyu|kyun|ab|suno|bol|karle|karo|arre|arey|oye|namaste|shukriya|alvida|pyaar|ishq|dosti|maza|paas|dil|jaan)\b/i.test(text);
-  if (!isHinglish) return text;
-
-  const groqKey = GROQ_API_KEY || GROQ_API_KEY_BACKUP;
-  if (!groqKey) return text;
-
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 1200);
-    const res = await fetch(GROQ_API_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${groqKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "qwen/qwen3.8-27b",
-        messages: [
-          {
-            role: "system",
-            content: "Convert Roman script Hindi/Hinglish to natural conversational Devanagari script for realistic Text-To-Speech with correct punctuation (?, !). Output ONLY the Devanagari sentence. No quotes, no intro.",
+async function fetchElevenLabsTts(text: string, voiceId = "21m00Tcm4TlvDq8ikWAM"): Promise<Buffer> {
+  // Option A: Direct ElevenLabs API keys if configured
+  if (directElevenLabsKeys.length > 0) {
+    let attempts = 0;
+    while (attempts < directElevenLabsKeys.length) {
+      const apiKey = directElevenLabsKeys[directElevenIndex];
+      try {
+        const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "xi-api-key": apiKey,
           },
-          { role: "user", content: text },
-        ],
-        temperature: 0.1,
-        max_tokens: 150,
-      }),
-      signal: controller.signal,
-    }).finally(() => clearTimeout(timeout));
-
-    if (res.ok) {
-      const data = await res.json();
-      const content = data.choices?.[0]?.message?.content?.trim();
-      if (content && content.length > 0) return content;
+          body: JSON.stringify({
+            text,
+            model_id: "eleven_multilingual_v2",
+            voice_settings: { stability: 0.5, similarity_boost: 0.75 },
+          }),
+        });
+        if (res.ok) {
+          return Buffer.from(await res.arrayBuffer());
+        }
+        console.warn(`[ElevenLabs Direct] Key ${directElevenIndex} returned ${res.status}. Rotating...`);
+        directElevenIndex = (directElevenIndex + 1) % directElevenLabsKeys.length;
+        attempts++;
+      } catch {
+        directElevenIndex = (directElevenIndex + 1) % directElevenLabsKeys.length;
+        attempts++;
+      }
     }
-  } catch {}
+  }
 
-  return text;
+  // Option B: Puter.js multi-account token pool
+  return puterPool.executeWithRotation(async (client) => {
+    let audio: any;
+    try {
+      audio = await client.ai.txt2speech(text, {
+        provider: "elevenlabs",
+        model: "eleven_flash_v2_5",
+        voice: voiceId,
+      });
+    } catch {
+      audio = await client.ai.txt2speech(text, {
+        provider: "elevenlabs",
+        model: "eleven_multilingual_v2",
+        voice: voiceId,
+      });
+    }
+
+    if (!audio?.src) throw new Error("NO_AUDIO_SRC_FROM_PUTER");
+    const b64 = audio.src.replace(/^data:audio\/\w+;base64,/, "");
+    return Buffer.from(b64, "base64");
+  });
 }
 
-async function fetchGoogleTts(text: string, lang = "hi"): Promise<Buffer> {
-  const query = encodeURIComponent(text);
-  const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${query}&tl=${lang}&client=tw-ob`;
-  const res = await fetch(url, {
-    headers: {
-      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-      Referer: "https://translate.google.com/",
-    },
+async function fetchSarvamTts(text: string, speaker = "shreya", langCode = "hi-IN"): Promise<Buffer> {
+  const sarvamSpeaker = (speaker === "shweta" || speaker === "sweta") ? "shreya" : speaker;
+  return sarvamPool.executeWithRotation(async (key) => {
+    const res = await fetch("https://api.sarvam.ai/text-to-speech", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "api-subscription-key": key,
+      },
+      body: JSON.stringify({
+        inputs: [text],
+        target_language_code: langCode,
+        speaker: sarvamSpeaker,
+        model: "bulbul:v3",
+        enable_preprocessing: true,
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`Sarvam API HTTP ${res.status}: ${errText}`);
+    }
+
+    const data: any = await res.json();
+    const b64 = data?.audios?.[0] || data?.audio;
+    if (!b64) throw new Error("NO_AUDIO_RETURNED_FROM_SARVAM");
+    return Buffer.from(b64, "base64");
   });
-  if (!res.ok) throw new Error(`Google TTS failed: ${res.status}`);
-  return Buffer.from(await res.arrayBuffer());
 }
 
 async function fetchEdgeTts(text: string, voiceName: string): Promise<Buffer> {
@@ -168,49 +353,96 @@ async function fetchEdgeTts(text: string, voiceName: string): Promise<Buffer> {
   return Buffer.from(await result.audio.arrayBuffer());
 }
 
+/**
+ * High-resilience voice generator:
+ * 1. Default: ONLY realistic female voices (Shweta & Rachel), randomly shuffled
+ * 2. Failover: If chosen engine fails, falls back to the OTHER realistic engine (Rachel <-> Shweta)
+ * 3. Microsoft Edge Neural is STRICTLY LAST RESORT: Only invoked if BOTH ElevenLabs and Sarvam AI fail/exhaust all keys
+ */
 export async function generateVoice(text: string, voiceName?: string): Promise<Buffer> {
-  let voice: VoiceDef;
+  let voice: VoiceDef | undefined;
   if (voiceName) {
-    const found = findVoice(voiceName);
-    if (found) {
-      voice = found;
-    } else {
-      voice = getRandomVoice(voiceName.toLowerCase());
+    voice = findVoice(voiceName);
+    if (!voice) {
+      voice = getRandomFemaleVoice();
     }
-  } else {
-    // If text looks like Hindi/Hinglish, pick Swara
-    const isHinglish = /\b(bhai|kya|nahi|hoga|karein|bolo|sun|haan|yaar|kaise|achha|theek|kuch|tera|mera|hum|aap|tu)\b/i.test(text) || /[\u0900-\u097F]/.test(text);
-    voice = isHinglish ? findVoice("swara")! : findVoice("neerja")!;
   }
 
-  // 1. If Google voice requested
-  if (voice.name === "google") {
-    const devanagari = await toDevanagariIfHinglish(text);
-    const audio = await fetchGoogleTts(devanagari, "hi");
-    return convertToOggOpus(audio);
+  // DEFAULT: Pick randomly between Shweta & Rachel
+  if (!voice) {
+    voice = getRandomFemaleVoice();
   }
 
-  // 2. If Neural Hindi Voice, convert Roman Hinglish -> Devanagari for 100% human-quality speech
-  let processedText = text;
-  if (voice.lang === "hi-IN") {
-    processedText = await toDevanagariIfHinglish(text);
-  }
+  let rawAudioBuffer: Buffer | null = null;
+  const attemptedEngines = new Set<string>();
 
-  const edgeVoiceName = voice.edgeVoice || "hi-IN-SwaraNeural";
-  let audioBuffer: Buffer;
+  // ── STAGE 1: Try the chosen voice engine ──
   try {
-    audioBuffer = await fetchEdgeTts(processedText, edgeVoiceName);
-  } catch (err: any) {
-    console.warn(`[TTS] EdgeTTS failed for ${edgeVoiceName}: ${err.message}. Falling back to Google TTS.`);
-    audioBuffer = await fetchGoogleTts(processedText, "hi");
+    attemptedEngines.add(voice.engine);
+    if (voice.engine === "elevenlabs") {
+      rawAudioBuffer = await fetchElevenLabsTts(text, voice.voiceId);
+    } else if (voice.engine === "sarvam") {
+      rawAudioBuffer = await fetchSarvamTts(text, voice.voiceId, voice.lang);
+    } else {
+      rawAudioBuffer = await fetchEdgeTts(text, voice.voiceId);
+    }
+  } catch (primaryErr: any) {
+    console.warn(`[TTS] Primary engine (${voice.engine}) failed for ${voice.name}:`, primaryErr?.message || primaryErr);
   }
 
-  if (!voice.ffmpegFilter) {
-    return convertToOggOpus(audioBuffer);
+  // ── STAGE 2: Try the OTHER realistic engine BEFORE touching Microsoft ──
+  if (!rawAudioBuffer) {
+    if (voice.gender === "female") {
+      // If primary was ElevenLabs (Rachel) and failed, try Sarvam (Shweta / Shreya)
+      if (!attemptedEngines.has("sarvam") && sarvamPool.hasKeys) {
+        try {
+          console.log("[TTS] Failover Stage 2: Trying Sarvam AI female (shreya)...");
+          attemptedEngines.add("sarvam");
+          rawAudioBuffer = await fetchSarvamTts(text, "shreya", "hi-IN");
+        } catch (err: any) {
+          console.warn("[TTS] Sarvam AI female failover failed:", err?.message || err);
+        }
+      }
+
+      // If primary was Sarvam (Shweta) and failed, try ElevenLabs (Rachel)
+      if (!rawAudioBuffer && !attemptedEngines.has("elevenlabs") && (puterPool.hasTokens || directElevenLabsKeys.length > 0)) {
+        try {
+          console.log("[TTS] Failover Stage 2: Trying ElevenLabs female (Rachel)...");
+          attemptedEngines.add("elevenlabs");
+          rawAudioBuffer = await fetchElevenLabsTts(text, "21m00Tcm4TlvDq8ikWAM");
+        } catch (err: any) {
+          console.warn("[TTS] ElevenLabs female failover failed:", err?.message || err);
+        }
+      }
+    } else {
+      // Male voice (Adam): try Sarvam male first
+      if (!attemptedEngines.has("sarvam") && sarvamPool.hasKeys) {
+        try {
+          console.log("[TTS] Failover Stage 2: Trying Sarvam AI male (shubh)...");
+          attemptedEngines.add("sarvam");
+          rawAudioBuffer = await fetchSarvamTts(text, "shubh", "hi-IN");
+        } catch (err: any) {
+          console.warn("[TTS] Sarvam AI male failover failed:", err?.message || err);
+        }
+      }
+    }
   }
 
-  const effectBuffer = await applyFfmpegEffect(audioBuffer, voice.ffmpegFilter);
-  return convertToOggOpus(effectBuffer);
+  // ── STAGE 3: ABSOLUTE LAST RESORT — Microsoft Edge Neural ──
+  // STRICT RULE: Only invoked if BOTH ElevenLabs and Sarvam AI failed/exhausted all keys
+  if (!rawAudioBuffer) {
+    console.warn("[TTS] ABSOLUTE LAST RESORT: Both ElevenLabs & Sarvam AI failed/exhausted. Falling back to Microsoft Edge Neural...");
+    const edgeVoice = voice.gender === "male" ? "hi-IN-MadhurNeural" : "hi-IN-SwaraNeural";
+    rawAudioBuffer = await fetchEdgeTts(text, edgeVoice);
+  }
+
+  // Apply optional audio filter (e.g. echo or chipmunk)
+  if (voice?.ffmpegFilter) {
+    rawAudioBuffer = await applyFfmpegEffect(rawAudioBuffer, voice.ffmpegFilter);
+  }
+
+  // Convert to high-compatibility Telegram Voice Note OGG Opus
+  return convertToOggOpus(rawAudioBuffer);
 }
 
 function convertToOggOpus(inputBuffer: Buffer): Promise<Buffer> {
@@ -240,7 +472,7 @@ function convertToOggOpus(inputBuffer: Buffer): Promise<Buffer> {
       try { if (fs.existsSync(inputPath)) fs.unlinkSync(inputPath); } catch {}
       if (error) {
         try { if (fs.existsSync(outputPath)) fs.unlinkSync(outputPath); } catch {}
-        reject(new Error(`Opus conversion failed: ${error.message}\n${stderr}`));
+        reject(new Error(`Opus conversion failed: ${error?.message}\n${stderr}`));
         return;
       }
       try {
@@ -259,7 +491,7 @@ function convertToOggOpus(inputBuffer: Buffer): Promise<Buffer> {
 }
 
 function applyFfmpegEffect(inputBuffer: Buffer, filter: string): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     if (!resolvedFfmpegPath) {
       resolve(inputBuffer);
       return;

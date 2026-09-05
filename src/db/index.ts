@@ -4,11 +4,19 @@ import { isGameText } from "../utils/game-filter.js";
 
 export const sql = postgres(DATABASE_URL, {
   ssl: "require",
-  max: 4,
+  max: 10,
   idle_timeout: 20,
   connect_timeout: 5,
   prepare: false,
 });
+
+// Pending fire-and-forget DB writes the webhook must await before returning,
+// so serverless doesn't freeze the process before they flush.
+export const pendingDbWrites = new Set<Promise<unknown>>();
+export function trackDbWrite(p: Promise<unknown>) {
+  pendingDbWrites.add(p);
+  p.finally(() => pendingDbWrites.delete(p)).catch(() => { });
+}
 
 let _sql2: any = null;
 export function getSql2() {
@@ -31,7 +39,7 @@ export function getAllDbs() {
   try {
     const s2 = getSql2();
     if (s2) dbs.push(s2);
-  } catch {}
+  } catch { }
   return dbs;
 }
 
@@ -40,11 +48,11 @@ export function getAllReadDbs() {
   try {
     const s2 = getSql2();
     if (s2) dbs.push(s2);
-  } catch {}
+  } catch { }
   try {
     const arc = getSqlArchive();
     if (arc) dbs.push(arc);
-  } catch {}
+  } catch { }
   return dbs;
 }
 
@@ -75,14 +83,15 @@ export async function ensureColumns() {
       `.catch(() => [{ exists: false }]);
 
       // Ensure performance indexes exist (fast if already exists)
-      await db`CREATE INDEX IF NOT EXISTS idx_chat_messages_group_date ON chat_messages(group_id, created_at)`.catch(() => {});
-      await db`CREATE INDEX IF NOT EXISTS idx_chat_messages_user_date ON chat_messages(user_id, created_at)`.catch(() => {});
-      await db`CREATE INDEX IF NOT EXISTS idx_chat_messages_group_id_desc ON chat_messages(group_id, id DESC)`.catch(() => {});
-      await db`CREATE INDEX IF NOT EXISTS idx_chat_messages_user_id_desc ON chat_messages(user_id, id DESC)`.catch(() => {});
-      await db`CREATE INDEX IF NOT EXISTS idx_chat_messages_id_desc ON chat_messages(id DESC)`.catch(() => {});
-      await db`CREATE INDEX IF NOT EXISTS idx_generations_user ON generations(user_id, created_at)`.catch(() => {});
-      await db`CREATE INDEX IF NOT EXISTS idx_generations_chat ON generations(chat_id, created_at)`.catch(() => {});
-      
+      await db`CREATE INDEX IF NOT EXISTS idx_chat_messages_group_date ON chat_messages(group_id, created_at)`.catch(() => { });
+      await db`CREATE INDEX IF NOT EXISTS idx_chat_messages_user_date ON chat_messages(user_id, created_at)`.catch(() => { });
+      await db`CREATE INDEX IF NOT EXISTS idx_chat_messages_group_id_desc ON chat_messages(group_id, id DESC)`.catch(() => { });
+      await db`CREATE INDEX IF NOT EXISTS idx_chat_messages_group_id_asc ON chat_messages(group_id, id ASC)`.catch(() => { });
+      await db`CREATE INDEX IF NOT EXISTS idx_chat_messages_user_id_desc ON chat_messages(user_id, id DESC)`.catch(() => { });
+      await db`CREATE INDEX IF NOT EXISTS idx_chat_messages_id_desc ON chat_messages(id DESC)`.catch(() => { });
+      await db`CREATE INDEX IF NOT EXISTS idx_generations_user ON generations(user_id, created_at)`.catch(() => { });
+      await db`CREATE INDEX IF NOT EXISTS idx_generations_chat ON generations(chat_id, created_at)`.catch(() => { });
+
       await db`
         CREATE TABLE IF NOT EXISTS saved_quotes (
           id SERIAL PRIMARY KEY,
@@ -93,7 +102,7 @@ export async function ensureColumns() {
           color TEXT,
           created_at TIMESTAMPTZ DEFAULT NOW()
         )
-      `.catch(() => {});
+      `.catch(() => { });
       // Ensure bot_sent_messages table exists for /rem
       await db`
         CREATE TABLE IF NOT EXISTS bot_sent_messages (
@@ -102,8 +111,8 @@ export async function ensureColumns() {
           created_at TIMESTAMPTZ DEFAULT now(),
           PRIMARY KEY (chat_id, message_id)
         )
-      `.catch(() => {});
-      await db`CREATE INDEX IF NOT EXISTS idx_bot_sent_messages_chat_id ON bot_sent_messages (chat_id, message_id DESC)`.catch(() => {});
+      `.catch(() => { });
+      await db`CREATE INDEX IF NOT EXISTS idx_bot_sent_messages_chat_id ON bot_sent_messages (chat_id, message_id DESC)`.catch(() => { });
       // Ensure num_access_keys table exists for /num command
       await db`
         CREATE TABLE IF NOT EXISTS num_access_keys (
@@ -117,9 +126,9 @@ export async function ensureColumns() {
           expires_at TIMESTAMPTZ DEFAULT NULL,
           created_at TIMESTAMPTZ DEFAULT NOW()
         )
-      `.catch(() => {});
-      await db`ALTER TABLE num_access_keys ADD COLUMN IF NOT EXISTS note TEXT`.catch(() => {});
-      await db`CREATE INDEX IF NOT EXISTS idx_num_access_keys_code ON num_access_keys(key_code)`.catch(() => {});
+      `.catch(() => { });
+      await db`ALTER TABLE num_access_keys ADD COLUMN IF NOT EXISTS note TEXT`.catch(() => { });
+      await db`CREATE INDEX IF NOT EXISTS idx_num_access_keys_code ON num_access_keys(key_code)`.catch(() => { });
 
       // Ensure num_lookup_logs table exists for detailed audit logs
       await db`
@@ -133,9 +142,9 @@ export async function ensureColumns() {
           chat_id BIGINT NOT NULL,
           created_at TIMESTAMPTZ DEFAULT NOW()
         )
-      `.catch(() => {});
-      await db`CREATE INDEX IF NOT EXISTS idx_num_lookup_logs_key ON num_lookup_logs(key_code)`.catch(() => {});
-      await db`CREATE INDEX IF NOT EXISTS idx_num_lookup_logs_user ON num_lookup_logs(user_id)`.catch(() => {});
+      `.catch(() => { });
+      await db`CREATE INDEX IF NOT EXISTS idx_num_lookup_logs_key ON num_lookup_logs(key_code)`.catch(() => { });
+      await db`CREATE INDEX IF NOT EXISTS idx_num_lookup_logs_user ON num_lookup_logs(user_id)`.catch(() => { });
 
       // Engagement tables
       await db`
@@ -148,8 +157,8 @@ export async function ensureColumns() {
           updated_at TIMESTAMPTZ DEFAULT now(),
           PRIMARY KEY (chat_id, user_id)
         )
-      `.catch(() => {});
-      await db`CREATE INDEX IF NOT EXISTS idx_message_counts_chat_count ON message_counts(chat_id, count DESC)`.catch(() => {});
+      `.catch(() => { });
+      await db`CREATE INDEX IF NOT EXISTS idx_message_counts_chat_count ON message_counts(chat_id, count DESC)`.catch(() => { });
 
       await db`
         CREATE TABLE IF NOT EXISTS group_settings (
@@ -164,11 +173,11 @@ export async function ensureColumns() {
           genre_mode BOOLEAN DEFAULT FALSE,
           updated_at TIMESTAMPTZ DEFAULT now()
         )
-      `.catch(() => {});
-      await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS insta_enabled BOOLEAN DEFAULT TRUE`.catch(() => {});
-      await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS lang TEXT DEFAULT 'hi'`.catch(() => {});
-      await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS genre_mode BOOLEAN DEFAULT FALSE`.catch(() => {});
-      await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS lang TEXT DEFAULT 'hi'`.catch(() => {});
+      `.catch(() => { });
+      await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS insta_enabled BOOLEAN DEFAULT TRUE`.catch(() => { });
+      await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS lang TEXT DEFAULT 'hi'`.catch(() => { });
+      await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS genre_mode BOOLEAN DEFAULT FALSE`.catch(() => { });
+      await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS lang TEXT DEFAULT 'hi'`.catch(() => { });
 
       await db`
         CREATE TABLE IF NOT EXISTS tag_opt_outs (
@@ -177,7 +186,7 @@ export async function ensureColumns() {
           created_at TIMESTAMPTZ DEFAULT now(),
           PRIMARY KEY (chat_id, user_id)
         )
-      `.catch(() => {});
+      `.catch(() => { });
 
       await db`
         CREATE TABLE IF NOT EXISTS chat_messages (
@@ -193,32 +202,32 @@ export async function ensureColumns() {
           is_from_bot BOOLEAN DEFAULT FALSE,
           created_at TIMESTAMPTZ DEFAULT now()
         )
-      `.catch(() => {});
+      `.catch(() => { });
 
-      await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS first_name TEXT`.catch(() => {});
-      await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS chat_title TEXT`.catch(() => {});
-      await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS is_from_bot BOOLEAN DEFAULT FALSE`.catch(() => {});
-      await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS sticker_file_id TEXT`.catch(() => {});
-      await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS photo_file_id TEXT`.catch(() => {});
-      await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS media_url TEXT`.catch(() => {});
-      await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS telegram_msg_id BIGINT`.catch(() => {});
-      await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS reply_to_msg_id BIGINT`.catch(() => {});
-      await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS reply_to_name TEXT`.catch(() => {});
+      await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS first_name TEXT`.catch(() => { });
+      await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS chat_title TEXT`.catch(() => { });
+      await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS is_from_bot BOOLEAN DEFAULT FALSE`.catch(() => { });
+      await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS sticker_file_id TEXT`.catch(() => { });
+      await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS photo_file_id TEXT`.catch(() => { });
+      await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS media_url TEXT`.catch(() => { });
+      await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS telegram_msg_id BIGINT`.catch(() => { });
+      await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS reply_to_msg_id BIGINT`.catch(() => { });
+      await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS reply_to_name TEXT`.catch(() => { });
 
       // Ensure column data types are BIGINT to avoid integer out of range errors
-      await db`ALTER TABLE chat_messages ALTER COLUMN group_id TYPE BIGINT`.catch(() => {});
-      await db`ALTER TABLE chat_messages ALTER COLUMN user_id TYPE BIGINT`.catch(() => {});
-      await db`ALTER TABLE chat_messages ALTER COLUMN telegram_msg_id TYPE BIGINT`.catch(() => {});
-      await db`ALTER TABLE chat_messages ALTER COLUMN reply_to_msg_id TYPE BIGINT`.catch(() => {});
+      await db`ALTER TABLE chat_messages ALTER COLUMN group_id TYPE BIGINT`.catch(() => { });
+      await db`ALTER TABLE chat_messages ALTER COLUMN user_id TYPE BIGINT`.catch(() => { });
+      await db`ALTER TABLE chat_messages ALTER COLUMN telegram_msg_id TYPE BIGINT`.catch(() => { });
+      await db`ALTER TABLE chat_messages ALTER COLUMN reply_to_msg_id TYPE BIGINT`.catch(() => { });
 
       // Broadcast logs schema upgrades for media and recall/delete support
-      await db`ALTER TABLE broadcast_logs ADD COLUMN IF NOT EXISTS message_id BIGINT`.catch(() => {});
-      await db`ALTER TABLE broadcast_logs ADD COLUMN IF NOT EXISTS media_type TEXT`.catch(() => {});
-      await db`ALTER TABLE broadcast_logs ADD COLUMN IF NOT EXISTS caption TEXT`.catch(() => {});
-      await db`CREATE INDEX IF NOT EXISTS idx_broadcast_logs_bid ON broadcast_logs (broadcast_id)`.catch(() => {});
+      await db`ALTER TABLE broadcast_logs ADD COLUMN IF NOT EXISTS message_id BIGINT`.catch(() => { });
+      await db`ALTER TABLE broadcast_logs ADD COLUMN IF NOT EXISTS media_type TEXT`.catch(() => { });
+      await db`ALTER TABLE broadcast_logs ADD COLUMN IF NOT EXISTS caption TEXT`.catch(() => { });
+      await db`CREATE INDEX IF NOT EXISTS idx_broadcast_logs_bid ON broadcast_logs (broadcast_id)`.catch(() => { });
 
       // One-time cleanup for cricket game number spam & cricket bot memories
-      await cleanCricketAndNumberSpamFromDb(db).catch(() => {});
+      await cleanCricketAndNumberSpamFromDb(db).catch(() => { });
     } catch (err: any) {
       console.error("[DB] ensureColumns error:", err?.message || err);
     }
@@ -419,13 +428,13 @@ export async function runFullMigrations(db: any = sql) {
     )
   `;
 
-  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS slow_mode_seconds INT DEFAULT 0`.catch(() => {});
-  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS flood_protection_enabled BOOLEAN DEFAULT TRUE`.catch(() => {});
-  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS flood_threshold INT DEFAULT 5`.catch(() => {});
-  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS mass_delete_protection BOOLEAN DEFAULT TRUE`.catch(() => {});
-  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS mass_invite_protection BOOLEAN DEFAULT TRUE`.catch(() => {});
-  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS link_scanner_enabled BOOLEAN DEFAULT TRUE`.catch(() => {});
-  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS link_whitelist TEXT[] DEFAULT '{}'`.catch(() => {});
+  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS slow_mode_seconds INT DEFAULT 0`.catch(() => { });
+  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS flood_protection_enabled BOOLEAN DEFAULT TRUE`.catch(() => { });
+  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS flood_threshold INT DEFAULT 5`.catch(() => { });
+  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS mass_delete_protection BOOLEAN DEFAULT TRUE`.catch(() => { });
+  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS mass_invite_protection BOOLEAN DEFAULT TRUE`.catch(() => { });
+  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS link_scanner_enabled BOOLEAN DEFAULT TRUE`.catch(() => { });
+  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS link_whitelist TEXT[] DEFAULT '{}'`.catch(() => { });
 
   await db`
     CREATE TABLE IF NOT EXISTS ai_user_trust (
@@ -459,7 +468,7 @@ export async function runFullMigrations(db: any = sql) {
     INSERT INTO bot_state (id, is_active)
     VALUES (1, TRUE)
     ON CONFLICT (id) DO NOTHING
-  `.catch(() => {});
+  `.catch(() => { });
 
   // Couple table — stores current couple with user data
   await db`
@@ -473,11 +482,11 @@ export async function runFullMigrations(db: any = sql) {
     )
   `;
   // Migration: add columns if table existed with old schema
-  await db`ALTER TABLE daily_couple_log ADD COLUMN IF NOT EXISTS user1_id BIGINT`.catch(() => {});
-  await db`ALTER TABLE daily_couple_log ADD COLUMN IF NOT EXISTS user1_name TEXT`.catch(() => {});
-  await db`ALTER TABLE daily_couple_log ADD COLUMN IF NOT EXISTS user2_id BIGINT`.catch(() => {});
-  await db`ALTER TABLE daily_couple_log ADD COLUMN IF NOT EXISTS user2_name TEXT`.catch(() => {});
-  await db`ALTER TABLE daily_couple_log DROP COLUMN IF EXISTS sent_date`.catch(() => {});
+  await db`ALTER TABLE daily_couple_log ADD COLUMN IF NOT EXISTS user1_id BIGINT`.catch(() => { });
+  await db`ALTER TABLE daily_couple_log ADD COLUMN IF NOT EXISTS user1_name TEXT`.catch(() => { });
+  await db`ALTER TABLE daily_couple_log ADD COLUMN IF NOT EXISTS user2_id BIGINT`.catch(() => { });
+  await db`ALTER TABLE daily_couple_log ADD COLUMN IF NOT EXISTS user2_name TEXT`.catch(() => { });
+  await db`ALTER TABLE daily_couple_log DROP COLUMN IF EXISTS sent_date`.catch(() => { });
 
   // Init engagement tables
   await initMessageCountTable(db);
@@ -521,16 +530,16 @@ export async function runFullMigrations(db: any = sql) {
       created_at TIMESTAMPTZ DEFAULT now()
     )
   `;
-  await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS first_name TEXT`.catch(() => {});
-  await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS chat_title TEXT`.catch(() => {});
-  await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS is_from_bot BOOLEAN DEFAULT FALSE`.catch(() => {});
-  await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS sticker_file_id TEXT`.catch(() => {});
-  await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS photo_file_id TEXT`.catch(() => {});
-  await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS media_url TEXT`.catch(() => {});
-  await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS telegram_msg_id BIGINT`.catch(() => {});
-  await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS reply_to_msg_id BIGINT`.catch(() => {});
-  await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS reply_to_name TEXT`.catch(() => {});
-  await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT`.catch(() => {});
+  await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS first_name TEXT`.catch(() => { });
+  await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS chat_title TEXT`.catch(() => { });
+  await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS is_from_bot BOOLEAN DEFAULT FALSE`.catch(() => { });
+  await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS sticker_file_id TEXT`.catch(() => { });
+  await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS photo_file_id TEXT`.catch(() => { });
+  await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS media_url TEXT`.catch(() => { });
+  await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS telegram_msg_id BIGINT`.catch(() => { });
+  await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS reply_to_msg_id BIGINT`.catch(() => { });
+  await db`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS reply_to_name TEXT`.catch(() => { });
+  await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT`.catch(() => { });
 
   await db`
     CREATE TABLE IF NOT EXISTS user_style (
@@ -576,16 +585,16 @@ export async function runFullMigrations(db: any = sql) {
 
   await db`
     CREATE INDEX IF NOT EXISTS idx_chat_messages_group_date ON chat_messages(group_id, created_at)
-  `.catch(() => {});
+  `.catch(() => { });
   await db`
     CREATE INDEX IF NOT EXISTS idx_chat_messages_user_date ON chat_messages(user_id, created_at)
-  `.catch(() => {});
+  `.catch(() => { });
   await db`
     CREATE INDEX IF NOT EXISTS idx_generations_user ON generations(user_id, created_at)
-  `.catch(() => {});
+  `.catch(() => { });
   await db`
     CREATE INDEX IF NOT EXISTS idx_generations_chat ON generations(chat_id, created_at)
-  `.catch(() => {});
+  `.catch(() => { });
 
   console.log("[DB] Database full migrations completed successfully");
 }
@@ -607,11 +616,11 @@ export async function initMessageCountTable(db: any = sql) {
       updated_at TIMESTAMPTZ DEFAULT now(),
       UNIQUE(telegram_id, chat_id, count_date)
     )
-  `.catch(() => {});
+  `.catch(() => { });
   await db`
     CREATE INDEX IF NOT EXISTS idx_message_counts_chat_date
     ON message_counts (chat_id, count_date)
-  `.catch(() => {});
+  `.catch(() => { });
 }
 
 export async function incrementMessageCount(
@@ -645,7 +654,7 @@ export async function getLeaderboard(chatId: number, date: string, limit = 10) {
         ORDER BY daily_count DESC
         LIMIT ${limit}
       `;
-    } catch {}
+    } catch { }
   }
   return [];
 }
@@ -659,7 +668,7 @@ export async function getUserMessageCount(telegramId: number, chatId: number, da
         WHERE telegram_id = ${telegramId} AND chat_id = ${chatId} AND count_date = ${date}
       `;
       if (row) return row;
-    } catch {}
+    } catch { }
   }
   return { daily_count: 0, total_count: 0 };
 }
@@ -668,12 +677,12 @@ export async function resetDailyCounts() {
   const today = new Date().toISOString().slice(0, 10);
   await writeAll(async (db) => {
     // Delete old entries older than 7 days to keep DB clean
-    await db`DELETE FROM message_counts WHERE count_date < (${today}::date - INTERVAL '7 days')::text`.catch(() => {});
+    await db`DELETE FROM message_counts WHERE count_date < (${today}::date - INTERVAL '7 days')::text`.catch(() => { });
     // Clean bot response logs older than 30 days
-    await db`DELETE FROM bot_response_log WHERE created_at < now() - INTERVAL '30 days'`.catch(() => {});
+    await db`DELETE FROM bot_response_log WHERE created_at < now() - INTERVAL '30 days'`.catch(() => { });
     // Fade out stale memories not reinforced in 90 days
-    await db`UPDATE user_memory SET is_active = FALSE WHERE last_reinforced < now() - INTERVAL '90 days' AND is_active = TRUE`.catch(() => {});
-    await db`UPDATE group_memory SET is_active = FALSE WHERE last_reinforced < now() - INTERVAL '90 days' AND is_active = TRUE`.catch(() => {});
+    await db`UPDATE user_memory SET is_active = FALSE WHERE last_reinforced < now() - INTERVAL '90 days' AND is_active = TRUE`.catch(() => { });
+    await db`UPDATE group_memory SET is_active = FALSE WHERE last_reinforced < now() - INTERVAL '90 days' AND is_active = TRUE`.catch(() => { });
   });
 }
 
@@ -691,13 +700,13 @@ export async function initGroupSettingsTable(db: any = sql) {
       genre_mode BOOLEAN DEFAULT FALSE,
       updated_at TIMESTAMPTZ DEFAULT now()
     )
-  `.catch(() => {});
+  `.catch(() => { });
   // Migration: add chatbot_enabled if table existed without it
-  await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS chatbot_enabled BOOLEAN DEFAULT FALSE`.catch(() => {});
-  await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS last_proactive_at TIMESTAMPTZ DEFAULT NULL`.catch(() => {});
-  await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS genre_mode BOOLEAN DEFAULT FALSE`.catch(() => {});
-  await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS insta_enabled BOOLEAN DEFAULT TRUE`.catch(() => {});
-  await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS lang TEXT DEFAULT 'hi'`.catch(() => {});
+  await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS chatbot_enabled BOOLEAN DEFAULT FALSE`.catch(() => { });
+  await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS last_proactive_at TIMESTAMPTZ DEFAULT NULL`.catch(() => { });
+  await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS genre_mode BOOLEAN DEFAULT FALSE`.catch(() => { });
+  await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS insta_enabled BOOLEAN DEFAULT TRUE`.catch(() => { });
+  await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS lang TEXT DEFAULT 'hi'`.catch(() => { });
 }
 
 const groupSettingsCache = new Map<number, { data: any; expiresAt: number }>();
@@ -721,13 +730,13 @@ export async function getGroupSettings(chatId: number) {
         groupSettingsCache.set(chatId, { data: row, expiresAt: now + SETTINGS_CACHE_TTL_MS });
         return row;
       }
-    } catch {}
+    } catch { }
   }
 
-  const defaultSettings = cached?.data || { 
-    chat_id: chatId, 
-    welcome_enabled: true, 
-    goodbye_enabled: true, 
+  const defaultSettings = cached?.data || {
+    chat_id: chatId,
+    welcome_enabled: true,
+    goodbye_enabled: true,
     roulette_mode: "off",
     chatbot_enabled: false,
     last_proactive_at: null,
@@ -740,7 +749,7 @@ export async function getGroupSettings(chatId: number) {
       INSERT INTO group_settings (chat_id) VALUES (${chatId})
       ON CONFLICT (chat_id) DO NOTHING
     `;
-  }).catch(() => {});
+  }).catch(() => { });
 
   groupSettingsCache.set(chatId, { data: defaultSettings, expiresAt: now + SETTINGS_CACHE_TTL_MS });
   return defaultSettings;
@@ -780,7 +789,7 @@ export async function getUserLang(telegramId: number): Promise<string> {
         userLangCache.set(telegramId, { lang: row.lang, ts: Date.now() });
         return row.lang;
       }
-    } catch {}
+    } catch { }
   }
   return "hi";
 }
@@ -823,7 +832,7 @@ export async function getCurrentCouple(chatId: number) {
         hoursLeft: Math.floor(remainingMs / (1000 * 60 * 60)),
         minutesLeft: Math.floor((remainingMs % (1000 * 60 * 60)) / (1000 * 60)),
       };
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -890,7 +899,7 @@ export async function getUser(telegramId: number) {
         userCache.set(telegramId, { user, ts: Date.now() });
         return user;
       }
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -906,7 +915,7 @@ export async function getUserByUsername(username: string) {
         LIMIT 1
       `;
       if (user) return user;
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -1022,13 +1031,13 @@ export async function initTagOptOutTable() {
       created_at TIMESTAMPTZ DEFAULT now(),
       PRIMARY KEY (chat_id, user_id)
     )
-  `.catch(() => {});
+  `.catch(() => { });
 
   if (BLOCKED_UNREG_USER_IDS.length > 0) {
     await sql`
       DELETE FROM tag_opt_outs
       WHERE user_id = ANY(${BLOCKED_UNREG_USER_IDS})
-    `.catch(() => {});
+    `.catch(() => { });
   }
 }
 
@@ -1106,7 +1115,7 @@ export async function initTagAllDisabledTable() {
       disabled_by BIGINT,
       disabled_at TIMESTAMPTZ DEFAULT now()
     )
-  `.catch(() => {});
+  `.catch(() => { });
 }
 
 const tagAllDisabledCache = new Map<number, { disabled: boolean; expires: number }>();
@@ -1360,7 +1369,7 @@ export async function markBroadcastLogDeleted(id: number, errorReason?: string |
     UPDATE broadcast_logs
     SET status = 'deleted', error_reason = ${errorReason ?? 'Recalled / Deleted by admin'}
     WHERE id = ${id}
-  `.catch(() => {});
+  `.catch(() => { });
 }
 
 // ── AFK (global across all groups) ──
@@ -1409,7 +1418,7 @@ export async function getBotState(): Promise<boolean> {
           botStateCache = { value: Boolean(rows[0].is_active), timestamp: Date.now() };
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }
   return botStateCache.value;
 }
@@ -1492,7 +1501,7 @@ export async function getGroupMemory(chatId: number): Promise<string> {
         SELECT memory FROM bot_group_memory WHERE chat_id = ${chatId}
       `;
       if (row?.memory) return row.memory;
-    } catch {}
+    } catch { }
   }
   return "";
 }
@@ -1551,14 +1560,14 @@ export async function logChatMessage(
       VALUES (${groupId}, ${userId}, ${cleanUsername}, ${cleanName || null}, ${cleanMsg}, ${cleanTitle || null}, ${cleanReply || null}, ${isFromBot}, ${cleanLang}, ${cleanSticker}, ${cleanPhoto}, ${cleanMedia}, ${parsedTgMsgId}, ${parsedReplyMsgId}, ${cleanReplyName})
     `;
 
-    // Dual-write to DB2 if available
+    // Non-blocking dual-write to DB2 if available (commits in background, zero latency for live chat)
     try {
       const s2 = getSql2();
       if (s2) {
-        await s2`
+        s2`
           INSERT INTO chat_messages (group_id, user_id, username, first_name, message, chat_title, reply_to, is_from_bot, lang_detected, sticker_file_id, photo_file_id, media_url, telegram_msg_id, reply_to_msg_id, reply_to_name)
           VALUES (${groupId}, ${userId}, ${cleanUsername}, ${cleanName || null}, ${cleanMsg}, ${cleanTitle || null}, ${cleanReply || null}, ${isFromBot}, ${cleanLang}, ${cleanSticker}, ${cleanPhoto}, ${cleanMedia}, ${parsedTgMsgId}, ${parsedReplyMsgId}, ${cleanReplyName})
-        `;
+        `.catch((e2: any) => console.error("[DB-LOG-DB2] Dual-write error:", e2?.message || e2));
       }
     } catch (e2) {
       console.error("[DB-LOG-DB2] Dual-write error:", e2);
@@ -1570,7 +1579,7 @@ export async function logChatMessage(
         INSERT INTO user_chats (telegram_id, chat_id)
         VALUES (${userId}, ${groupId})
         ON CONFLICT (telegram_id, chat_id) DO NOTHING
-      `.catch(() => {});
+      `.catch(() => { });
     }
 
     // Auto-register / refresh group metadata for Live Chat discovery (even if bot is not admin)
@@ -1581,7 +1590,7 @@ export async function logChatMessage(
         ON CONFLICT (chat_id) DO UPDATE SET
           title = COALESCE(EXCLUDED.title, group_metadata.title),
           last_updated = now()
-      `.catch(() => {});
+      `.catch(() => { });
     }
 
     if (cleanMsg) {
@@ -1599,7 +1608,7 @@ export async function logChatMessage(
     }
   } catch (err: any) {
     console.error("[LOG-CHAT-MSG-ERR]:", JSON.stringify({
-      groupId, userId, username, messagePreview: (message||"").slice(0,50),
+      groupId, userId, username, messagePreview: (message || "").slice(0, 50),
       error: err?.message || err, code: err?.code
     }));
   }
@@ -1629,7 +1638,7 @@ export async function getGroupStyle(groupId: number) {
         WHERE group_id = ${groupId}
       `;
       if (row) return row;
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -1665,7 +1674,7 @@ export async function getUserStyle(userId: number, groupId: number) {
         WHERE user_id = ${userId} AND group_id = ${groupId}
       `;
       if (row) return row;
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -1706,11 +1715,11 @@ export async function initBotSentMessagesTable(db: any = sql) {
       created_at TIMESTAMPTZ DEFAULT now(),
       PRIMARY KEY (chat_id, message_id)
     )
-  `.catch(() => {});
+  `.catch(() => { });
   await db`
     CREATE INDEX IF NOT EXISTS idx_bot_sent_messages_chat_id
     ON bot_sent_messages (chat_id, message_id DESC)
-  `.catch(() => {});
+  `.catch(() => { });
 }
 
 export async function logBotSentMessage(chatId: number, messageId: number) {
@@ -1729,7 +1738,7 @@ export async function logBotSentMessage(chatId: number, messageId: number) {
         ORDER BY message_id DESC
         LIMIT 200
       )
-    `.catch(() => {});
+    `.catch(() => { });
   });
 }
 
@@ -1746,7 +1755,7 @@ export async function getBotSentMessages(chatId: number, limit = 100): Promise<n
       if (rows && rows.length > 0) {
         return rows.map((r: any) => Number(r.message_id));
       }
-    } catch {}
+    } catch { }
   }
   return [];
 }
@@ -1765,7 +1774,7 @@ export async function getBotMessageIdsFromChatMessages(chatId: number, limit = 1
       if (rows && rows.length > 0) {
         return rows.map((r: any) => Number(r.telegram_msg_id));
       }
-    } catch {}
+    } catch { }
   }
   return [];
 }
@@ -1798,7 +1807,7 @@ export async function initMoodAndThreadTables(db: any = sql) {
       mood TEXT,
       expires_at TIMESTAMPTZ
     )
-  `.catch(() => {});
+  `.catch(() => { });
 
   await db`
     CREATE TABLE IF NOT EXISTS user_threads (
@@ -1809,12 +1818,12 @@ export async function initMoodAndThreadTables(db: any = sql) {
       text TEXT NOT NULL,
       created_at TIMESTAMPTZ DEFAULT now()
     )
-  `.catch(() => {});
+  `.catch(() => { });
 
   await db`
     CREATE INDEX IF NOT EXISTS idx_user_threads_lookup
     ON user_threads (chat_id, user_id, id DESC)
-  `.catch(() => {});
+  `.catch(() => { });
 }
 
 export async function getGroupMood(chatId: number): Promise<string | null> {
@@ -1824,7 +1833,7 @@ export async function getGroupMood(chatId: number): Promise<string | null> {
     `;
     if (!row) return null;
     if (row.expires_at && new Date(row.expires_at).getTime() < Date.now()) {
-      sql`DELETE FROM group_moods WHERE chat_id = ${chatId}`.catch(() => {});
+      sql`DELETE FROM group_moods WHERE chat_id = ${chatId}`.catch(() => { });
       return null;
     }
     return row.mood;
@@ -1883,7 +1892,7 @@ export async function pushUserThread(userId: number, chatId: number, role: strin
         ORDER BY id DESC
         LIMIT 10
       )
-    `.catch(() => {});
+    `.catch(() => { });
   } catch (err) {
     console.error("[DB] pushUserThread error:", err);
   }
@@ -1903,28 +1912,28 @@ export async function cleanCricketAndNumberSpamFromDb(targetDb?: any) {
         WHERE message ~ '^[0-9 ,./+_#!%*()=\\-]+$'
            OR message ~* 'cricket|cricketmania|cricmania|cricbot|hand cricket|howzat|sixer|chakka|chauka|clean bowled|stumped|runout'
            OR message ~* '^(out|out!|bowled|caught|lbw|stumped|runout|run out|sixer|six|chakka|chauka|clean bowled|howzat|howzthat|toss|bat|bowl|batting|bowling|dot|single|double|triple|four|wd|nb|wide|no ball|1w|2w|3w|4w|6w|1nb|2nb|3nb|4nb|6nb|0w)$'
-      `.catch(() => {});
+      `.catch(() => { });
 
       // 2. Clean user_memory
       await db`
         DELETE FROM user_memory
         WHERE fact_text ~* 'cricket|cricketmania|cricmania|cricbot|hand cricket|sixer|chakka|chauka|clean bowled|wicket|batsman|bowler|64|rohit sharma|virat kohli|bumrah|dale steyn|warne|spamming sixes|4 vs 6'
            OR fact_text ~ '^[0-9 ,./+_#!%*()=\\-]+$'
-      `.catch(() => {});
+      `.catch(() => { });
 
       // 3. Clean group_memory
       await db`
         DELETE FROM group_memory
         WHERE fact_text ~* 'cricket|cricketmania|cricmania|cricbot|hand cricket|sixer|chakka|chauka|clean bowled|wicket|batsman|bowler|64|rohit sharma|virat kohli|bumrah|dale steyn|warne|spamming sixes|4 vs 6'
            OR fact_text ~ '^[0-9 ,./+_#!%*()=\\-]+$'
-      `.catch(() => {});
+      `.catch(() => { });
 
       // 4. Clean user_learning_insights
       await db`
         DELETE FROM user_learning_insights
         WHERE insight_text ~* 'cricket|cricketmania|cricmania|cricbot|hand cricket|sixer|chakka|chauka|clean bowled|wicket|batsman|bowler|64|rohit sharma|virat kohli|bumrah|dale steyn|warne|spamming sixes|4 vs 6'
            OR insight_text ~ '^[0-9 ,./+_#!%*()=\\-]+$'
-      `.catch(() => {});
+      `.catch(() => { });
 
       // 5. Clean user_threads
       await db`
@@ -1932,7 +1941,7 @@ export async function cleanCricketAndNumberSpamFromDb(targetDb?: any) {
         WHERE text ~ '^[0-9 ,./+_#!%*()=\\-]+$'
            OR text ~* '^(out|out!|bowled|caught|lbw|stumped|runout|run out|sixer|six|chakka|chauka|clean bowled|howzat|howzthat|toss|bat|bowl|batting|bowling|dot|single|double|triple|four|wd|nb|wide|no ball|1w|2w|3w|4w|6w|1nb|2nb|3nb|4nb|6nb|0w)$'
            OR text ~* 'cricket|cricketmania|cricmania|cricbot|hand cricket|howzat'
-      `.catch(() => {});
+      `.catch(() => { });
     } catch (err: any) {
       console.error("[DB] cleanCricketAndNumberSpamFromDb error:", err?.message || err);
     }
@@ -1956,15 +1965,15 @@ export async function initMemoryAndGenreTables(targetDb?: any) {
         last_reinforced TIMESTAMPTZ DEFAULT now(),
         is_active BOOLEAN DEFAULT TRUE
       )
-    `.catch(() => {});
+    `.catch(() => { });
     // Ensure user_name column exists in user_memory
-    await db`ALTER TABLE user_memory ADD COLUMN IF NOT EXISTS user_name TEXT`.catch(() => {});
+    await db`ALTER TABLE user_memory ADD COLUMN IF NOT EXISTS user_name TEXT`.catch(() => { });
     await db`
       UPDATE user_memory um
       SET user_name = COALESCE(u.username, u.first_name, 'User')
       FROM users u
       WHERE um.user_id = u.telegram_id AND (um.user_name IS NULL OR um.user_name = '')
-    `.catch(() => {});
+    `.catch(() => { });
 
     // Per-user learning insights table for detailed tracking & persona application
     await db`
@@ -1982,8 +1991,8 @@ export async function initMemoryAndGenreTables(targetDb?: any) {
         last_updated TIMESTAMPTZ DEFAULT now(),
         is_active BOOLEAN DEFAULT TRUE
       )
-    `.catch(() => {});
-    await db`CREATE INDEX IF NOT EXISTS idx_user_learning_insights_lookup ON user_learning_insights (chat_id, user_id, is_active)`.catch(() => {});
+    `.catch(() => { });
+    await db`CREATE INDEX IF NOT EXISTS idx_user_learning_insights_lookup ON user_learning_insights (chat_id, user_id, is_active)`.catch(() => { });
 
     // Group-level learned facts
     await db`
@@ -1998,11 +2007,11 @@ export async function initMemoryAndGenreTables(targetDb?: any) {
         last_reinforced TIMESTAMPTZ DEFAULT now(),
         is_active BOOLEAN DEFAULT TRUE
       )
-    `.catch(() => {});
-    await db`CREATE INDEX IF NOT EXISTS idx_group_memory_lookup ON group_memory (chat_id, is_active)`.catch(() => {});
+    `.catch(() => { });
+    await db`CREATE INDEX IF NOT EXISTS idx_group_memory_lookup ON group_memory (chat_id, is_active)`.catch(() => { });
 
     // Echo & Style Clone schemas
-    await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS style_clone_optout BOOLEAN DEFAULT FALSE`.catch(() => {});
+    await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS style_clone_optout BOOLEAN DEFAULT FALSE`.catch(() => { });
     await db`
       CREATE TABLE IF NOT EXISTS echo_logs (
         id BIGSERIAL PRIMARY KEY,
@@ -2013,10 +2022,10 @@ export async function initMemoryAndGenreTables(targetDb?: any) {
         output_text TEXT,
         created_at TIMESTAMPTZ DEFAULT now()
       )
-    `.catch(() => {});
+    `.catch(() => { });
 
     // Groupbrain schemas
-    await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS last_groupbrain_run TIMESTAMPTZ`.catch(() => {});
+    await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS last_groupbrain_run TIMESTAMPTZ`.catch(() => { });
     await db`
       CREATE TABLE IF NOT EXISTS groupbrain_logs (
         id BIGSERIAL PRIMARY KEY,
@@ -2025,7 +2034,7 @@ export async function initMemoryAndGenreTables(targetDb?: any) {
         vibe_score INT,
         created_at TIMESTAMPTZ DEFAULT now()
       )
-    `.catch(() => {});
+    `.catch(() => { });
 
     // Tracks memory extraction state
     await db`
@@ -2034,7 +2043,7 @@ export async function initMemoryAndGenreTables(targetDb?: any) {
         last_processed_message_id BIGINT DEFAULT 0,
         last_run_at TIMESTAMPTZ DEFAULT now()
       )
-    `.catch(() => {});
+    `.catch(() => { });
 
     // Bot response log for anti-repeat
     await db`
@@ -2046,8 +2055,8 @@ export async function initMemoryAndGenreTables(targetDb?: any) {
         normalized_shingles TEXT[],
         created_at TIMESTAMPTZ DEFAULT now()
       )
-    `.catch(() => {});
-    await db`CREATE INDEX IF NOT EXISTS idx_bot_response_log_lookup ON bot_response_log (chat_id, agent, created_at DESC)`.catch(() => {});
+    `.catch(() => { });
+    await db`CREATE INDEX IF NOT EXISTS idx_bot_response_log_lookup ON bot_response_log (chat_id, agent, created_at DESC)`.catch(() => { });
 
     // Genre usage log for avoiding duplicate random genres
     await db`
@@ -2057,8 +2066,8 @@ export async function initMemoryAndGenreTables(targetDb?: any) {
         genre_id TEXT NOT NULL,
         used_at TIMESTAMPTZ DEFAULT now()
       )
-    `.catch(() => {});
-    await db`CREATE INDEX IF NOT EXISTS idx_genre_usage_lookup ON genre_usage_log (chat_id, used_at DESC)`.catch(() => {});
+    `.catch(() => { });
+    await db`CREATE INDEX IF NOT EXISTS idx_genre_usage_lookup ON genre_usage_log (chat_id, used_at DESC)`.catch(() => { });
 
     // Persistent chat modes
     await db`
@@ -2070,7 +2079,7 @@ export async function initMemoryAndGenreTables(targetDb?: any) {
         expires_at TIMESTAMPTZ,
         updated_at TIMESTAMPTZ DEFAULT now()
       )
-    `.catch(() => {});
+    `.catch(() => { });
 
     // Votes for switching mode
     await db`
@@ -2082,7 +2091,7 @@ export async function initMemoryAndGenreTables(targetDb?: any) {
         voted_at TIMESTAMPTZ DEFAULT now(),
         UNIQUE(chat_id, user_id, mode_id)
       )
-    `.catch(() => {});
+    `.catch(() => { });
     console.log("[DB] Memory, Anti-Repeat, Genre and Chatmodes tables initialized successfully");
   } catch (err) {
     console.error("[DB] Error in initMemoryAndGenreTables:", err);

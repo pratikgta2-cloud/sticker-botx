@@ -705,11 +705,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         msgId
       );
 
+      const createdMsg = {
+        id: Date.now(),
+        telegram_msg_id: msgId,
+        group_id: targetId,
+        user_id: botId,
+        username: botUsername,
+        first_name: botName,
+        message: text || (finalMediaType ? `[${finalMediaType.toUpperCase()}]` : ""),
+        reply_to: replyToText ? String(replyToText).slice(0, 50) : null,
+        is_from_bot: true,
+        created_at: new Date().toISOString(),
+        sticker_file_id: finalMediaType === "sticker" ? savedFileId : null,
+        photo_file_id: finalMediaType === "photo" ? savedFileId : null,
+        media_url: savedMediaUrl,
+        avatar_url: "/mascot.png"
+      };
+
       return res.status(200).json({
         success: true,
         messageId: msgId,
         mediaType: finalMediaType,
         mediaUrl: savedMediaUrl,
+        message: createdMsg,
         result: sentMsg
       });
     } catch (err: any) {
@@ -725,7 +743,7 @@ let lastMembersSummaryTime = 0;
 
 async function getCachedChatsSummary(db: any) {
   const now = Date.now();
-  if (cachedChatsSummary && cachedChatsSummary.length > 0 && (now - lastChatsSummaryTime < 5000)) {
+  if (cachedChatsSummary && cachedChatsSummary.length > 0 && (now - lastChatsSummaryTime < 15000)) {
     return cachedChatsSummary;
   }
   for (const d of getAllReadDbs()) {
@@ -742,7 +760,7 @@ async function getCachedChatsSummary(db: any) {
         LEFT JOIN group_metadata gm ON gm.chat_id = cm.group_id
         GROUP BY cm.group_id
         ORDER BY last_active DESC
-        LIMIT 500
+        LIMIT 200
       `;
       if (rows && rows.length > 0) {
         cachedChatsSummary = rows.map((r: any) => ({
@@ -760,7 +778,7 @@ async function getCachedChatsSummary(db: any) {
 
 async function getCachedMembersSummary(db: any) {
   const now = Date.now();
-  if (cachedMembersSummary && cachedMembersSummary.length > 0 && (now - lastMembersSummaryTime < 5000)) {
+  if (cachedMembersSummary && cachedMembersSummary.length > 0 && (now - lastMembersSummaryTime < 15000)) {
     return cachedMembersSummary;
   }
   for (const d of getAllReadDbs()) {
@@ -770,22 +788,24 @@ async function getCachedMembersSummary(db: any) {
           u.telegram_id as user_id,
           COALESCE(u.first_name, u.username, 'User') as first_name,
           COALESCE(u.username, '') as username,
-          COALESCE(dm.dm_messages, 0)::bigint as total_messages,
-          COALESCE(dm.last_dm, u.created_at) as last_active,
-          dm.max_id,
+          COALESCE(dm_stats.dm_count, 0)::bigint as total_messages,
+          COALESCE(dm_stats.last_dm, u.created_at) as last_active,
+          dm_stats.max_id,
           u.avatar_url
         FROM users u
-        LEFT JOIN LATERAL (
+        LEFT JOIN (
           SELECT 
-            COUNT(*)::bigint as dm_messages,
+            user_id,
+            COUNT(*)::bigint as dm_count,
             MAX(created_at) as last_dm,
             MAX(id)::bigint as max_id
           FROM chat_messages
-          WHERE user_id = u.telegram_id AND group_id > 0 AND is_from_bot = FALSE
-        ) dm ON TRUE
+          WHERE group_id > 0 AND is_from_bot = FALSE
+          GROUP BY user_id
+        ) dm_stats ON dm_stats.user_id = u.telegram_id
         WHERE u.is_active = TRUE
-        ORDER BY dm.last_dm DESC NULLS LAST, u.created_at DESC
-        LIMIT 1500
+        ORDER BY dm_stats.last_dm DESC NULLS LAST, u.created_at DESC
+        LIMIT 250
       `;
       if (rows && rows.length > 0) {
         cachedMembersSummary = rows.map((r: any) => ({
@@ -798,6 +818,105 @@ async function getCachedMembersSummary(db: any) {
     } catch {}
   }
   return cachedMembersSummary || [];
+}
+
+async function fetchMessagesQuery(chatId: string | null, userId: string | null, sinceId: number, limit: number) {
+  const chatIdNum = chatId && !isNaN(parseInt(chatId, 10)) ? parseInt(chatId, 10) : 0;
+  const userIdNum = userId && !isNaN(parseInt(userId, 10)) ? parseInt(userId, 10) : 0;
+
+  for (const d of getAllReadDbs()) {
+    try {
+      if (chatId) {
+        if (sinceId > 0) {
+          return await d`
+            SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
+                   COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
+                   cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
+                   cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
+                   u.avatar_url
+            FROM chat_messages cm
+            LEFT JOIN users u ON u.telegram_id = cm.user_id
+            WHERE (cm.group_id = ${chatIdNum} OR cm.group_id::text = ${chatId}) AND cm.id > ${sinceId}
+            ORDER BY cm.id ASC
+            LIMIT ${limit}
+          `;
+        } else {
+          const rows = await d`
+            SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
+                   COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
+                   cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
+                   cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
+                   u.avatar_url
+            FROM chat_messages cm
+            LEFT JOIN users u ON u.telegram_id = cm.user_id
+            WHERE (cm.group_id = ${chatIdNum} OR cm.group_id::text = ${chatId})
+            ORDER BY cm.id DESC
+            LIMIT ${limit}
+          `;
+          return rows.reverse();
+        }
+      } else if (userId) {
+        if (sinceId > 0) {
+          return await d`
+            SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
+                   COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
+                   cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
+                   cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
+                   u.avatar_url
+            FROM chat_messages cm
+            LEFT JOIN users u ON u.telegram_id = cm.user_id
+            WHERE (cm.group_id = ${userIdNum} OR (cm.user_id = ${userIdNum} AND cm.group_id > 0)) AND cm.id > ${sinceId}
+            ORDER BY cm.id ASC
+            LIMIT ${limit}
+          `;
+        } else {
+          const rows = await d`
+            SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
+                   COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
+                   cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
+                   cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
+                   u.avatar_url
+            FROM chat_messages cm
+            LEFT JOIN users u ON u.telegram_id = cm.user_id
+            WHERE (cm.group_id = ${userIdNum} OR (cm.user_id = ${userIdNum} AND cm.group_id > 0))
+            ORDER BY cm.id DESC
+            LIMIT ${limit}
+          `;
+          return rows.reverse();
+        }
+      } else {
+        // All Live Stream
+        if (sinceId > 0) {
+          return await d`
+            SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
+                   COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
+                   cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
+                   cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
+                   u.avatar_url
+            FROM chat_messages cm
+            LEFT JOIN users u ON u.telegram_id = cm.user_id
+            WHERE cm.id > ${sinceId}
+            ORDER BY cm.id ASC
+            LIMIT ${limit}
+          `;
+        } else {
+          const rows = await d`
+            SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
+                   COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
+                   cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
+                   cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
+                   u.avatar_url
+            FROM chat_messages cm
+            LEFT JOIN users u ON u.telegram_id = cm.user_id
+            ORDER BY cm.id DESC
+            LIMIT ${limit}
+          `;
+          return rows.reverse();
+        }
+      }
+    } catch {}
+  }
+  return [];
 }
 
   // SUMMARY: Fetch only sidebar summaries (fast cached query)
@@ -813,7 +932,7 @@ async function getCachedMembersSummary(db: any) {
     }
   }
 
-  // GET: Fetch telemetry (0-lag ultra fast DB query)
+  // GET: Fetch telemetry (Instant Long-Polling or Ultra-Fast DB Query)
   try {
     res.setHeader("Cache-Control", "private, no-cache, no-transform");
 
@@ -822,112 +941,19 @@ async function getCachedMembersSummary(db: any) {
     const sinceId = req.query.sinceId ? parseInt(String(req.query.sinceId), 10) : 0;
     const withSummary = req.query.withSummary === "true" || sinceId === 0;
     const limit = Math.min(parseInt(String(req.query.limit || 50), 10), 200);
+    const waitMode = (req.query.wait === "true" || req.query.wait === "1") && sinceId > 0;
 
-    let messages: any[] = [];
+    let messages: any[] = await fetchMessagesQuery(chatId, userId, sinceId, limit);
 
-    if (chatId) {
-      const chatIdNum = !isNaN(parseInt(chatId, 10)) ? parseInt(chatId, 10) : 0;
-      for (const d of getAllReadDbs()) {
-        try {
-          if (sinceId > 0) {
-            messages = await d`
-              SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
-                     COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
-                     cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
-                     cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
-                     u.avatar_url
-              FROM chat_messages cm
-              LEFT JOIN users u ON u.telegram_id = cm.user_id
-              WHERE (cm.group_id = ${chatIdNum} OR cm.group_id::text = ${chatId}) AND cm.id > ${sinceId}
-              ORDER BY cm.id ASC
-              LIMIT ${limit}
-            `;
-          } else {
-            const rows = await d`
-              SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
-                     COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
-                     cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
-                     cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
-                     u.avatar_url
-              FROM chat_messages cm
-              LEFT JOIN users u ON u.telegram_id = cm.user_id
-              WHERE (cm.group_id = ${chatIdNum} OR cm.group_id::text = ${chatId})
-              ORDER BY cm.id DESC
-              LIMIT ${limit}
-            `;
-            messages = rows.reverse();
-          }
-          if (messages.length > 0) break;
-        } catch {}
-      }
-    } else if (userId) {
-      const userIdNum = !isNaN(parseInt(userId, 10)) ? parseInt(userId, 10) : 0;
-      for (const d of getAllReadDbs()) {
-        try {
-          if (sinceId > 0) {
-            messages = await d`
-              SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
-                     COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
-                     cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
-                     cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
-                     u.avatar_url
-              FROM chat_messages cm
-              LEFT JOIN users u ON u.telegram_id = cm.user_id
-              WHERE (cm.group_id = ${userIdNum} OR (cm.user_id = ${userIdNum} AND cm.group_id > 0)) AND cm.id > ${sinceId}
-              ORDER BY cm.id ASC
-              LIMIT ${limit}
-            `;
-          } else {
-            const rows = await d`
-              SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
-                     COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
-                     cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
-                     cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
-                     u.avatar_url
-              FROM chat_messages cm
-              LEFT JOIN users u ON u.telegram_id = cm.user_id
-              WHERE (cm.group_id = ${userIdNum} OR (cm.user_id = ${userIdNum} AND cm.group_id > 0))
-              ORDER BY cm.id DESC
-              LIMIT ${limit}
-            `;
-            messages = rows.reverse();
-          }
-          if (messages.length > 0) break;
-        } catch {}
-      }
-    } else {
-      // All Live Stream
-      for (const d of getAllReadDbs()) {
-        try {
-          if (sinceId > 0) {
-            messages = await d`
-              SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
-                     COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
-                     cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
-                     cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
-                     u.avatar_url
-              FROM chat_messages cm
-              LEFT JOIN users u ON u.telegram_id = cm.user_id
-              WHERE cm.id > ${sinceId}
-              ORDER BY cm.id ASC
-              LIMIT ${limit}
-            `;
-          } else {
-            const rows = await d`
-              SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
-                     COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
-                     cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
-                     cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
-                     u.avatar_url
-              FROM chat_messages cm
-              LEFT JOIN users u ON u.telegram_id = cm.user_id
-              ORDER BY cm.id DESC
-              LIMIT ${limit}
-            `;
-            messages = rows.reverse();
-          }
-          if (messages.length > 0) break;
-        } catch {}
+    // If waitMode is enabled and no new messages yet, hold request up to 10s with 150ms check loop
+    if (waitMode && messages.length === 0) {
+      const waitDeadline = Date.now() + 10000;
+      while (Date.now() < waitDeadline) {
+        await new Promise((r) => setTimeout(r, 150));
+        messages = await fetchMessagesQuery(chatId, userId, sinceId, limit);
+        if (messages.length > 0) {
+          break;
+        }
       }
     }
 

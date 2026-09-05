@@ -272,6 +272,17 @@ const FEATURE_INFO: Record<string, { text: string; category: string }> = {
       `⬆️ TOP: Bhai tu so raha tha kya\n` +
       `⬇️ BOTTOM: Office mein meeting chal rahi thi`,
   },
+  mmfs: {
+    category: "meme",
+    text:
+      `🎛️ MEME STUDIO 2.0 (/mmfs)\n` +
+      `━━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `📌 Command: /mmfs <text>\n\n` +
+      `Interactive live button studio!\n` +
+      `• Live layout, font, style, color & position buttons\n` +
+      `• AI automatic meme suggestions\n` +
+      `• Add directly to pack button`,
+  },
   meme_ai: {
     category: "meme",
     text:
@@ -407,6 +418,17 @@ const FEATURE_INFO: Record<string, { text: string; category: string }> = {
       `📌 Command: /yt <url>\n\n` +
       `Download YouTube Shorts & videos directly in chat!`,
   },
+  upscale: {
+    category: "image",
+    text:
+      `✨ AI IMAGE UPSCALER (/upscale)\n` +
+      `━━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `📌 Command: /upscale [2x|4x|8x]\n\n` +
+      `Kisi photo ya sticker ko reply karein:\n` +
+      `• /upscale — 2x HD Real-ESRGAN GPU upscaling\n` +
+      `• /upscale 4x — 4x Ultra HD Clarity\n` +
+      `• /upscale 8x — 8x Maximum Resolution`,
+  },
   gpt: {
     category: "chat",
     text:
@@ -419,6 +441,16 @@ const FEATURE_INFO: Record<string, { text: string; category: string }> = {
       `• /gpt best phone under 20k\n` +
       `• /gpt explain black holes\n\n` +
       `✅ Works in DM + Groups!`,
+  },
+  solve: {
+    category: "chat",
+    text:
+      `🧩 GAME & PUZZLE SOLVER (/solve)\n` +
+      `━━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `📌 Command: /solve [question]\n\n` +
+      `Image, riddle, quiz, puzzle ya game screenshot pe reply karein:\n` +
+      `• /solve — AI image analysis & answer\n` +
+      `• /solve <question> — Direct riddle & puzzle solver`,
   },
   roast: {
     category: "chat",
@@ -590,18 +622,19 @@ const FEATURE_INFO: Record<string, { text: string; category: string }> = {
   voice: {
     category: "voice",
     text:
-      `🔊 VOICE TTS\n` +
+      `🔊 REALISTIC VOICE TTS\n` +
       `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-      `📌 /voice <text>\n📌 /voice <voice> <text>\n\n` +
-      `Text-to-speech voice note banao!\n\n` +
-      `✨ 28+ voices available:\n` +
-      `• English: en-US-Jenny, en-GB-Sonia, en-AU-Natasha, en-IN-Neerja\n` +
-      `• Hindi: hi-IN-Swara, hi-IN-Madhur\n` +
-      `• + many more Indian & international voices\n\n` +
+      `📌 /say <text>\n📌 /say <voice> <text>\n\n` +
+      `Realistic voice note banao!\n\n` +
+      `✨ 3 voices available:\n` +
+      `• Shweta: Sweet Native Hindi Female (Sarvam AI)\n` +
+      `• Rachel: Ultra-Realistic Sweet Female (ElevenLabs)\n` +
+      `• Adam (adm): Deep Charismatic Male (ElevenLabs)\n\n` +
       `Examples:\n` +
-      `• /voice Hello everyone\n` +
-      `• /voice swara Namaste dosto\n` +
-      `• /voice en-US-Jenny How are you?`,
+      `• /say kya haal chal\n` +
+      `• /say shweta Namaste dosto\n` +
+      `• /say rachel How are you?\n` +
+      `• /say adm sun bhai`,
   },
 
   voices: {
@@ -610,9 +643,23 @@ const FEATURE_INFO: Record<string, { text: string; category: string }> = {
       `📋 LIST VOICES\n` +
       `━━━━━━━━━━━━━━━━━━━━━\n\n` +
       `📌 /voices\n\n` +
-      `Saari available voices ki list dekhein!\n\n` +
-      `Har voice ka naam copy karke\n` +
-      `/voice <name> <text> use karein.`,
+      `Saari available voices (Shweta, Rachel, Adam) ki list dekhein!`,
+  },
+  say: {
+    category: "voice",
+    text:
+      `🗣️ SPEAK TEXT (/say)\n` +
+      `━━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `📌 /say <text> or /say [voice] <text>\n\n` +
+      `Direct voice note banao text ya replied message se!`,
+  },
+  tr: {
+    category: "voice",
+    text:
+      `🎙️ TRANSCRIBE AUDIO (/tr)\n` +
+      `━━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `📌 /tr or /tr [lang]\n\n` +
+      `Voice note ya audio pe reply karke instant text nikalo (Whisper AI)!`,
   },
 
 
@@ -1116,6 +1163,14 @@ const FEATURE_INFO: Record<string, { text: string; category: string }> = {
       `• /ss full <url> — 📜 Full-page capture\n` +
       `• /ss dark <url> — 🌙 Dark mode capture\n` +
       `• Reply to any message containing a URL with /ss!`,
+  },
+  num: {
+    category: "devtools",
+    text:
+      `📱 MOBILE LOOKUP (/num)\n` +
+      `━━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `📌 Command: /num <number>\n\n` +
+      `Mobile database records, operator & details lookup!`,
   },
 };
 

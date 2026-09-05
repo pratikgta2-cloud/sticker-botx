@@ -203,59 +203,70 @@ export interface ParsedMeme {
 
 export function parseMemeFlags(input: string): ParsedMeme {
   const options: MemeOptions = {};
-  const tokens = input.split(" ");
-  const out: string[] = [];
+  if (/(?:^|\s)(?:--help|-help|-h)(?=\s|$)/i.test(input)) {
+    return { text: "", options: {}, showHelp: true };
+  }
 
-  for (let i = 0; i < tokens.length; i++) {
-    const token = tokens[i].trim();
-    const lower = token.toLowerCase();
+  const FLAG_RE = /(?:^|\s+)(-(?:style|s|layout|l|pos|position|p|size|z|case|fx|filter|f|font|color|c))\s+("[^"]*"|'[^']*'|\S+)/gi;
 
-    if (lower === "-help" || lower === "--help" || lower === "-h") {
-      return { text: "", options: {}, showHelp: true };
+  let remaining = input;
+  let match: RegExpExecArray | null;
+  const matchedRanges: Array<{ start: number; end: number }> = [];
+
+  while ((match = FLAG_RE.exec(input)) !== null) {
+    const fullMatch = match[0];
+    const flagWithDash = match[1].toLowerCase();
+    const flag = flagWithDash.replace(/^-+/, "");
+    let rawVal = match[2].trim();
+    if ((rawVal.startsWith('"') && rawVal.endsWith('"')) || (rawVal.startsWith("'") && rawVal.endsWith("'"))) {
+      rawVal = rawVal.slice(1, -1);
+    }
+    const valLower = rawVal.toLowerCase();
+
+    let recognized = false;
+    if (flag === "style" || flag === "s") {
+      const st = STYLE_ALIASES[valLower];
+      if (st) { options.style = st; recognized = true; }
+    } else if (flag === "layout" || flag === "l") {
+      const lay = LAYOUT_ALIASES[valLower];
+      if (lay) { options.layout = lay; recognized = true; }
+    } else if (flag === "pos" || flag === "p" || flag === "position") {
+      const p = POS_ALIASES[valLower];
+      if (p) { options.position = p; recognized = true; }
+    } else if (flag === "size" || flag === "z") {
+      const sz = SIZE_ALIASES[valLower];
+      if (sz) { options.fontSize = sz; recognized = true; }
+    } else if (flag === "case") {
+      const cs = CASE_ALIASES[valLower];
+      if (cs) { options.textCase = cs; recognized = true; }
+    } else if (flag === "fx" || flag === "filter" || flag === "f") {
+      const fx = FX_ALIASES[valLower];
+      if (fx) { options.filter = fx; recognized = true; }
+    } else if (flag === "font") {
+      if (rawVal) { options.font = rawVal; recognized = true; }
+    } else if (flag === "color" || flag === "c") {
+      const hex = rawVal.replace(/^#/, "");
+      const named = NAMED_COLORS[valLower];
+      if (/^[0-9a-fA-F]{6}$/.test(hex)) {
+        options.color = `#${hex}`;
+        recognized = true;
+      } else if (named) {
+        options.color = named;
+        recognized = true;
+      }
     }
 
-    if (token.startsWith("-") && token.length > 1) {
-      const flag = lower.slice(1);
-      const value = (tokens[i + 1] || "").trim();
-      const valLower = value.toLowerCase();
-
-      if (flag === "style" || flag === "s") {
-        const st = STYLE_ALIASES[valLower];
-        if (st) { options.style = st; i++; }
-      } else if (flag === "layout" || flag === "l") {
-        const lay = LAYOUT_ALIASES[valLower];
-        if (lay) { options.layout = lay; i++; }
-      } else if (flag === "pos" || flag === "p" || flag === "position") {
-        const p = POS_ALIASES[valLower];
-        if (p) { options.position = p; i++; }
-      } else if (flag === "size" || flag === "z") {
-        const sz = SIZE_ALIASES[valLower];
-        if (sz) { options.fontSize = sz; i++; }
-      } else if (flag === "case") {
-        const cs = CASE_ALIASES[valLower];
-        if (cs) { options.textCase = cs; i++; }
-      } else if (flag === "fx" || flag === "filter" || flag === "f") {
-        const fx = FX_ALIASES[valLower];
-        if (fx) { options.filter = fx; i++; }
-      } else if (flag === "font") {
-        if (value) { options.font = value; i++; }
-      } else if (flag === "color" || flag === "c") {
-        const hex = value.replace(/^#/, "");
-        const named = NAMED_COLORS[valLower];
-        if (/^[0-9a-fA-F]{6}$/.test(hex)) {
-          options.color = `#${hex}`;
-          i++;
-        } else if (named) {
-          options.color = named;
-          i++;
-        }
-      }
-    } else if (token) {
-      out.push(token);
+    if (recognized) {
+      matchedRanges.push({ start: match.index, end: match.index + fullMatch.length });
     }
   }
 
-  return { text: out.join(" ").trim(), options, showHelp: false };
+  matchedRanges.sort((a, b) => b.start - a.start);
+  for (const r of matchedRanges) {
+    remaining = remaining.slice(0, r.start) + remaining.slice(r.end);
+  }
+
+  return { text: remaining.trim(), options, showHelp: false };
 }
 
 type ImageData =
@@ -550,7 +561,8 @@ GENZ: <brainrot / sarcastic Gen-Z caption, 4-6 words>`;
 }
 
 export async function runMemeMaker(ctx: Context, cmd: "mmg" | "mms" | "mmgs" | "mmf" | "mmfs", openWizard: boolean) {
-  const raw = ctx.message?.text?.replace(/^\/\w+\s*/, "") || "";
+  const rawInput = ctx.message?.text || ctx.message?.caption || "";
+  const raw = rawInput.replace(/^\/\S+\s*/, "");
   const { text, options, showHelp } = parseMemeFlags(raw);
 
   if (showHelp) {
