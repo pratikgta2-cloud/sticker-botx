@@ -13,3 +13,5 @@ _lc-tail.txt
 _admin-full.txt 
 _admin-stats.txt 
 _tsc.txt 
+.vercel
+.env*
