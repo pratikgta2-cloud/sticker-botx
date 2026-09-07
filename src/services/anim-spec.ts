@@ -197,7 +197,9 @@ export function validateSpec(raw: any): AnimSpec {
 // ═══════════════════════════════════════
 
 const MOTION_WORDS: Array<[MotionType, RegExp]> = [
-  ["spin",      /\b(spin|rotate|rotating|ghuma|ghumao|ghoom|gol|twirl|360)\b/i],
+  ["rotate360", /\b(rotate ?360|360 ?deg(ree)?s?|full ?rotation|poora ghumao|poora rotate|ek chakkar)\b/i],
+  ["mirror",    /\b(mirror|mirrored|mirror ?image|aaina|sheesha|sheeshe)\b/i],
+  ["spin",      /\b(spin|rotate|rotating|ghuma|ghumao|ghoom|gol|twirl)\b/i],
   ["tumble",    /\b(tumble|tumbling|roll|rolling|ludhak)\b/i],
   ["zoom",      /\b(zoom|badhao|bada|grow|scale|close ?up)\b/i],
   ["punch",     /\b(punch|slam|impact|hit|smash|maar)\b/i],
@@ -209,7 +211,7 @@ const MOTION_WORDS: Array<[MotionType, RegExp]> = [
   ["slide",     /\b(slide|sliding|move|left ?right|khisak)\b/i],
   ["swing",     /\b(swing|swinging|tilt|jhool|rock)\b/i],
   ["sway",      /\b(sway|swaying|lean|jhoom)\b/i],
-  ["flip",      /\b(flip|flipping|palat|mirror|turn around)\b/i],
+  ["flip",      /\b(flip|flipping|palat|turn around)\b/i],
   ["float",     /\b(float|floating|hover|udna|ud|drift|tair)\b/i],
   ["orbit",     /\b(orbit|circle around|revolve|chakkar)\b/i],
   ["heartbeat", /\b(heart ?beat|beating|dhadk|thump)\b/i],
@@ -369,14 +371,22 @@ export function keywordSpec(input: string): AnimSpec {
   const ccw = /\b(ccw|anticlockwise|anti-clockwise|counter ?clockwise|ulta|ulte)\b/i.test(text);
 
   // Motion
+  const mirrorVertical = /\b(up|down|upar|neeche|niche|vertical|upar ?neeche|ulata ?pulta)\b/i.test(text);
   const motion: MotionLayer[] = [];
   for (const [type, re] of MOTION_WORDS) {
     if (re.test(text) && motion.length < 3) {
-      motion.push({ type, speed, amount, direction: ccw ? "ccw" : "cw" });
+      let dir: Direction = ccw ? "ccw" : "cw";
+      if (type === "mirror") dir = mirrorVertical ? "up" : "right";
+      motion.push({ type, speed, amount, direction: dir });
     }
   }
-  if (motion.length > 0) {
-    spec.motion = motion;
+  // rotate360 already covers a full turn — don't double-stack plain spin on top
+  const filteredMotion = motion.some((mm) => mm.type === "rotate360")
+    ? motion.filter((mm) => mm.type !== "spin")
+    : motion;
+
+  if (filteredMotion.length > 0) {
+    spec.motion = filteredMotion;
   } else if (fast || slow) {
     // "melt slowly" names no motion, but the speed hint should still land
     spec.motion = spec.motion.map((m) => ({ ...m, speed, amount }));
@@ -490,7 +500,10 @@ Rules:
 - Only set "text.value" if the user explicitly asked for words on the sticker (usually quoted).
 - Prefer a background + an effect for anything that should look dramatic — flat motion looks cheap.
 - The user may write Hinglish: ghumao=spin, hilao=shake, aag=fire, dil=heart, tez=fast,
-  dheere=slow, ulta=reverse, upar=top, lachak=jelly, pighal=melt, dhamaka=burst.
+  dheere=slow, ulta=reverse, upar=top, lachak=jelly, pighal=melt, dhamaka=burst,
+  aaina/sheesha=mirror, poora ghumao=rotate360.
+- "mirror" needs a direction: left/right = horizontal flip, up/down = vertical flip.
+- "rotate360" = exactly one full 360° turn per loop (direction cw = clockwise, ccw = anticlockwise).
 - Always set "note" to "".
 
 Examples:

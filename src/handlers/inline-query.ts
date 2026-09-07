@@ -19,6 +19,8 @@ export const INLINE_COMMANDS: InlineCmdDef[] = [
   { cmd: "txts", category: "image", categoryLabel: "🎨 Image & Sticker", title: "🎨 40+ Text Design Styles (/txts)", description: "Catalog of typography styles and fonts", messageText: () => `/txts` },
   { cmd: "ani", category: "image", categoryLabel: "🎨 Image & Sticker", title: "🎬 Video Sticker Animator (/ani)", description: "Animate photo/sticker/GIF into video sticker", messageText: (q) => `/ani ${q || "neon pulse glow"}` },
   { cmd: "anistyles", category: "image", categoryLabel: "🎨 Image & Sticker", title: "🎭 Animation Presets (/anistyles)", description: "25+ director animation presets (sigma, rage, vaporwave...)", messageText: () => `/anistyles` },
+  { cmd: "mirror", category: "image", categoryLabel: "🎨 Image & Sticker", title: "🪞 Mirror Animated Sticker (/ani mirror)", description: "Mirror flip animation — left/right/up/down, transparency kept", messageText: (q) => `/ani mirror ${q || "left"}` },
+  { cmd: "rotate", category: "image", categoryLabel: "🎨 Image & Sticker", title: "🔄 360° Rotate Animated Sticker (/ani rotate)", description: "Full 360 degree spin animation, no background change", messageText: (q) => `/ani rotate360 ${q || "fast"}`.trim() },
   { cmd: "upscale", category: "image", categoryLabel: "🎨 Image & Sticker", title: "✨ AI Image Upscaler (/upscale)", description: "2x/4x/8x Real-ESRGAN GPU HD upscaling", messageText: (q) => `/upscale ${q || "4x"}` },
   { cmd: "rmbg", category: "image", categoryLabel: "🎨 Image & Sticker", title: "✂️ Remove Background (/rmbg)", description: "AI background remover for photo or sticker", messageText: () => `/rmbg` },
   { cmd: "emoji", category: "image", categoryLabel: "🎨 Image & Sticker", title: "🚗 Emoji Sticker Maker (/emoji)", description: "Vector emoji sticker from word", messageText: (q) => `/emoji ${q || "cat"}` },
@@ -415,6 +417,65 @@ export async function handleInlineQuery(ctx: Context) {
           title: "✨ Upscale 8x Maximum Resolution",
           description: "8x high-definition remaster",
           input_message_content: { message_text: "/upscale 8x" },
+        }
+      );
+    }
+
+    if (directMatch.cmd === "mirror" && !remainingArg) {
+      searchResults.push(
+        {
+          type: "article",
+          id: `mirror_left_${Date.now()}`,
+          title: "🪞 Mirror Left ↔️",
+          description: "Horizontal mirror flip animation",
+          input_message_content: { message_text: "/ani mirror left" },
+        },
+        {
+          type: "article",
+          id: `mirror_right_${Date.now()}`,
+          title: "🪞 Mirror Right ↔️",
+          description: "Horizontal mirror flip animation",
+          input_message_content: { message_text: "/ani mirror right" },
+        },
+        {
+          type: "article",
+          id: `mirror_up_${Date.now()}`,
+          title: "🪞 Mirror Up ↕️",
+          description: "Vertical mirror flip animation",
+          input_message_content: { message_text: "/ani mirror up" },
+        },
+        {
+          type: "article",
+          id: `mirror_down_${Date.now()}`,
+          title: "🪞 Mirror Down ↕️",
+          description: "Vertical mirror flip animation",
+          input_message_content: { message_text: "/ani mirror down" },
+        }
+      );
+    }
+
+    if (directMatch.cmd === "rotate" && !remainingArg) {
+      searchResults.push(
+        {
+          type: "article",
+          id: `rotate_cw_${Date.now()}`,
+          title: "🔄 Rotate 360° Clockwise",
+          description: "Full smooth 360° spin",
+          input_message_content: { message_text: "/ani rotate360 fast" },
+        },
+        {
+          type: "article",
+          id: `rotate_ccw_${Date.now()}`,
+          title: "🔄 Rotate 360° Anticlockwise",
+          description: "Full 360° reverse spin (ulta)",
+          input_message_content: { message_text: "/ani ulta rotate360" },
+        },
+        {
+          type: "article",
+          id: `rotate_slow_${Date.now()}`,
+          title: "🔄 Rotate 360° Slow",
+          description: "Slow cinematic full rotation",
+          input_message_content: { message_text: "/ani rotate360 slow" },
         }
       );
     }

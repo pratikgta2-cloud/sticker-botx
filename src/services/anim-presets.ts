@@ -168,6 +168,21 @@ function generateMotion(m: MotionLayer): Keyframe[] {
         { at: 1, scaleX: 1, ease: "easeInOut" },
       ], n);
 
+    case "mirror": {
+      // Mirror animation — left/right flips horizontally, up/down flips vertically
+      const mirrorVertical = m.direction === "up" || m.direction === "down";
+      const key = (at: number, v: number): Keyframe =>
+        mirrorVertical ? { at, scaleY: v, ease: "easeInOut" } : { at, scaleX: v, ease: "easeInOut" };
+      return repeatCycles([key(0, 1), key(0.5, -1), key(1, 1)], n);
+    }
+
+    case "rotate360":
+      // exactly one smooth full 360° turn per cycle
+      return repeatCycles([
+        { at: 0, rot: 0 },
+        { at: 1, rot: 360 * sign, ease: "linear" },
+      ], n);
+
     case "orbit": {
       const r = a * 62;
       const keys: Keyframe[] = [];
@@ -185,7 +200,7 @@ function generateMotion(m: MotionLayer): Keyframe[] {
 }
 
 /** Which motions rotate — the renderer needs this to size the subject box. */
-export const ROTATING: MotionType[] = ["spin", "tumble", "swing", "sway", "float", "orbit"];
+export const ROTATING: MotionType[] = ["spin", "tumble", "swing", "sway", "float", "orbit", "rotate360"];
 
 /** Builds the loop-closed subject track from all motion layers. */
 export function buildSubjectTrack(motion: MotionLayer[], loopClose: boolean): Keyframe[] {

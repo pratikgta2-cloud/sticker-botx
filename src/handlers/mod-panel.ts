@@ -1,6 +1,6 @@
 import { Context, InlineKeyboard } from "grammy";
 import { isGroupAdmin } from "./group-admin.js";
-import { sql } from "../db/index.js";
+import { sql, logGroupEvent } from "../db/index.js";
 
 interface BasicGroupSettings {
   slowModeSeconds: number;
@@ -246,6 +246,7 @@ export async function modPanelCallbackHandler(ctx: Context) {
     try {
       if (action === "ban") {
         await ctx.banChatMember(targetUserId);
+        logGroupEvent({ chatId, chatTitle: ctx.chat.title, eventType: "member_banned", userId: targetUserId, userName: `User ${targetUserId}`, actorName: ctx.from?.first_name || "Admin" });
         await ctx.answerCallbackQuery({ text: `🔨 User ${targetUserId} has been banned!`, show_alert: true });
         await ctx.reply(`🔨 *Action Executed:* User \`${targetUserId}\` ko group se ban kar diya gaya!`, { parse_mode: "Markdown" });
       } else if (action === "dban") {
@@ -256,6 +257,7 @@ export async function modPanelCallbackHandler(ctx: Context) {
       } else if (action === "tban") {
         const untilDate = Math.floor(Date.now() / 1000) + 7200; // 2 hours
         await ctx.banChatMember(targetUserId, { until_date: untilDate });
+        logGroupEvent({ chatId, chatTitle: ctx.chat.title, eventType: "member_banned", userId: targetUserId, userName: `User ${targetUserId}`, actorName: ctx.from?.first_name || "Admin" });
         await ctx.answerCallbackQuery({ text: `⏳ User ${targetUserId} temp-banned for 2 hours!`, show_alert: true });
         await ctx.reply(`⏳🔨 *Action Executed:* User \`${targetUserId}\` ko 2 ghante ke liye temp-ban kar diya!`, { parse_mode: "Markdown" });
       } else if (action === "mute") {
@@ -275,6 +277,7 @@ export async function modPanelCallbackHandler(ctx: Context) {
       } else if (action === "kick") {
         await ctx.banChatMember(targetUserId);
         await ctx.unbanChatMember(targetUserId);
+        logGroupEvent({ chatId, chatTitle: ctx.chat.title, eventType: "member_kicked", userId: targetUserId, userName: `User ${targetUserId}`, actorName: ctx.from?.first_name || "Admin" });
         await ctx.answerCallbackQuery({ text: `👢 User ${targetUserId} has been kicked!`, show_alert: true });
         await ctx.reply(`👢 *Action Executed:* User \`${targetUserId}\` ko group se kick kar diya!`, { parse_mode: "Markdown" });
       } else if (action === "dkick") {
@@ -311,6 +314,7 @@ export async function modPanelCallbackHandler(ctx: Context) {
         }
       } else if (action === "unban") {
         await ctx.unbanChatMember(targetUserId, { only_if_banned: true });
+        logGroupEvent({ chatId, chatTitle: ctx.chat.title, eventType: "member_unbanned", userId: targetUserId, userName: `User ${targetUserId}`, actorName: ctx.from?.first_name || "Admin" });
         await ctx.answerCallbackQuery({ text: `✅ User ${targetUserId} unbanned!`, show_alert: true });
         await ctx.reply(`✅ *Action Executed:* User \`${targetUserId}\` ko unban kar diya gaya!`, { parse_mode: "Markdown" });
       } else if (action === "unmute") {

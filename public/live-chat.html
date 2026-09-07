@@ -1558,6 +1558,7 @@
         <button class="tab-btn on" id="tab-groups" onclick="switchSbTab('groups')">👥 Groups</button>
         <button class="tab-btn" id="tab-members" onclick="switchSbTab('members')">👤 DM Users</button>
         <button class="tab-btn" id="tab-global" onclick="switchSbTab('global')">🌐 Firehose</button>
+        <button class="tab-btn" id="tab-bot" onclick="switchSbTab('bot')">🤖 Bot Status</button>
       </div>
 
       <input type="text" id="search-inp" class="sb-search" placeholder="🔍 Search groups or members..."
@@ -1806,6 +1807,7 @@
   <script>
     var KEY = '', activeChatId = null, activeChatTitle = '', sinceId = 0, replyTo = null, rxTarget = null;
     var allGroups = [], allMembers = [], currentTab = 'groups', pollTimer = null, pollInterval = 0, pollMode = 'stream', soundEnabled = true;
+    var botStatusMap = {}, kickedMembers = [];
     var COLOR_PALETTE = ['#7c3aed', '#ec4899', '#06b6d4', '#1db954', '#f59e0b', '#ef4444', '#3b82f6'];
     var lastPingTime = Date.now();
 
@@ -1894,6 +1896,10 @@
         }
         var cachedMembers = localStorage.getItem('lc_cache_members');
         if (cachedMembers) { allMembers = JSON.parse(cachedMembers); }
+        var cachedBotStatus = localStorage.getItem('lc_cache_botstatus');
+        if (cachedBotStatus) { try { botStatusMap = JSON.parse(cachedBotStatus); } catch (e) { } }
+        var cachedKicked = localStorage.getItem('lc_cache_kicked');
+        if (cachedKicked) { try { kickedMembers = JSON.parse(cachedKicked); } catch (e) { } }
       } catch (e) { }
     }
 
@@ -1931,6 +1937,7 @@
       $('tab-groups').className = 'tab-btn' + (tab === 'groups' ? ' on' : '');
       $('tab-members').className = 'tab-btn' + (tab === 'members' ? ' on' : '');
       $('tab-global').className = 'tab-btn' + (tab === 'global' ? ' on' : '');
+      $('tab-bot').className = 'tab-btn' + (tab === 'bot' ? ' on' : '');
       $('search-inp').value = '';
 
       if (tab === 'global') {
@@ -1940,6 +1947,7 @@
         fetchTelemetry();
       } else {
         lastSidebarFetchTime = 0;
+        fetchSummaries();
         fetchTelemetry();
       }
       renderSbList();
@@ -1984,7 +1992,15 @@
           allMembers = d.members;
           try { localStorage.setItem('lc_cache_members', JSON.stringify(d.members)); } catch (e) { }
         }
-        if (d.chats || d.members) renderSbList();
+        if (d.botStatus) {
+          botStatusMap = d.botStatus;
+          try { localStorage.setItem('lc_cache_botstatus', JSON.stringify(d.botStatus)); } catch (e) { }
+        }
+        if (d.kickedMembers) {
+          kickedMembers = d.kickedMembers;
+          try { localStorage.setItem('lc_cache_kicked', JSON.stringify(d.kickedMembers)); } catch (e) { }
+        }
+        if (d.chats || d.members || d.botStatus || d.kickedMembers) renderSbList();
       }).catch(function () { });
     }
 
@@ -2025,10 +2041,18 @@
           allMembers = d.members;
           try { localStorage.setItem('lc_cache_members', JSON.stringify(d.members)); } catch (e) { }
         }
-        if (d.chats || d.members) renderSbList();
+        if (d.botStatus) {
+          botStatusMap = d.botStatus;
+          try { localStorage.setItem('lc_cache_botstatus', JSON.stringify(d.botStatus)); } catch (e) { }
+        }
+        if (d.kickedMembers) {
+          kickedMembers = d.kickedMembers;
+          try { localStorage.setItem('lc_cache_kicked', JSON.stringify(d.kickedMembers)); } catch (e) { }
+        }
+        if (d.chats || d.members || d.botStatus || d.kickedMembers) renderSbList();
 
-        if (activeChatId === null && currentTab !== 'global' && currentTab !== 'members' && allGroups.length > 0) {
-          selectGroup(String(allGroups[0].group_id), allGroups[0].title);
+        if (activeChatId === null && currentTab !== 'global' && currentTab !== 'members' && currentTab !== 'bot' && allGroups.length > 0) {
+          selectGroup(String(allGroups[0].group_id), allGroups[0].title || ('Group ' + allGroups[0].group_id));
         }
 
         if (d.messages && d.messages.length > 0) {
@@ -2056,18 +2080,76 @@
 
       if (currentTab === 'groups') {
         allGroups.forEach(function (g) {
-          if (f && !g.title.toLowerCase().includes(f)) return;
+          var gTitle = g.title || ('Group ' + g.group_id);
+          if (f && !String(gTitle).toLowerCase().includes(f)) return;
           var gid = String(g.group_id);
           var on = (activeChatId && gid === String(activeChatId));
           var ts = g.last_active ? new Date(g.last_active).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-          var safeTitle = esc(g.title).replace(/'/g, "&#39;").replace(/\\/g, "&#92;");
-          var countStr = (g.total_messages || 0).toLocaleString() + ' msgs' + (g.members_count ? ' · ' + g.members_count + ' mbrs' : '');
+          var safeTitle = String(gTitle).replace(/\\/g, '&#92;').replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+          var countStr = (Number(g.total_messages) || 0).toLocaleString() + ' msgs' + (g.members_count ? ' · ' + g.members_count + ' mbrs' : '');
+          var bs = botStatusMap[gid];
+          var badge = '';
+          if (bs) {
+            if (bs.status === 'active') badge = ' <span style="font-size:.58rem;color:var(--green);font-weight:800">✅ IN</span>';
+            else if (bs.status === 'kicked') badge = ' <span style="font-size:.58rem;color:var(--red);font-weight:800">🚫 KICKED</span>';
+            else badge = ' <span style="font-size:.58rem;color:var(--gold);font-weight:800">🚪 LEFT</span>';
+          }
           h += '<div class="chat-item' + (on ? ' on' : '') + '" onclick="selectGroup(\'' + gid + '\',\'' + safeTitle + '\')">' +
             '<div class="av">👥</div>' +
-            '<div class="m"><div class="t">' + esc(g.title) + '</div><div class="s">' + countStr + '</div></div>' +
+            '<div class="m"><div class="t">' + esc(gTitle) + badge + '</div><div class="s">' + countStr + '</div></div>' +
             '<div class="r"><div class="tm">' + ts + '</div></div></div>';
         });
         c.innerHTML = h || '<div style="padding:.8rem;color:var(--muted);text-align:center;font-size:.8rem">No groups found</div>';
+      } else if (currentTab === 'bot') {
+        var kh = '<div style="padding:.5rem .8rem .2rem;color:var(--pink);font-weight:800;font-size:.72rem;letter-spacing:.5px">👢 KICKED / BANNED / LEFT — LIVE LOG</div>';
+        var kEvents = kickedMembers.filter(function (k) {
+          var nm = String(k.user_name || k.username || k.user_id || '').toLowerCase();
+          var ct = String(k.chat_title || '').toLowerCase();
+          return !f || nm.indexOf(f) !== -1 || ct.indexOf(f) !== -1;
+        });
+        if (kEvents.length === 0) {
+          kh += '<div style="padding:.3rem .8rem .6rem;color:var(--muted);font-size:.75rem">No kick/ban/left events yet — logging starts from now</div>';
+        } else {
+          kEvents.slice(0, 40).forEach(function (k) {
+            var evIcon = k.event_type === 'member_kicked' ? '👢' : (k.event_type === 'member_banned' ? '🔨' : (k.event_type === 'member_left' ? '🚪' : (k.event_type === 'member_unbanned' ? '✅' : '🤖')));
+            var evLabel = k.event_type === 'member_kicked' ? 'Kicked' : (k.event_type === 'member_banned' ? 'Banned' : (k.event_type === 'member_left' ? 'Left' : (k.event_type === 'member_unbanned' ? 'Unbanned' : (k.event_type === 'bot_kicked' ? 'BOT KICKED' : 'BOT LEFT'))));
+            var when = k.created_at ? new Date(k.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+            kh += '<div class="chat-item" style="cursor:default">' +
+              '<div class="av">' + evIcon + '</div>' +
+              '<div class="m"><div class="t">' + esc(k.user_name || k.username || ('User ' + k.user_id)) + '</div>' +
+              '<div class="s">' + evLabel + (k.chat_title ? ' · ' + esc(k.chat_title) : '') + (k.actor_name ? ' · by ' + esc(k.actor_name) : '') + '</div></div>' +
+              '<div class="r"><div class="tm">' + when + '</div></div></div>';
+          });
+        }
+        var gh = '<div style="padding:.6rem .8rem .2rem;color:var(--green);font-weight:800;font-size:.72rem;letter-spacing:.5px">🤖 BOT IN GROUPS</div>';
+        var anyActive = false;
+        allGroups.forEach(function (g) {
+          var gid = String(g.group_id);
+          var bs = botStatusMap[gid];
+          if (bs && bs.status !== 'active') return;
+          var gTitle = g.title || (bs && bs.title) || ('Group ' + g.group_id);
+          if (f && !String(gTitle).toLowerCase().includes(f)) return;
+          anyActive = true;
+          var safeTitle = String(gTitle).replace(/\\/g, '&#92;').replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+          gh += '<div class="chat-item" onclick="selectGroup(\'' + gid + '\',\'' + safeTitle + '\')">' +
+            '<div class="av">✅</div>' +
+            '<div class="m"><div class="t">' + esc(gTitle) + '</div><div class="s">Bot Active' + (bs && bs.by ? ' · added by ' + esc(bs.by) : (bs && bs.verified ? ' · verified live' : '')) + '</div></div>' +
+            '<div class="r"><div class="tm">' + (bs && bs.at ? new Date(bs.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '') + '</div></div></div>';
+        });
+        Object.keys(botStatusMap).forEach(function (gid) {
+          var bs = botStatusMap[gid];
+          if (bs.status === 'active') return;
+          var gTitle = bs.title || ('Group ' + gid);
+          var known = allGroups.filter(function (g) { return String(g.group_id) === gid; })[0];
+          if (known && known.title) gTitle = known.title;
+          if (f && !String(gTitle).toLowerCase().includes(f)) return;
+          gh += '<div class="chat-item" style="cursor:default;opacity:.8">' +
+            '<div class="av">' + (bs.status === 'kicked' ? '🚫' : '🚪') + '</div>' +
+            '<div class="m"><div class="t">' + esc(gTitle) + '</div><div class="s">Bot ' + (bs.status === 'kicked' ? 'KICKED' : 'LEFT') + (bs.by ? ' · by ' + esc(bs.by) : '') + '</div></div>' +
+            '<div class="r"><div class="tm">' + (bs.at ? new Date(bs.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '') + '</div></div></div>';
+        });
+        if (!anyActive) gh += '<div style="padding:.3rem .8rem .6rem;color:var(--muted);font-size:.75rem">No active groups verified yet — open this tab again in a few seconds</div>';
+        c.innerHTML = kh + gh;
       } else if (currentTab === 'members') {
         allMembers.forEach(function (m) {
           var name = m.first_name || m.username || 'Member';

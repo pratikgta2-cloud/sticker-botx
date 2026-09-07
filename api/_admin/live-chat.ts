@@ -827,6 +827,106 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return cachedMembersSummary || [];
   }
 
+  let cachedBotStatus: any = null;
+  let lastBotStatusTime = 0;
+  const liveBotCheckCache = new Map<string, { status: string; at: number }>();
+
+  async function verifyBotInChat(chatId: number, botId: number): Promise<boolean> {
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getChatMember`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, user_id: botId })
+      });
+      const json: any = await res.json();
+      if (json.ok && json.result?.status) {
+        return json.result.status !== "left" && json.result.status !== "kicked";
+      }
+    } catch { }
+    return true; // assume active on API error to avoid false negatives
+  }
+
+  // Bot group status: event-sourced (bot added/kicked/left) + live Telegram verification
+  async function getCachedBotStatus(db: any) {
+    const now = Date.now();
+    if (cachedBotStatus && (now - lastBotStatusTime < 15000)) return cachedBotStatus;
+    const map: any = {};
+    // 1) Event-sourced status
+    try {
+      const rows = await db`
+        SELECT DISTINCT ON (chat_id) chat_id, chat_title, event_type, actor_name, created_at
+        FROM group_events
+        WHERE event_type IN ('bot_added', 'bot_kicked', 'bot_left')
+        ORDER BY chat_id, created_at DESC
+      `;
+      (rows || []).forEach((r: any) => {
+        map[String(r.chat_id)] = {
+          status: r.event_type === "bot_added" ? "active" : (r.event_type === "bot_kicked" ? "kicked" : "left"),
+          title: r.chat_title || null,
+          by: r.actor_name || null,
+          at: r.created_at,
+          verified: false
+        };
+      });
+    } catch { }
+    // 2) Live Telegram verification for chats without fresh event data (max 15 per refresh, 10-min TTL)
+    try {
+      const botInfo = await getBotInfo();
+      if (botInfo?.id) {
+        const recentChats = await db`
+          SELECT DISTINCT cm.group_id AS chat_id, MAX(cm.created_at) AS last_active
+          FROM chat_messages cm WHERE cm.group_id < 0
+          GROUP BY cm.group_id ORDER BY last_active DESC LIMIT 40`;
+        let checked = 0;
+        for (const ch of (recentChats || [])) {
+          const gid = String(ch.chat_id);
+          const known = map[gid];
+          if (known && known.status === "kicked") continue; // stays kicked until a re-add event
+          if (known && known.status === "active" && known.at && (now - new Date(known.at).getTime() < 86400000)) continue; // event <24h old
+          const cached = liveBotCheckCache.get(gid);
+          if (cached && (now - cached.at < 600000)) {
+            map[gid] = { status: cached.status, title: known?.title || null, by: known?.by || null, at: known?.at || cached.at, verified: true };
+            continue;
+          }
+          if (checked >= 15) {
+            if (cached) map[gid] = { status: cached.status, title: known?.title || null, by: known?.by || null, at: known?.at || cached.at, verified: true };
+            continue;
+          }
+          checked++;
+          const ok = await verifyBotInChat(Number(ch.chat_id), botInfo.id);
+          liveBotCheckCache.set(gid, { status: ok ? "active" : "left", at: now });
+          map[gid] = { status: ok ? "active" : "left", title: known?.title || null, by: known?.by || null, at: known?.at || now, verified: true };
+        }
+      }
+    } catch { }
+    cachedBotStatus = map;
+    lastBotStatusTime = now;
+    return map;
+  }
+
+  let cachedKickedMembers: any = null;
+  let lastKickedMembersTime = 0;
+
+  async function getCachedKickedMembers(db: any) {
+    const now = Date.now();
+    if (cachedKickedMembers && (now - lastKickedMembersTime < 15000)) return cachedKickedMembers;
+    try {
+      const rows = await db`
+        SELECT id, chat_id, chat_title, event_type, user_id, user_name, username, actor_name, created_at
+        FROM group_events
+        WHERE event_type IN ('member_kicked', 'member_banned', 'member_left', 'member_unbanned', 'bot_kicked', 'bot_left')
+        ORDER BY created_at DESC
+        LIMIT 60
+      `;
+      if (rows) {
+        cachedKickedMembers = rows;
+        lastKickedMembersTime = now;
+        return rows;
+      }
+    } catch { }
+    return cachedKickedMembers || [];
+  }
+
   async function fetchMessagesQuery(chatId: string | null, userId: string | null, sinceId: number, limit: number) {
     const chatIdNum = chatId && !isNaN(parseInt(chatId, 10)) ? parseInt(chatId, 10) : 0;
     const userIdNum = userId && !isNaN(parseInt(userId, 10)) ? parseInt(userId, 10) : 0;
@@ -929,11 +1029,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // SUMMARY: Fetch only sidebar summaries (fast cached query)
   if (action === "summary") {
     try {
-      const [chats, members] = await Promise.all([
+      const [chats, members, botStatus, kickedMembers] = await Promise.all([
         getCachedChatsSummary(s2),
-        getCachedMembersSummary(s2)
+        getCachedMembersSummary(s2),
+        getCachedBotStatus(s2),
+        getCachedKickedMembers(s2)
       ]);
-      return res.status(200).json({ ok: true, chats, members });
+      return res.status(200).json({ ok: true, chats, members, botStatus, kickedMembers });
     } catch (err: any) {
       return res.status(500).json({ error: err.message });
     }
@@ -1003,20 +1105,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     let chatsSummary = undefined;
     let membersSummary = undefined;
+    let botStatusSummary: any = undefined;
+    let kickedMembersSummary: any = undefined;
 
     if (withSummary) {
-      const [chats, members] = await Promise.all([
+      const [chats, members, botStatus, kickedMembers] = await Promise.all([
         getCachedChatsSummary(s2),
-        getCachedMembersSummary(s2)
+        getCachedMembersSummary(s2),
+        getCachedBotStatus(s2),
+        getCachedKickedMembers(s2)
       ]);
       chatsSummary = chats;
       membersSummary = members;
+      botStatusSummary = botStatus;
+      kickedMembersSummary = kickedMembers;
     }
 
     return res.status(200).json({
       messages,
       ...(chatsSummary !== undefined ? { chats: chatsSummary } : {}),
       ...(membersSummary !== undefined ? { members: membersSummary } : {}),
+      ...(botStatusSummary !== undefined ? { botStatus: botStatusSummary } : {}),
+      ...(kickedMembersSummary !== undefined ? { kickedMembers: kickedMembersSummary } : {}),
       timestamp: Date.now()
     });
   } catch (err: any) {

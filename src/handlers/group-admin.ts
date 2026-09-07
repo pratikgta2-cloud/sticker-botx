@@ -1,5 +1,5 @@
 import { Context, InlineKeyboard } from "grammy";
-import { sql } from "../db/index.js";
+import { sql, logGroupEvent } from "../db/index.js";
 import { isOwner } from "../config.js";
 import { getLangForContext } from "../utils/i18n.js";
 import { replyEphemeral } from "../utils/ephemeral.js";
@@ -116,6 +116,7 @@ export async function banHandler(ctx: Context) {
       });
     } else {
       await ctx.banChatMember(target.userId);
+      logGroupEvent({ chatId: ctx.chat.id, chatTitle: ctx.chat.title, eventType: "member_banned", userId: target.userId, userName: target.name, username: target.username, actorName: ctx.from?.first_name || "Admin" });
       await ctx.reply(lang === "en" ? `🔨 *Banned:* ${target.name} has been removed and banned from the group!` : `🔨 *Banned:* ${target.name} ko group se nikal kar ban kar diya gaya!`, {
         parse_mode: "Markdown",
         reply_to_message_id: replyToId,
@@ -145,6 +146,7 @@ export async function unbanHandler(ctx: Context) {
 
   try {
     await ctx.unbanChatMember(target.userId, { only_if_banned: true });
+    logGroupEvent({ chatId: ctx.chat.id, chatTitle: ctx.chat.title, eventType: "member_unbanned", userId: target.userId, userName: target.name, username: target.username, actorName: ctx.from?.first_name || "Admin" });
     await ctx.reply(`✅ *Unbanned:* ${target.name} ko unban kar diya gaya!`, { parse_mode: "Markdown", reply_to_message_id: replyToId });
   } catch (err: any) {
     await ctx.reply(`❌ Unban fail: ${err.message || "Error"}`);
@@ -264,6 +266,7 @@ export async function kickHandler(ctx: Context) {
   try {
     await ctx.banChatMember(target.userId);
     await ctx.unbanChatMember(target.userId); // Immediate unban allows rejoining
+    logGroupEvent({ chatId: ctx.chat.id, chatTitle: ctx.chat.title, eventType: "member_kicked", userId: target.userId, userName: target.name, username: target.username, actorName: ctx.from?.first_name || "Admin" });
     await ctx.reply(
       lang === "en"
         ? `👢 *Kicked:* ${target.name} has been kicked from the group!`
