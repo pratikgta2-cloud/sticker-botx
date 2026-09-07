@@ -1,6 +1,6 @@
 import { Context } from "grammy";
 import { callAIRace, PROVIDERS } from "../services/ai-client.js";
-import { getGroupSettings, initGroupSettingsTable } from "../db/index.js";
+import { getGroupSettings, initGroupSettingsTable, logGroupEvent } from "../db/index.js";
 import { getWelcomeAIPrompt, getGoodbyeAIPrompt, getWelcomeBanner, WELCOME_FALLBACKS, GOODBYE_FALLBACKS, type Lang } from "../utils/i18n.js";
 
 const aiProviders = [
@@ -167,6 +167,8 @@ export async function goodbyeHandler(ctx: Context) {
   const lang: Lang = (settings?.lang === "en" ? "en" : "hi") as Lang;
   const leftMember = ctx.message.left_chat_member;
   if (!leftMember || leftMember.is_bot) return;
+
+  logGroupEvent({ chatId: ctx.chat.id, chatTitle: ctx.chat.title, eventType: "member_left", userId: leftMember.id, userName: leftMember.first_name || leftMember.username || "Someone", username: leftMember.username || null });
 
   const name = leftMember.first_name || leftMember.username || "Someone";
   const groupTitle = ctx.chat.title || "this group";

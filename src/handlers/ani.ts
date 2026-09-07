@@ -26,18 +26,22 @@ const HELP_TEXT =
   `• \`/ani sigma\` — ek word se poora edit\n` +
   `• \`/ani hearts flying + pink glow\`\n` +
   `• \`/ani ghumao ulta, speed lines, dhamaka\`\n` +
+  `• \`/ani mirror left\` — mirror animation (left/right/up/down)\n` +
+  `• \`/ani rotate360\` — poora 360° ghumao\n` +
   `• \`/ani shake with text "OP" bottom neon\`\n` +
   `• \`/ani\` — surprise animation\n\n` +
   `*Bina reply* — image bhi bot banayega:\n` +
   `• \`/ani dancing cat neon cyberpunk\`\n\n` +
   `*Styles:* ${STYLES.map((s) => `\`${s.name}\``).join(" · ")}\n\n` +
-  `*Move:* spin · zoom · shake · bounce · punch · drop · popin · slide · swing · sway · flip · float · orbit · heartbeat · vibrate · tumble\n` +
+  `*Move:* spin · rotate360 · mirror · zoom · shake · bounce · punch · drop · popin · slide · swing · sway · flip · float · orbit · heartbeat · vibrate · tumble\n` +
+  `*Mirror:* \`/ani mirror left\` · \`right\` · \`up\` · \`down\` — up/down = vertical, left/right = horizontal\n` +
   `*Warp:* jelly · squash · wave · twist · 3d · liquid · bulge · ripple\n` +
   `*Look:* rainbow · glitch · vhs · flash · neon · fire · ice · gold · duotone · chrome · shadow · invert\n` +
   `*Background:* speedlines · radialburst · halftone · gradient · starfield · confetti · spotlight · grid · shockwave · vignette · rain\n` +
   `*Effects:* screenshake · flashframes · motionblur · chromatic · impactring · scanlines · zoomlines\n` +
   `*Particles:* hearts · stars · fire · sparkles · snow · money · diamonds · crown · bubbles · petals · leaves · lightning · skulls · bones · music · tears · clouds · kiss · zzz\n\n` +
-  `_Speed:_ \`fast\` / \`slow\` / \`tez\` / \`dheere\` — banne ke baad sticker par reply karke \`/kang\` bhi kar sakte ho`;
+  `_Speed:_ \`fast\` / \`slow\` / \`tez\` / \`dheere\` — banne ke baad sticker par reply karke \`/kang\` bhi kar sakte ho\n` +
+  `_Transparent:_ no-background sticker ka background rotation/mirror ke baad bhi transparent hi rahega ✅`;
 
 /** Builds a base image from scratch when the user did not reply to any media. */
 async function generateBaseImage(prompt: string): Promise<Buffer | null> {

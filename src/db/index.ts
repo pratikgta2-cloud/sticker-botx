@@ -508,6 +508,23 @@ export async function runFullMigrations(db: any = sql) {
   `;
 
   await db`
+    CREATE TABLE IF NOT EXISTS group_events (
+      id BIGSERIAL PRIMARY KEY,
+      chat_id BIGINT,
+      chat_title TEXT,
+      event_type TEXT NOT NULL,
+      user_id BIGINT,
+      user_name TEXT,
+      username TEXT,
+      actor_name TEXT,
+      created_at TIMESTAMPTZ DEFAULT now()
+    )
+  `;
+  await db`CREATE INDEX IF NOT EXISTS idx_group_events_chat ON group_events (chat_id, created_at DESC)`.catch(() => { });
+  await db`CREATE INDEX IF NOT EXISTS idx_group_events_type ON group_events (event_type, created_at DESC)`.catch(() => { });
+
+
+  await db`
     CREATE TABLE IF NOT EXISTS bot_group_memory (
       chat_id BIGINT PRIMARY KEY,
       memory TEXT DEFAULT '',
@@ -1516,6 +1533,37 @@ export async function updateGroupMemory(chatId: number, memory: string) {
         updated_at = now()
     `;
   });
+}
+
+export type GroupEventType =
+  | "bot_added"
+  | "bot_kicked"
+  | "bot_left"
+  | "member_kicked"
+  | "member_banned"
+  | "member_left"
+  | "member_unbanned";
+
+export interface GroupEventEntry {
+  chatId: number | null;
+  chatTitle?: string | null;
+  eventType: GroupEventType;
+  userId?: number | null;
+  userName?: string | null;
+  username?: string | null;
+  actorName?: string | null;
+}
+
+// Track bot add/remove and member kick/ban events (used by admin live-chat panel)
+export async function logGroupEvent(e: GroupEventEntry) {
+  try {
+    await sql`
+      INSERT INTO group_events (chat_id, chat_title, event_type, user_id, user_name, username, actor_name)
+      VALUES (${e.chatId ?? null}, ${e.chatTitle || null}, ${e.eventType}, ${e.userId ?? null}, ${e.userName || null}, ${e.username || null}, ${e.actorName || null})
+    `;
+  } catch (err: any) {
+    console.error("[logGroupEvent] Failed:", err?.message);
+  }
 }
 
 export async function logChatMessage(

@@ -9,7 +9,7 @@ sharp.concurrency(1);
 sharp.simd(true);
 
 export const currentContextStore = new AsyncLocalStorage<Context>();
-import { initDB, getUser, setLastImage, upsertUser, saveCommandLog, getBotState, setBotState, resetDailyCounts, logBotSentMessage, getBotSentMessages, removeBotSentMessagesFromDb, getBotMessageIdsFromChatMessages, removeBotMessagesFromChatMessages, logChatMessage, getGroupSettings, setGroupSetting, pendingDbWrites, trackDbWrite } from "./db/index.js";
+import { initDB, getUser, setLastImage, upsertUser, saveCommandLog, getBotState, setBotState, resetDailyCounts, logBotSentMessage, getBotSentMessages, removeBotSentMessagesFromDb, getBotMessageIdsFromChatMessages, removeBotMessagesFromChatMessages, logChatMessage, logGroupEvent, getGroupSettings, setGroupSetting, pendingDbWrites, trackDbWrite } from "./db/index.js";
 export { pendingDbWrites, trackDbWrite };
 import { chatHistoryMiddleware } from "./services/chat-history.js";
 import { rememberMessage } from "./utils/reply-cache.js";
@@ -689,6 +689,13 @@ bot.on("my_chat_member", async (ctx) => {
       await ctx.api.sendMessage(OWNER_ID, addedMsg, { parse_mode: "HTML" }).catch((err) => {
         console.error("[my_chat_member] Failed to send added alert to owner:", err?.message);
       });
+
+      logGroupEvent({
+        chatId: groupId,
+        chatTitle: groupName,
+        eventType: "bot_added",
+        actorName: `${actionBy} ${actionByUsername}`.trim(),
+      });
     }
 
     // 2. Check if the bot was KICKED / BANNED / REMOVED from group
@@ -708,6 +715,13 @@ bot.on("my_chat_member", async (ctx) => {
 
       await ctx.api.sendMessage(OWNER_ID, kickMsg, { parse_mode: "HTML" }).catch((err) => {
         console.error("[my_chat_member] Failed to send kick/ban alert to owner:", err?.message);
+      });
+
+      logGroupEvent({
+        chatId: groupId,
+        chatTitle: groupName,
+        eventType: isBanned ? "bot_kicked" : "bot_left",
+        actorName: `${actionBy} ${actionByUsername}`.trim(),
       });
     }
 
@@ -1085,7 +1099,7 @@ bot.command("help", async (ctx) => {
     `  • <code>/gen1</code> — Convert last generated image into sticker\n` +
     `  • <code>/txt &lt;text&gt;</code> — Text sticker (random gradients, fonts & sparkles)\n` +
     `  • <code>/txts</code> or <code>/styles</code> — Catalog of 40+ typography design styles\n` +
-    `  • <code>/ani &lt;prompt&gt;</code> — Animate photo/sticker/GIF into video sticker\n` +
+    `  • <code>/ani &lt;prompt&gt;</code> — Animate photo/sticker/GIF into video sticker (mirror &amp; 360° rotate too)\n` +
     `  • <code>/anistyles</code> — Catalog of 25+ director animation presets\n` +
     `  • <code>/upscale [2x|4x|8x]</code> — ✨ AI Image Upscaler (Real-ESRGAN GPU HD)\n` +
     `  • <code>/rmbg [model]</code> — ✂️ Remove background from photo/sticker (AI)\n` +

@@ -367,6 +367,8 @@ const FEATURE_INFO: Record<string, { text: string; category: string }> = {
       `• /ani kawaii-sparkle ✨ (Pastel & sakura)\n` +
       `• /ani giga-brain 🧠 (Cyber atom orbits)\n` +
       `• /ani firework-gala 🎆 (Gold sparkles)\n\n` +
+      `🪞 Mirror: /ani mirror left · right · up · down\n` +
+      `🔄 Rotate: /ani rotate360 — poora 360° ghumao\n\n` +
       `💡 Use /anistyles to view all 25 director presets!`,
   },
   anistyles: {

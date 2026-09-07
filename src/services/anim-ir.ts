@@ -16,7 +16,8 @@
 
 export type MotionType =
   | "spin" | "zoom" | "shake" | "bounce" | "slide" | "swing" | "flip" | "float" | "pulse"
-  | "punch" | "drop" | "popin" | "sway" | "orbit" | "heartbeat" | "vibrate" | "tumble";
+  | "punch" | "drop" | "popin" | "sway" | "orbit" | "heartbeat" | "vibrate" | "tumble"
+  | "mirror" | "rotate360";
 
 export type DeformType =
   | "none" | "squash" | "jelly" | "wave" | "twist" | "tilt3d" | "liquid" | "bulge" | "ripple"
@@ -53,7 +54,7 @@ export type Direction = "cw" | "ccw" | "left" | "right" | "up" | "down";
 
 export type LoopMode = "loop" | "pingpong";
 
-export const MOTION_TYPES: MotionType[] = ["spin", "zoom", "shake", "bounce", "slide", "swing", "flip", "float", "pulse", "punch", "drop", "popin", "sway", "orbit", "heartbeat", "vibrate", "tumble"];
+export const MOTION_TYPES: MotionType[] = ["spin", "zoom", "shake", "bounce", "slide", "swing", "flip", "float", "pulse", "punch", "drop", "popin", "sway", "orbit", "heartbeat", "vibrate", "tumble", "mirror", "rotate360"];
 export const DEFORM_TYPES: DeformType[] = ["none", "squash", "jelly", "wave", "twist", "tilt3d", "liquid", "bulge", "ripple", "melt", "squeeze"];
 export const COLOR_TYPES: ColorType[] = ["none", "rainbow", "flash", "tint", "glitch", "neon", "fire", "ice", "gold", "invert", "duotone", "chrome", "shadow", "vhs"];
 export const BACKGROUND_TYPES: BackgroundType[] = ["none", "speedlines", "radialburst", "halftone", "gradientsweep", "starfield", "confetti", "spotlight", "grid", "shockwave", "vignettepulse", "rain", "matrix", "cybergrid", "swirlvortex"];
@@ -227,7 +228,11 @@ export function closeLoop(keys: Keyframe[]): Keyframe[] {
 
   // Force the final key to match the first for every property the first defines.
   for (const prop of PROPS) {
-    if (typeof first[prop] === "number") last[prop] = first[prop];
+    if (typeof first[prop] !== "number") continue;
+    // A rotation ending an exact multiple of 360° away is already seamless —
+    // keep it so continuous spins (spin / rotate360) don't collapse to zero.
+    if (prop === "rot" && typeof last.rot === "number" && typeof first.rot === "number" && (last.rot - first.rot) % 360 === 0) continue;
+    last[prop] = first[prop];
   }
   return sorted;
 }
