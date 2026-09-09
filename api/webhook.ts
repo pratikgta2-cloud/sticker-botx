@@ -1,4 +1,5 @@
 import { VercelRequest, VercelResponse } from "@vercel/node";
+import { waitUntil } from "@vercel/functions";
 import { bot, pendingDbWrites } from "../src/bot.js";
 import { initDB, sql } from "../src/db/index.js";
 import { BOT_TOKEN } from "../src/config.js";
@@ -123,7 +124,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const start = Date.now();
 
-  // Deduplicate updates — in-memory check first (instant), then fire-and-forget DB insert
+  // Deduplicate updates — in-memory check first (instant), DB check in background
   const updateId = req.body?.update_id;
   if (updateId) {
     // Fast in-memory check for rapid retries within same instance
@@ -131,66 +132,78 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       console.log(`[WEBHOOK] In-memory duplicate ignored: ${updateId}`);
       return res.status(200).send("OK");
     }
-
-    // Fire-and-forget DB dedup insert — don't block the request waiting for DB
-    sql`
-      INSERT INTO processed_updates (update_id)
-      VALUES (${updateId})
-      ON CONFLICT (update_id) DO NOTHING
-    `.catch(() => {});
   }
 
-  const isColdStart = Date.now() - coldStartTime < 10_000;
-  const updateType = req.body?.message ? `msg: ${(req.body.message.text || "").slice(0, 50)}` 
-    : req.body?.callback_query ? `cb: ${(req.body.callback_query.data || "").slice(0, 50)}`
-    : Object.keys(req.body || {}).join(",");
-  console.log(`[WEBHOOK] Processing update${isColdStart ? " (COLD START)" : ""}: ${updateType}`);
+  const update = req.body;
 
-  try {
-    // ═══════════════════════════════════════
-    //  MULTI-COMMAND SUPPORT
-    //  If a single message contains multiple /commands,
-    //  split and process each command in parallel
-    // ═══════════════════════════════════════
-    const messageText = req.body?.message?.text || "";
-    const commands = splitMultiCommands(messageText);
+  // ═══════════════════════════════════════
+  //  INSTANT RESPONSE — reply to Telegram immediately (200 OK),
+  //  then process the update in the background via waitUntil().
+  //  This is the Vercel-recommended pattern: Telegram never waits on
+  //  image generation / AI calls / DB writes, so webhook latency drops
+  //  from seconds to milliseconds and Telegram retries stop entirely.
+  // ═══════════════════════════════════════
+  res.status(200).send("OK");
 
-    if (commands.length > 1) {
-      console.log(`[WEBHOOK] Multi-command detected: ${commands.length} commands → ${commands.map(c => c.slice(0, 30)).join(" | ")}`);
-      
-      // Process all commands in parallel
-      const promises = commands.map((cmdText, index) => {
-        const syntheticUpdate = JSON.parse(JSON.stringify(req.body));
-        syntheticUpdate.message.text = cmdText;
-        syntheticUpdate.update_id = updateId + index;
-        if (index > 0) checkInMemoryDedup(syntheticUpdate.update_id);
-        return bot.handleUpdate(syntheticUpdate).catch((err: any) => {
-          console.error(`[WEBHOOK] Multi-cmd error (${cmdText.slice(0, 30)}):`, err?.message || err);
+  waitUntil((async () => {
+    try {
+      // Fire-and-forget DB dedup insert
+      if (updateId) {
+        sql`
+          INSERT INTO processed_updates (update_id)
+          VALUES (${updateId})
+          ON CONFLICT (update_id) DO NOTHING
+        `.catch(() => {});
+      }
+
+      const isColdStart = Date.now() - coldStartTime < 10_000;
+      const updateType = update?.message ? `msg: ${(update.message.text || "").slice(0, 50)}`
+        : update?.callback_query ? `cb: ${(update.callback_query.data || "").slice(0, 50)}`
+        : Object.keys(update || {}).join(",");
+      console.log(`[WEBHOOK] Processing update${isColdStart ? " (COLD START)" : ""}: ${updateType}`);
+
+      // ═══════════════════════════════════════
+      //  MULTI-COMMAND SUPPORT
+      //  If a single message contains multiple /commands,
+      //  split and process each command in parallel
+      // ═══════════════════════════════════════
+      const messageText = update?.message?.text || "";
+      const commands = splitMultiCommands(messageText);
+
+      if (commands.length > 1) {
+        console.log(`[WEBHOOK] Multi-command detected: ${commands.length} commands → ${commands.map(c => c.slice(0, 30)).join(" | ")}`);
+
+        // Process all commands in parallel
+        const promises = commands.map((cmdText, index) => {
+          const syntheticUpdate = JSON.parse(JSON.stringify(update));
+          syntheticUpdate.message.text = cmdText;
+          syntheticUpdate.update_id = updateId + index;
+          if (index > 0) checkInMemoryDedup(syntheticUpdate.update_id);
+          return bot.handleUpdate(syntheticUpdate).catch((err: any) => {
+            console.error(`[WEBHOOK] Multi-cmd error (${cmdText.slice(0, 30)}):`, err?.message || err);
+          });
         });
-      });
 
-      await Promise.allSettled(promises);
-    } else {
-      // Single command / callback — normal immediate processing with full CPU priority
-      await bot.handleUpdate(req.body);
-    }
+        await Promise.allSettled(promises);
+      } else {
+        // Single command / callback — normal processing
+        await bot.handleUpdate(update);
+      }
 
-    // Ensure pending DB writes (e.g. logChatMessage) are committed before closing response
-    // Remote Postgres/Neon takes 60-200ms; waiting up to 1500ms prevents container freezing mid-write
-    if (pendingDbWrites.size > 0) {
-      await Promise.race([
-        Promise.allSettled(Array.from(pendingDbWrites)),
-        new Promise((resolve) => setTimeout(resolve, 1500))
-      ]);
-    }
+      // Flush pending DB writes (e.g. logChatMessage). We're already in the
+      // background, so give them up to 5s to commit instead of blocking the
+      // response for 1.5s on every request.
+      if (pendingDbWrites.size > 0) {
+        await Promise.race([
+          Promise.allSettled(Array.from(pendingDbWrites)),
+          new Promise((resolve) => setTimeout(resolve, 5000))
+        ]);
+      }
 
-    console.log(`[WEBHOOK] OK (${Date.now() - start}ms)`);
-  } catch (err) {
-    console.error(`[WEBHOOK] Error (${Date.now() - start}ms):`, err instanceof Error ? err.message : err);
-    if (err instanceof Error && err.stack) console.error(err.stack);
-  } finally {
-    if (!res.writableEnded) {
-      res.status(200).send("OK");
+      console.log(`[WEBHOOK] OK (${Date.now() - start}ms)`);
+    } catch (err) {
+      console.error(`[WEBHOOK] Error (${Date.now() - start}ms):`, err instanceof Error ? err.message : err);
+      if (err instanceof Error && err.stack) console.error(err.stack);
     }
-  }
+  })());
 }
