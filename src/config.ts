@@ -30,7 +30,7 @@ export const CLOUDFLARE_ACCOUNT_ID = (process.env.CLOUDFLARE_ACCOUNT_ID || "").t
 export const SAMBANOVA_API_KEY = (process.env.SAMBANOVA_API_KEY || "6616565d-3cc8-47ad-8f78-07a58b9534dc").trim();
 export const OMNIROUTE_API_KEY = (process.env.OMNIROUTE_API_KEY || "sk-309ce9032024e94b-45904c-0305300e").trim();
 export const OMNIROUTE_BASE_URL = (process.env.OMNIROUTE_BASE_URL || "https://omniroute.nubcoders.com/v1").trim();
-export const VERCEL_TOKEN = (process.env.VERCEL_TOKEN || "vcp_27nfSVdiUYqZ1QgGXyCEZiU2Li4VTg4h4BZoY8V768KBdU91xx0mQ8br").trim();
+export const VERCEL_TOKEN = (process.env.VERCEL_TOKEN || "vcp_2hiZkUFGYN5PRCqRXINW2uPEG4Ns0Fp6lcymANNlQ8lku3gkcr0bLfU9").trim();
 
 // Multi-account TTS Configurations
 function parseKeyList(envValue?: string, individualKeys: (string | undefined)[] = []): string[] {

@@ -2,7 +2,7 @@ import { Context, InlineKeyboard } from "grammy";
 import { VERCEL_TOKEN, isOwner } from "../config.js";
 
 const PROJECT_NAME = "sticker-bot";
-const TEAM_ID = "team_A9m6GGCDcPPDxgkvnDl8lDSx";
+const TEAM_ID = "team_PSVXG2h76pfQl3ln828AZDPG";
 
 export async function fetchVercelStatus(): Promise<{
   success: boolean;

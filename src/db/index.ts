@@ -4,10 +4,13 @@ import { isGameText } from "../utils/game-filter.js";
 
 export const sql = postgres(DATABASE_URL, {
   ssl: "require",
-  max: 10,
+  // Serverless: each lambda instance holds its OWN pool. 10 conns per instance
+  // exhausts Neon's connection limit and slows every query down. Keep it small.
+  max: 3,
   idle_timeout: 20,
   connect_timeout: 5,
   prepare: false,
+  max_lifetime: 60 * 5,
 });
 
 // Pending fire-and-forget DB writes the webhook must await before returning,
