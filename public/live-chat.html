@@ -1201,8 +1201,12 @@
           <button class="reply-cancel-btn" onclick="cancelReply()">✕</button>
         </div>
 
-        <!-- Quick AI Chips -->
+        <!-- Quick AI Chips & Command Mode -->
         <div class="quick-chips-row">
+          <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.72rem; font-weight:800; color:var(--cyan); background:rgba(6,247,210,0.1); border:1px solid rgba(6,247,210,0.3); padding:3px 8px; border-radius:6px; cursor:pointer; user-select:none; margin-right:4px;" title="Checked: Executes as Command/AI and outputs to GC. Unchecked: Sends raw text message from bot.">
+            <input type="checkbox" id="mode-command-toggle" checked style="accent-color:var(--cyan); cursor:pointer">
+            <span>⚡ Exec Output to GC</span>
+          </label>
           <button class="chip-btn" onclick="insertPrompt('paw isko roast kar')">🔥 Savage Roast</button>
           <button class="chip-btn" onclick="insertPrompt('paw ek killer pickup line sunao')">💘 Rizz</button>
           <button class="chip-btn" onclick="insertPrompt('gc me badmash kaun hai sab ka naam btao')">👑 Top Badmash</button>
@@ -1324,6 +1328,8 @@
     var replyMsgId = null;
     var replyWho = '';
     var replySnippet = '';
+    var replyUserId = null;
+    var replyUsername = '';
     var knownMsgIds = new Set();
     var allRenderedMsgs = [];
     var dingAudio = new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/O9cScIHoXN8s1vHwsdg8zzynAUCh2BzfDKbxsKG4LK78duGwkegsrvxW8bCR2Byu7FbxwJH4HK78VuHAkfgcruxW4cCR+Byu/FbhsJHYLK78duGwkegsrvxW8cCR2Byu/FbxwJ');
@@ -1697,7 +1703,7 @@
               '<div>' + msgText + '</div>' +
               mediaHtml +
               '<div class="msg-actions">' +
-                '<button class="act-btn" title="Reply" onclick="setReplyTarget(' + (m.telegram_msg_id || m.id) + ', \'' + safeSender + '\', \'' + safeSnippet + '\')">↩️</button>' +
+                '<button class="act-btn" title="Reply" onclick="setReplyTarget(' + (m.telegram_msg_id || m.id) + ', \'' + safeSender + '\', \'' + safeSnippet + '\', ' + (m.user_id || 0) + ', \'' + (m.username || '').replace(/'/g, "\\'") + '\')">↩️</button>' +
                 '<button class="act-btn" title="Fire" onclick="sendReaction(' + m.group_id + ', ' + (m.telegram_msg_id || m.id) + ', \'🔥\')">🔥</button>' +
                 '<button class="act-btn" title="Laugh" onclick="sendReaction(' + m.group_id + ', ' + (m.telegram_msg_id || m.id) + ', \'😂\')">😂</button>' +
                 '<button class="act-btn" title="Heart" onclick="sendReaction(' + m.group_id + ', ' + (m.telegram_msg_id || m.id) + ', \'❤️\')">❤️</button>' +
@@ -1765,10 +1771,12 @@
     }
 
     // Reply Handling
-    function setReplyTarget(msgId, who, text) {
+    function setReplyTarget(msgId, who, text, userId, username) {
       replyMsgId = msgId;
       replyWho = who;
       replySnippet = text;
+      replyUserId = userId || null;
+      replyUsername = username || '';
 
       var b = document.getElementById('reply-banner');
       var w = document.getElementById('reply-who');
@@ -1786,6 +1794,8 @@
       replyMsgId = null;
       replyWho = '';
       replySnippet = '';
+      replyUserId = null;
+      replyUsername = '';
       var b = document.getElementById('reply-banner');
       if (b) b.style.display = 'none';
     }
@@ -1825,14 +1835,21 @@
       var btn = document.getElementById('btn-send');
       if (btn) { btn.disabled = true; btn.textContent = '...'; }
 
+      var isCmdToggle = document.getElementById('mode-command-toggle');
+      var isCommandMode = isCmdToggle ? isCmdToggle.checked : (text.startsWith('/') || /^(?:paw\s?paw|kitten|bot\b|mira\b)/i.test(text.trim()));
+
       var payload = {
         action: 'send',
         chatId: target,
-        text: text
+        text: text,
+        isCommand: isCommandMode
       };
       if (replyMsgId) {
         payload.replyToMsgId = replyMsgId;
         payload.replyToText = replySnippet;
+        payload.replyToUserId = replyUserId;
+        payload.replyToUserName = replyWho;
+        payload.replyToUsername = replyUsername;
       }
 
       fetch('/api/admin?endpoint=live-chat&key=' + encodeURIComponent(KEY), {
@@ -1846,13 +1863,17 @@
         if (d.success) {
           inp.value = '';
           cancelReply();
-          if (d.message) {
+          if (d.commandExecuted) {
+            toast('⚡ Command executed! Output sent to GC');
+            setTimeout(function () { fetchLiveStream(true); }, 1500);
+          } else if (d.message) {
             renderIncomingMessages([d.message], false);
             scrollToBottom(true);
+            toast('Message dispatched as Bot ⚡');
           } else {
             fetchLiveStream(true);
+            toast('Message dispatched ⚡');
           }
-          toast('Message dispatched as Bot ⚡');
         } else {
           alert(d.error || 'Failed to dispatch message');
         }

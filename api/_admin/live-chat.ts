@@ -1,5 +1,5 @@
 import { VercelRequest, VercelResponse } from "@vercel/node";
-import { sql, initDB, logChatMessage, getSql2, initMemoryAndGenreTables, getAllReadDbs, writeAll } from "../../src/db/index.js";
+import { sql, initDB, logChatMessage, getSql2, initMemoryAndGenreTables, getAllReadDbs, writeAll, pendingDbWrites } from "../../src/db/index.js";
 import { BOT_TOKEN } from "../../src/config.js";
 import { bot } from "../../src/bot.js";
 import { InputFile } from "grammy";
@@ -536,9 +536,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const botUsername = botInfo?.username || "PawPawKitten_bot";
       const botName = botInfo?.first_name || "Bot";
 
-      // If text is a bot command starting with /, execute via bot command pipeline
-      if (!mediaType && !mediaBase64 && !mediaUrl && text.startsWith("/")) {
+      // If text is a bot command or AI prompt, execute via bot command pipeline
+      const isCmd = Boolean(body.isCommand) || text.startsWith("/") || /^(?:paw\s?paw|kitten|bot\b|mira\b)/i.test(text.trim());
+      if (!mediaType && !mediaBase64 && !mediaUrl && isCmd) {
         try {
+          const entities: any[] = [];
+          if (text.startsWith("/")) {
+            const cmdMatch = text.match(/^\/([a-zA-Z0-9_]+)(?:@\w+)?/);
+            if (cmdMatch) {
+              entities.push({
+                type: "bot_command",
+                offset: 0,
+                length: cmdMatch[0].length
+              });
+            }
+          }
+
           const syntheticUpdate: any = {
             update_id: Math.floor(Date.now() % 2147483647),
             message: {
@@ -546,7 +559,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               from: {
                 id: 8703900525,
                 is_bot: false,
-                first_name: "Admin",
+                first_name: "Pratik",
                 username: "Pratik8901"
               },
               chat: {
@@ -555,7 +568,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 title: "Chat"
               },
               date: Math.floor(Date.now() / 1000),
-              text: text
+              text: text,
+              entities: entities.length > 0 ? entities : undefined
             }
           };
 
@@ -578,6 +592,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           }
 
           await bot.handleUpdate(syntheticUpdate);
+          if (pendingDbWrites.size > 0) {
+            await Promise.race([
+              Promise.allSettled(Array.from(pendingDbWrites)),
+              new Promise((resolve) => setTimeout(resolve, 3000))
+            ]);
+          }
           return res.status(200).json({ success: true, commandExecuted: true, text });
         } catch (cmdErr: any) {
           console.error("[LIVE-CHAT-CMD-ERR]", cmdErr);
