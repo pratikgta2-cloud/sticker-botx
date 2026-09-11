@@ -329,6 +329,8 @@ export async function runFullMigrations(db: any = sql) {
       set_at TIMESTAMPTZ DEFAULT now()
     )
   `;
+  await db`ALTER TABLE afk_status ADD COLUMN IF NOT EXISTS media_file_id TEXT`.catch(() => {});
+  await db`ALTER TABLE afk_status ADD COLUMN IF NOT EXISTS media_type TEXT`.catch(() => {});
 
   await db`
     CREATE TABLE IF NOT EXISTS bot_state (
@@ -1393,14 +1395,29 @@ export async function markBroadcastLogDeleted(id: number, errorReason?: string |
 }
 
 // ── AFK (global across all groups) ──
+export interface AfkRecord {
+  telegram_id: number | string;
+  reason: string;
+  set_at: Date | string;
+  media_file_id?: string | null;
+  media_type?: "sticker" | "photo" | "animation" | string | null;
+}
 
-export async function setAfk(telegramId: number, _chatId: number, reason: string) {
+export async function setAfk(
+  telegramId: number,
+  _chatId: number,
+  reason: string,
+  mediaFileId?: string | null,
+  mediaType?: string | null
+) {
   await sql`
-    INSERT INTO afk_status (telegram_id, reason, set_at)
-    VALUES (${telegramId}, ${reason}, now())
+    INSERT INTO afk_status (telegram_id, reason, set_at, media_file_id, media_type)
+    VALUES (${telegramId}, ${reason}, now(), ${mediaFileId || null}, ${mediaType || null})
     ON CONFLICT (telegram_id) DO UPDATE SET
       reason = ${reason},
-      set_at = now()
+      set_at = now(),
+      media_file_id = ${mediaFileId || null},
+      media_type = ${mediaType || null}
   `;
 }
 
@@ -1410,20 +1427,21 @@ export async function removeAfk(telegramId: number, _chatId: number) {
   `;
 }
 
-export async function getAfk(telegramId: number, _chatId: number) {
+export async function getAfk(telegramId: number, _chatId: number): Promise<AfkRecord | null> {
   const [row] = await sql`
-    SELECT telegram_id, reason, set_at 
+    SELECT telegram_id, reason, set_at, media_file_id, media_type 
     FROM afk_status 
     WHERE telegram_id = ${telegramId}
   `;
-  return row || null;
+  return (row as AfkRecord) || null;
 }
 
-export async function getAllAfk() {
-  return await sql`
-    SELECT telegram_id, reason, set_at 
+export async function getAllAfk(): Promise<AfkRecord[]> {
+  const rows = await sql`
+    SELECT telegram_id, reason, set_at, media_file_id, media_type 
     FROM afk_status
   `;
+  return (rows as unknown as AfkRecord[]) || [];
 }
 
 let botStateCache: { value: boolean; timestamp: number } = { value: true, timestamp: Date.now() };

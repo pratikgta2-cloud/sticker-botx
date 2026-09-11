@@ -1,25 +1,92 @@
 import { Context } from "grammy";
-import { setAfk, removeAfk, getAfk, getAllAfk, getUser } from "../db/index.js";
+import { setAfk, removeAfk, getAfk, getAllAfk, getUser, AfkRecord } from "../db/index.js";
 import { getLangForContext } from "../utils/i18n.js";
 
 export async function afkHandler(ctx: Context) {
-  const text = ctx.message?.text?.trim();
-  if (!text || !ctx.from || !ctx.chat) return;
+  const text = ctx.message?.text?.trim() || ctx.message?.caption?.trim();
+  if (!ctx.from || !ctx.chat) return;
 
   const lang = await getLangForContext(ctx);
-  const reason = text.split(/\s+/).slice(1).join(" ") || (lang === "en" ? "No reason" : "No reason");
+  const rawReason = text ? text.split(/\s+/).slice(1).join(" ").trim() : "";
+  const reason = rawReason || (lang === "en" ? "Busy / Stepped away 💤" : "Kuch kaam se busy hoon 💤");
   const now = new Date();
 
-  await setAfk(ctx.from.id, ctx.chat.id, reason);
+  // Extract sticker / photo / animation from replied message or direct message
+  const repliedSticker = ctx.message?.reply_to_message?.sticker;
+  const repliedPhoto = ctx.message?.reply_to_message?.photo;
+  const repliedAnimation = ctx.message?.reply_to_message?.animation;
+
+  let mediaFileId: string | null = null;
+  let mediaType: "sticker" | "photo" | "animation" | null = null;
+
+  if (repliedSticker) {
+    mediaFileId = repliedSticker.file_id;
+    mediaType = "sticker";
+  } else if (repliedAnimation) {
+    mediaFileId = repliedAnimation.file_id;
+    mediaType = "animation";
+  } else if (repliedPhoto && repliedPhoto.length > 0) {
+    mediaFileId = repliedPhoto[repliedPhoto.length - 1].file_id;
+    mediaType = "photo";
+  } else if (ctx.message?.sticker) {
+    mediaFileId = ctx.message.sticker.file_id;
+    mediaType = "sticker";
+  } else if (ctx.message?.animation) {
+    mediaFileId = ctx.message.animation.file_id;
+    mediaType = "animation";
+  } else if (ctx.message?.photo && ctx.message.photo.length > 0) {
+    mediaFileId = ctx.message.photo[ctx.message.photo.length - 1].file_id;
+    mediaType = "photo";
+  }
+
+  await setAfk(ctx.from.id, ctx.chat.id, reason, mediaFileId, mediaType);
 
   const name = ctx.from.first_name || "User";
-  const line = "━".repeat(15);
-  const title = lang === "en" ? `🚶 *${name}* is now AFK!` : `🚶 *${name}* AFK ho gaya!`;
+  const timeStr = formatTime(now);
 
-  await ctx.reply(
-    `${title}\n${line}\n📝 Reason: ${reason}\n⏱️ Since: ${formatTime(now)}`,
-    { parse_mode: "Markdown" }
-  );
+  const cardText =
+    `🚶‍♂️ <b>${name} is now AFK!</b>\n` +
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+    `┌─ <b>STATUS:</b> 🔴 <i>Away From Keyboard</i>\n` +
+    `├─ 📝 <b>Reason:</b> ${reason}\n` +
+    `├─ ⏰ <b>Since:</b> ${timeStr}\n` +
+    `└─ 🔕 <b>Mode:</b> Do Not Disturb Active\n\n` +
+    `<i>💡 Tag karoge toh bot notify karega!</i>`;
+
+  const replyTargetId = ctx.message?.message_id;
+
+  if (mediaFileId && mediaType === "sticker") {
+    try {
+      await ctx.replyWithSticker(mediaFileId, {
+        reply_parameters: replyTargetId ? { message_id: replyTargetId } : undefined,
+      });
+      await ctx.reply(cardText, { parse_mode: "HTML" });
+      return;
+    } catch {}
+  } else if (mediaFileId && mediaType === "photo") {
+    try {
+      await ctx.replyWithPhoto(mediaFileId, {
+        caption: cardText,
+        parse_mode: "HTML",
+        reply_parameters: replyTargetId ? { message_id: replyTargetId } : undefined,
+      });
+      return;
+    } catch {}
+  } else if (mediaFileId && mediaType === "animation") {
+    try {
+      await ctx.replyWithAnimation(mediaFileId, {
+        caption: cardText,
+        parse_mode: "HTML",
+        reply_parameters: replyTargetId ? { message_id: replyTargetId } : undefined,
+      });
+      return;
+    } catch {}
+  }
+
+  await ctx.reply(cardText, {
+    parse_mode: "HTML",
+    reply_parameters: replyTargetId ? { message_id: replyTargetId } : undefined,
+  });
 }
 
 function formatTime(date: Date): string {
@@ -35,21 +102,33 @@ export async function handleAfkReturn(ctx: Context) {
   if (!isGroup) return;
   if (!ctx.message?.text && !ctx.message?.sticker && !ctx.message?.photo && !ctx.message?.video) return;
 
+  // Don't trigger return if user is executing /afk command
+  if (ctx.message.text?.startsWith("/afk")) return;
+
   const existing = await getAfk(ctx.from.id, ctx.chat.id);
   if (!existing) return;
 
+  // Avoid immediate return if set within 5 seconds
+  const diffMs = Date.now() - new Date(existing.set_at).getTime();
+  if (diffMs < 5000) return;
+
   await removeAfk(ctx.from.id, ctx.chat.id);
 
-  const lang = await getLangForContext(ctx);
   const name = ctx.from.first_name || "User";
-  const duration = formatDuration(existing.set_at);
-  const line = "━".repeat(15);
-  const title = lang === "en" ? `👋 *${name}* is back from AFK!` : `👋 *${name}* AFK se wapas aa gaya!`;
+  const duration = formatDuration(new Date(existing.set_at));
 
-  await ctx.reply(
-    `${title}\n${line}\n⏱️ Duration: ${duration}\n📝 Reason: ${existing.reason}`,
-    { parse_mode: "Markdown" }
-  );
+  const returnCard =
+    `👋 <b>Welcome back, ${name}!</b>\n` +
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+    `┌─ <b>STATUS:</b> 🟢 <i>Online & Active</i>\n` +
+    `├─ ⏱️ <b>AFK Duration:</b> ${duration}\n` +
+    `├─ 📝 <b>Reason Was:</b> ${existing.reason}\n` +
+    `└─ ✨ <i>AFK status removed automatically!</i>`;
+
+  await ctx.reply(returnCard, {
+    parse_mode: "HTML",
+    reply_parameters: { message_id: ctx.message.message_id },
+  });
 }
 
 export async function handleAfkMention(ctx: Context) {
@@ -64,7 +143,7 @@ export async function handleAfkMention(ctx: Context) {
   const allAfk = await getAllAfk();
   if (allAfk.length === 0) return;
 
-  let mentionedAfkUser: typeof allAfk[0] | undefined;
+  let mentionedAfkUser: AfkRecord | undefined;
 
   for (const afk of allAfk) {
     if (Number(afk.telegram_id) === ctx.from.id) continue;
@@ -89,18 +168,53 @@ export async function handleAfkMention(ctx: Context) {
 
   if (!mentionedAfkUser) return;
 
-  const lang = await getLangForContext(ctx);
   const userInfo = await getUser(Number(mentionedAfkUser.telegram_id));
   const displayName = userInfo?.first_name || `User ${mentionedAfkUser.telegram_id}`;
-  const duration = formatDuration(mentionedAfkUser.set_at);
+  const duration = formatDuration(new Date(mentionedAfkUser.set_at));
+  const timeStr = formatTime(new Date(mentionedAfkUser.set_at));
 
-  const line = "━".repeat(15);
-  const title = lang === "en" ? `⏳ *${displayName}* is currently AFK!` : `⏳ *${displayName}* AFK hai!`;
+  const alertCard =
+    `⏳ <b>${displayName} is currently AFK!</b>\n` +
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+    `┌─ <b>STATUS:</b> 🔴 <i>Away From Keyboard</i>\n` +
+    `├─ 📝 <b>Reason:</b> ${mentionedAfkUser.reason}\n` +
+    `├─ ⏱️ <b>Away Since:</b> ${duration} ago (${timeStr})\n` +
+    `└─ 🔕 <i>Please do not spam mentions!</i>`;
 
-  await ctx.reply(
-    `${title}\n${line}\n⏱️ Duration: ${duration}\n📝 Reason: ${mentionedAfkUser.reason}`,
-    { parse_mode: "Markdown" }
-  );
+  const targetMsgId = ctx.message.message_id;
+
+  if (mentionedAfkUser.media_file_id && mentionedAfkUser.media_type === "sticker") {
+    try {
+      await ctx.replyWithSticker(mentionedAfkUser.media_file_id, {
+        reply_parameters: { message_id: targetMsgId },
+      });
+      await ctx.reply(alertCard, { parse_mode: "HTML" });
+      return;
+    } catch {}
+  } else if (mentionedAfkUser.media_file_id && mentionedAfkUser.media_type === "photo") {
+    try {
+      await ctx.replyWithPhoto(mentionedAfkUser.media_file_id, {
+        caption: alertCard,
+        parse_mode: "HTML",
+        reply_parameters: { message_id: targetMsgId },
+      });
+      return;
+    } catch {}
+  } else if (mentionedAfkUser.media_file_id && mentionedAfkUser.media_type === "animation") {
+    try {
+      await ctx.replyWithAnimation(mentionedAfkUser.media_file_id, {
+        caption: alertCard,
+        parse_mode: "HTML",
+        reply_parameters: { message_id: targetMsgId },
+      });
+      return;
+    } catch {}
+  }
+
+  await ctx.reply(alertCard, {
+    parse_mode: "HTML",
+    reply_parameters: { message_id: targetMsgId },
+  });
 }
 
 function formatDuration(date: Date): string {
