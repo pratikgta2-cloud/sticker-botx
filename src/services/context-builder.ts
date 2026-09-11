@@ -1,5 +1,10 @@
 import { getGroupSettings } from "../db/index.js";
-import { getGroupMemoriesForPrompt, getUserMemoriesForPrompt } from "./memory-engine.js";
+import {
+  getGroupMemoriesForPrompt,
+  getUserMemoriesForPrompt,
+  getUserMemoriesByUsername,
+  getGroupDossierForPrompt
+} from "./memory-engine.js";
 import { getActiveChatMode } from "./mode-engine.js";
 import { selectGenre } from "./genre-selector.js";
 import { getAILanguageInstruction, type Lang } from "../utils/i18n.js";
@@ -27,12 +32,13 @@ export async function assembleContext(
   let selectedGenreId: string | undefined;
 
   try {
-    // Parallel fetch settings, active mode, group memories, and user memories
-    const [settings, activeMode, groupMemories, userMemories] = await Promise.all([
+    // Parallel fetch settings, active mode, group memories, user memories, and group activity dossier
+    const [settings, activeMode, groupMemories, userMemories, groupDossier] = await Promise.all([
       getGroupSettings(chatId),
       getActiveChatMode(chatId),
       getGroupMemoriesForPrompt(chatId, 8),
       targetUserId ? getUserMemoriesForPrompt(chatId, targetUserId, 5) : Promise.resolve([]),
+      getGroupDossierForPrompt(chatId),
     ]);
 
     const isGenreModeOn = settings ? settings.genre_mode !== false : true;
@@ -49,14 +55,33 @@ export async function assembleContext(
 4. STRICT NO-ASTERISKS RULE: NEVER write roleplay actions or stage directions enclosed in asterisks (do NOT write *smiles*, *laughs*, *sighs*, *purrs*, *action*). Speak directly in clean dialogue text.
 5. CONTEXT CONTINUITY: Follow the conversation thread naturally without reciting or summarizing old chat logs.\n`;
 
-    // 3. Learned Group Knowledge & Culture
+    // 3. Live Group Activity & Leaderboard
+    if (groupDossier && groupDossier.activeChatters.length > 0) {
+      const chatterList = groupDossier.activeChatters
+        .map(c => `${c.name}${c.username ? ` (@${c.username})` : ""}: ${c.messageCount} msgs`)
+        .join(", ");
+      contextBlock += `\n[LIVE GROUP STATS & ACTIVITY (LAST 24H)]:\n- Total group messages today: ${groupDossier.totalToday}\n- Top active chatters: ${chatterList}\n`;
+    }
+
+    // 4. Learned Group Knowledge & Culture
     if (groupMemories.length > 0) {
       contextBlock += `\n[GROUP MEMORY & INSIDE JOKES (THIS GROUP ONLY)]:\n- ${groupMemories.join("\n- ")}\n`;
     }
 
-    // 4. Learned User Traits & Preferences
+    // 5. Learned Target User Traits & Preferences
     if (userMemories.length > 0) {
-      contextBlock += `\n[TARGET USER PROFILE & HABITS (THIS GROUP ONLY)]:\n- ${userMemories.join("\n- ")}\n`;
+      contextBlock += `\n[CURRENT SPEAKER PROFILE (THIS GROUP ONLY)]:\n- ${userMemories.join("\n- ")}\n`;
+    }
+
+    // 6. Mentioned User Dossier (if user asks about someone with @username)
+    if (userMessage) {
+      const mentionMatch = userMessage.match(/@([a-zA-Z0-9_]{3,32})/);
+      if (mentionMatch) {
+        const mentionedUser = await getUserMemoriesByUsername(chatId, mentionMatch[1], 5);
+        if (mentionedUser && mentionedUser.memories.length > 0) {
+          contextBlock += `\n[DOSSIER FOR MENTIONED USER @${mentionedUser.username} (${mentionedUser.firstName || "Member"})]:\n- ${mentionedUser.memories.join("\n- ")}\n`;
+        }
+      }
     }
 
     // 5. Strict Group Boundary & Memory Isolation
