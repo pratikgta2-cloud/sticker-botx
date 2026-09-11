@@ -12,11 +12,10 @@ import {
 import { callAIRace, PROVIDERS } from "../services/ai-client.js";
 
 const aiProviders = [
-  PROVIDERS.cerebras("llama-3.3-70b"),
-  PROVIDERS.groq("llama-3.1-8b-instant"),
-  PROVIDERS.gemini("gemini-2.0-flash"),
-  PROVIDERS.cloudflare(),
-  PROVIDERS.mistral("mistral-small-latest"),
+  PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.groq("openai/gpt-oss-20b"),
+  PROVIDERS.mistral("open-mistral-nemo"),
+  PROVIDERS.gemini("gemini-2.5-flash"),
 ];
 
 let tableReady = false;

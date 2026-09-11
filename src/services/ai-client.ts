@@ -78,7 +78,13 @@ export const VISION_PROVIDERS: AIProvider[] = [
 
 export type ChatMessage = { role: string; content: string | any[] };
 
-const REQUEST_TIMEOUT_MS = 4500;
+const REQUEST_TIMEOUT_MS = 6500;
+
+export function isAIRefusal(text: string): boolean {
+  if (!text) return true;
+  const trimmed = text.trim();
+  return /^(?:I'm sorry|I am sorry|I cannot|I can't|As an AI|My apologies|I am unable|I apologize)/i.test(trimmed) && trimmed.length < 250;
+}
 
 async function callGemini(
   provider: AIProvider,
@@ -142,7 +148,11 @@ async function callGemini(
   const data = await res.json();
   const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!text) throw new Error("Gemini returned empty response");
-  return text.trim();
+  const trimmed = text.trim();
+  if (isAIRefusal(trimmed)) {
+    throw new Error(`Gemini returned safety refusal: "${trimmed}"`);
+  }
+  return trimmed;
 }
 
 async function callOpenAICompatible(
@@ -178,7 +188,11 @@ async function callOpenAICompatible(
   const data = await res.json();
   const content = data.choices?.[0]?.message?.content;
   if (!content) throw new Error(`${provider.name} returned empty response`);
-  return content.trim();
+  const trimmed = content.trim();
+  if (isAIRefusal(trimmed)) {
+    throw new Error(`${provider.name} returned safety refusal: "${trimmed}"`);
+  }
+  return trimmed;
 }
 
 export async function callAI(
@@ -201,6 +215,7 @@ export async function callAI(
 
     if (groqKeys.length > 0) {
       for (let i = 0; i < groqKeys.length; i++) {
+        if (signal?.aborted) throw new Error("AbortError");
         const activeKey = groqKeys[i];
         try {
           const res = await fetch(provider.url, {
@@ -221,13 +236,29 @@ export async function callAI(
           if (res.ok) {
             const data = await res.json();
             const content = data.choices?.[0]?.message?.content;
-            if (content) return content.trim();
+            if (content) {
+              const trimmed = content.trim();
+              if (isAIRefusal(trimmed)) {
+                throw new Error(`Groq returned safety refusal: "${trimmed}"`);
+              }
+              return trimmed;
+            }
+          } else {
+            const errData = await res.json().catch(() => ({}));
+            // If model is not found, do not waste time retrying other keys with the same invalid model
+            if (res.status === 404 || errData?.error?.code === "model_not_found") {
+              console.warn(`[AI-CLIENT] Groq model ${provider.model} not found (404). Skipping remaining keys.`);
+              break;
+            }
           }
         } catch (err: any) {
+          if (signal?.aborted || err.name === "AbortError") throw err;
           console.warn(`[AI-CLIENT] Groq key index ${i} failed: ${err.message}. Retrying next key.`);
         }
       }
     }
+
+    if (signal?.aborted) throw new Error("AbortError");
 
     // Fallback chain: Gemini → Cloudflare → Cerebras → Mistral
     const fallbacks = [];
@@ -237,10 +268,13 @@ export async function callAI(
     if (MISTRAL_API_KEY) fallbacks.push(() => callOpenAICompatible(PROVIDERS.mistral(), messages, temperature, maxTokens, signal));
 
     for (const fb of fallbacks) {
+      if (signal?.aborted) throw new Error("AbortError");
       try {
         const result = await fb();
         if (result) return result;
-      } catch {}
+      } catch (fbErr: any) {
+        if (signal?.aborted || fbErr.name === "AbortError") throw fbErr;
+      }
     }
 
     throw new Error("All Groq fallback providers failed.");

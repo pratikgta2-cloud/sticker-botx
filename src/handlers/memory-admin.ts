@@ -67,7 +67,7 @@ export async function chatmodeHandler(ctx: Context) {
       await ctx.reply(
         lang === "en"
           ? "🤖 Chat Mode **ON**! The bot will now reply whenever mentioned. ✨"
-          : "🤖 Chat Mode **ON**! Ab jab bhi mujhe tag karoge, main jawab dunga. ✨",
+          : "🤖 Chat Mode **ON**! Ab jab bhi mujhe tag karoge, main jawab dungi. ✨",
         {
           parse_mode: "Markdown",
           reply_to_message_id: replyToId

@@ -1,11 +1,20 @@
 import { sql } from "../db/index.js";
 import { getChatModeConfig, ChatModeConfig, MODE_CATALOG } from "../data/mode-catalog.js";
 
+const modeCache = new Map<number, { config: ChatModeConfig; expiry: number }>();
+
 /**
  * Retrieves the currently active ChatModeConfig for a group.
  * Auto-reverts to default mode if the active mode has expired.
+ * Uses a fast 25-second in-memory cache to eliminate repeated DB roundtrips during active chats.
  */
 export async function getActiveChatMode(chatId: number): Promise<ChatModeConfig> {
+  const cached = modeCache.get(chatId);
+  const now = Date.now();
+  if (cached && cached.expiry > now) {
+    return cached.config;
+  }
+
   try {
     const [row] = await sql`
       SELECT mode_id, custom_prompt, expires_at FROM chat_modes
@@ -13,11 +22,13 @@ export async function getActiveChatMode(chatId: number): Promise<ChatModeConfig>
     `;
 
     if (!row) {
-      return getChatModeConfig("default")!;
+      const defConfig = getChatModeConfig("default")!;
+      modeCache.set(chatId, { config: defConfig, expiry: now + 25000 });
+      return defConfig;
     }
 
     // Check expiry
-    if (row.expires_at && new Date(row.expires_at).getTime() < Date.now()) {
+    if (row.expires_at && new Date(row.expires_at).getTime() < now) {
       console.log(`[Mode-Engine] Active mode ${row.mode_id} expired for chat ${chatId}. Reverting to default.`);
       await sql`
         DELETE FROM chat_modes WHERE chat_id = ${chatId}
@@ -25,11 +36,15 @@ export async function getActiveChatMode(chatId: number): Promise<ChatModeConfig>
       await sql`
         DELETE FROM chat_mode_votes WHERE chat_id = ${chatId}
       `;
-      return getChatModeConfig("default")!;
+      const defConfig = getChatModeConfig("default")!;
+      modeCache.set(chatId, { config: defConfig, expiry: now + 25000 });
+      return defConfig;
     }
 
+    let config: ChatModeConfig | undefined;
+
     if (row.mode_id === "custom" && row.custom_prompt) {
-      return {
+      config = {
         id: "custom",
         name: "Custom Persona",
         emoji: "🛠️",
@@ -39,20 +54,21 @@ export async function getActiveChatMode(chatId: number): Promise<ChatModeConfig>
         genre_enabled: false,
         allow_roast: true,
       };
-    }
-
-    const config = getChatModeConfig(row.mode_id);
-    if (row.mode_id === "random") {
+    } else if (row.mode_id === "random") {
       const candidates = MODE_CATALOG.filter((m) => m.id !== "random" && m.id !== "default");
       const picked = candidates[Math.floor(Math.random() * candidates.length)];
-      return {
+      config = {
         ...picked,
         id: "random",
         name: `🎲 Random (${picked.name})`,
       };
+    } else {
+      config = getChatModeConfig(row.mode_id);
     }
 
-    return config || getChatModeConfig("default")!;
+    const resolved = config || getChatModeConfig("default")!;
+    modeCache.set(chatId, { config: resolved, expiry: now + 25000 });
+    return resolved;
   } catch (err) {
     console.error("[Mode-Engine] Error loading active mode:", err);
     return getChatModeConfig("default")!;
@@ -87,6 +103,8 @@ export async function setActiveChatMode(
     await sql`
       DELETE FROM chat_mode_votes WHERE chat_id = ${chatId}
     `;
+
+    modeCache.delete(chatId);
   } catch (err) {
     console.error("[Mode-Engine] Error setting chat mode:", err);
     throw err;

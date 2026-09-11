@@ -3,7 +3,7 @@ import { getChatHistoryAsync, getLatestMessageIdForUser } from "../services/chat
 import { assembleContext } from "../services/context-builder.js";
 import { generateAntiRepeatResponse } from "../services/anti-repeat.js";
 import { runMemoryExtraction } from "../services/memory-engine.js";
-import { ChatMessage as AiChatMessage } from "../services/ai-client.js";
+import { ChatMessage as AiChatMessage, isAIRefusal } from "../services/ai-client.js";
 import { ROAST_SYSTEM, qualityProviders } from "../services/fun-ai.js";
 import { pickRoastGenre, describeGenre } from "../services/roast-genres.js";
 import { getUserMessagesFromDb } from "../db/index.js";
@@ -104,6 +104,9 @@ async function sendRoastReply(
   plainUserTag: string,
   rawRoast: string
 ) {
+  if (!rawRoast || isAIRefusal(rawRoast)) {
+    throw new Error("Invalid or refusal roast output from AI");
+  }
   const safeRoast = formatRoastForTelegram(rawRoast);
   const finalHtml = `${userTag} 🎯🔥\n\n${safeRoast}`;
 
@@ -180,7 +183,7 @@ export async function roastHandler(ctx: Context) {
     targetUserId = reply.from.id;
     targetName = reply.from.first_name || "Unknown";
     targetUsername = reply.from.username || "";
-    repliedText = reply.text || "";
+    repliedText = reply.text || reply.caption || (reply.sticker ? `[Sticker: ${reply.sticker.emoji || "sticker"}]` : (reply.photo ? "[Photo]" : ""));
     explicitReplyId = reply.message_id;
   }
 
@@ -254,6 +257,7 @@ export async function roastHandler(ctx: Context) {
 
       // 2. Pick a never-repeating roast genre combo (persona × format × twist × domain)
       const genre = pickRoastGenre(chatId);
+      const genreInstruction = describeGenre(genre, "hi");
       const randomSeed = Math.floor(Math.random() * 1000000);
       console.log(`[Roast] roast_style=${genre.key}`);
 
@@ -266,21 +270,25 @@ export async function roastHandler(ctx: Context) {
         : "";
 
       const taggedSection = repliedText
-        ? `🎯 TARGET MESSAGE (they said THIS — read it, quote it, destroy every word):
+        ? `🎯 EXACT TARGET MESSAGE TO DESTROY (they said THIS — tear apart its premise, quote it, destroy every word):
 "${repliedText}"
 
-📜 THEIR PAST MESSAGES from database (100+ message history — find contradictions, cringe, failed flexes, and use them as ammo):${fallbackContent}`
+📜 THEIR PAST MESSAGES from database (weaponize their chat history — expose recurring cringe, contradictions, and failed flexes):${fallbackContent}`
         : `WHAT THEY SAID: "${fallbackContent}"`;
 
-      const prompt = `TARGET: ${targetName}
+      const prompt = `TARGET: ${targetName} (${targetUsername ? `@${targetUsername}` : "User"})
 ${taggedSection}${contextStr}
+
+[GENRE DIRECTIVE & STYLE]:
+${genreInstruction}
 
 🎲 Seed: ${randomSeed}
 
-Bhai ${targetName} ko ekdum BRUTAL, SAVAGE aur MERCILESS roast kar Hinglish me. Aisa roast ki unki aatma tak hil jaye aur ro pade.
-Unke messages aur unke fake attitude ko seedha attack kar.
-Har line ek deadly psychological slap honi chahiye. Unki aukaat aur unke cringe ka sach muh pe bol.
-Simple desi Hinglish words me seedha waar. Zero faaltu kahani, zero example. 4-6 lines of pure emotional damage.`;
+🎯 MISSION: Obliterate ${targetName} with maximum comedic precision in Gen-Z Hinglish according to the GENRE DIRECTIVE above.
+- PRIMARY ATTACK: Rip apart the EXACT words in 🎯 EXACT TARGET MESSAGE ("${repliedText || "their chat messages"}"). Expose the delusion, mock the audacity, dismantle their statement.
+- WEAPONIZE PAST HISTORY: Use evidence from their PAST MESSAGES to expose how their current statement contradicts reality or repeats past cringe.
+- TONE: Devastatingly brutal comedy club headline set — leave them speechlessly roasted ("aisa sun ke ro de").
+- RULES: Zero generic filler jokes, zero clichés, direct hits only. 3 to 5 lines of lethal, hysterical comedic destruction.`;
 
       const promptMessages: AiChatMessage[] = [
         { role: "system", content: systemPrompt },
@@ -292,7 +300,7 @@ Simple desi Hinglish words me seedha waar. Zero faaltu kahani, zero example. 4-6
         chatId,
         "roast",
         promptMessages,
-        { temperature: 0.95, maxTokens: 300 },
+        { temperature: 0.95, maxTokens: 500 },
         qualityProviders
       );
 
@@ -385,6 +393,7 @@ Simple desi Hinglish words me seedha waar. Zero faaltu kahani, zero example. 4-6
 
       // 2. Pick a never-repeating roast genre combo (persona × format × twist × domain)
       const genre = pickRoastGenre(chatId);
+      const genreInstruction = describeGenre(genre, "hi");
       const randomSeed = Math.floor(Math.random() * 1000000);
       console.log(`[Roast] roast_style=${genre.key}`);
 
@@ -399,12 +408,14 @@ Simple desi Hinglish words me seedha waar. Zero faaltu kahani, zero example. 4-6
       const prompt = `TARGET: ${randomUserName}
 UNKE MESSAGES: "${targetMessageContent}"${contextStr}
 
+[GENRE DIRECTIVE & STYLE]:
+${genreInstruction}
+
 🎲 Seed: ${randomSeed}
 
-Bhai ${randomUserName} ko ekdum BRUTAL, SAVAGE aur MERCILESS roast kar Hinglish me. Aisa roast ki unki aatma tak hil jaye aur ro pade.
-Unke messages aur unke cringe behavior ko seedha attack kar.
-Har line ek deadly psychological slap honi chahiye. Unki aukaat aur unke cringe ka sach muh pe bol.
-Simple desi Hinglish words me seedha waar. Zero faaltu kahani, zero example. 4-6 lines of pure emotional damage.`;
+Deliver a devastatingly witty, hilarious, and savage comedy roast in Gen-Z Hinglish according to the GENRE DIRECTIVE above.
+Expose ${randomUserName}'s fake attitude, mock their cringe messages, and destroy their logic with sharp comedic punchlines that make the whole group laugh hysterically.
+Direct hits only, zero filler, zero generic jokes. 3-5 lines of brilliant comedic destruction.`;
 
       const promptMessages: AiChatMessage[] = [
         { role: "system", content: systemPrompt },
@@ -416,7 +427,7 @@ Simple desi Hinglish words me seedha waar. Zero faaltu kahani, zero example. 4-6
         chatId,
         "roast",
         promptMessages,
-        { temperature: 0.95, maxTokens: 300 },
+        { temperature: 0.95, maxTokens: 500 },
         qualityProviders
       );
 

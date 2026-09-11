@@ -5,12 +5,10 @@ import { isUnregBlocked } from "../config.js";
 import { getLangForContext } from "../utils/i18n.js";
 
 const aiProviders = [
-  PROVIDERS.sambanova("Meta-Llama-3.1-8B-Instruct"),
-  PROVIDERS.cerebras("llama-3.3-70b"),
-  PROVIDERS.groq("llama-3.1-8b-instant"),
-  PROVIDERS.gemini("gemini-2.0-flash"),
-  PROVIDERS.cloudflare(),
-  PROVIDERS.mistral("mistral-small-latest"),
+  PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.groq("openai/gpt-oss-20b"),
+  PROVIDERS.mistral("open-mistral-nemo"),
+  PROVIDERS.gemini("gemini-2.5-flash"),
 ];
 
 const OWNER_ID = 8703900525;

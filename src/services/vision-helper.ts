@@ -9,17 +9,26 @@ export async function analyzeMediaMessage(ctx: Context): Promise<string> {
   let fileId = "";
 
   try {
-    // 1. Direct photo or sticker
+    const userText = (ctx.message?.text || ctx.message?.caption || "").toLowerCase();
+    const isExplicitVisionQuery = /(kya hai|dekh|photo|image|tasveer|describe|look|what is this|look at this|read this)/i.test(userText);
+
+    // 1. Direct photo or sticker sent by user with message
     if (ctx.message?.photo && ctx.message.photo.length > 0) {
       fileId = ctx.message.photo[ctx.message.photo.length - 1].file_id;
     } else if (ctx.message?.sticker) {
-      fileId = ctx.message.sticker.thumbnail?.file_id || ctx.message.sticker.file_id;
+      // Stickers have emoji directly in Telegram metadata — instant return without network call!
+      return `Sticker with emoji ${ctx.message.sticker.emoji || "emoji"}`;
     }
     // 2. Replied photo or sticker
-    else if (ctx.message?.reply_to_message?.photo && ctx.message.reply_to_message.photo.length > 0) {
+    else if (ctx.message?.reply_to_message?.sticker) {
+      // Use instant sticker metadata
+      return `Replied sticker (${ctx.message.reply_to_message.sticker.emoji || "sticker"})`;
+    } else if (ctx.message?.reply_to_message?.photo && ctx.message.reply_to_message.photo.length > 0) {
+      // Only do full vision API call if user explicitly asks about the replied photo
+      if (!isExplicitVisionQuery) {
+        return "Replied photo in chat";
+      }
       fileId = ctx.message.reply_to_message.photo[ctx.message.reply_to_message.photo.length - 1].file_id;
-    } else if (ctx.message?.reply_to_message?.sticker) {
-      fileId = ctx.message.reply_to_message.sticker.thumbnail?.file_id || ctx.message.reply_to_message.sticker.file_id;
     }
 
     if (!fileId) return "";

@@ -355,7 +355,7 @@ export async function getGroupDossierForPrompt(chatId: number): Promise<{
         FROM chat_messages
         WHERE chat_id = ${chatId} AND created_at >= NOW() - INTERVAL '24 hours' AND is_from_bot = FALSE
         GROUP BY user_id, first_name, username
-        ORDER BY count DESC LIMIT 5
+        ORDER BY count DESC LIMIT 15
       `;
       const activeChatters = (topRows || []).map((r: any) => ({
         name: r.first_name || r.username || "Member",

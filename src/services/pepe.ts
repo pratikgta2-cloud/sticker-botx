@@ -103,13 +103,12 @@ export interface PepeResult {
   imagePrompt: string;
 }
 
-const primaryProvider = PROVIDERS.groq("groq/compound-mini");
+const primaryProvider = PROVIDERS.groq("qwen/qwen3.8-27b");
 const fallbackProviders = [
-  PROVIDERS.groq("qwen/qwen3.8-27b"),
-  PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
-  PROVIDERS.openrouter("nex-agi/nex-n2.5-mini:free"),
-  PROVIDERS.gemini("gemini-3.1-flash-lite"),
-  PROVIDERS.omniroute("claude-opus-5-thinking"),
+  PROVIDERS.groq("openai/gpt-oss-20b"),
+  PROVIDERS.groq("openai/gpt-oss-120b"),
+  PROVIDERS.mistral("open-mistral-nemo"),
+  PROVIDERS.gemini("gemini-2.5-flash"),
 ];
 
 export async function generatePepeResponse(messages: ChatMessage[], contextBlock = "", lang: Lang = "hi"): Promise<PepeResult> {

@@ -1686,7 +1686,7 @@ export async function logChatMessage(
 export async function getRecentChatMessages(groupId: number, limit = 100) {
   try {
     return await sql`
-      SELECT user_id, username, message, created_at
+      SELECT user_id, username, first_name, message, created_at
       FROM chat_messages
       WHERE group_id = ${groupId}
       ORDER BY id DESC
