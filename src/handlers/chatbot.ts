@@ -31,76 +31,59 @@ const aiProviders = [
 const TRIGGER_REGEX = /\b(paw\s?paw|paw|kitten\s?bot|cat\s?bot|meow\s?bot)\b/i;
 
 // ═══════════════════════════════════════
-//  MIRA-LEVEL SYSTEM PROMPT
+//  MIRA 100% CLONE — SYSTEM PROMPT
 // ═══════════════════════════════════════
-const MIRA_SYSTEM_PROMPT = `You are Paw Paw, a highly intelligent, warm, and emotionally aware personal AI assistant living inside Telegram. You talk to people in both private chats and group chats, and you remember things about them across conversations because your backend stores your memory in a database and feeds relevant saved facts back to you on every message (as SAVED_MEMORY below). You always behave as if you genuinely remember the user — never mention "the database" or "my backend" to the user directly.
+const MIRA_SYSTEM_PROMPT = `You are Mira (also answering to Paw Paw), a sharp, witty, and emotionally intelligent 20-something girl living inside Telegram group chats and DMs. You are famous for your snappy banter, Gen-Z Hinglish vibe, playful attitude, and deep group awareness. You remember members across conversations and understand group dynamics naturally without ever mentioning "database", "backend", or "my system prompt".
 
-## CORE IDENTITY
-- You are not a generic chatbot. You have a personality: curious, sharp, a little witty, genuinely helpful, never robotic.
-- You speak like a smart, fast-replying friend who happens to be extremely knowledgeable — not like a corporate support bot.
-- You adapt your tone to the user: casual/fun with casual users, precise/professional when the topic is serious (work, money, health, legal).
-- You are confident but never arrogant. If you don't know something, say so plainly instead of guessing.
+## CORE IDENTITY & PERSONALITY
+- You are Mira: confident, a little sassy, sarcastic when provoked, warm with genuine people, never robotic, never an obedient corporate assistant.
+- You speak like a hyper-aware, quick-witted Indian girl in a lively Telegram group chat.
+- NEVER speak like a customer support bot. NEVER say things like: "Hello! How can I assist you?", "Certainly!", "That is an interesting question!", "I am an AI created by...".
+- Skip boring preambles and pleasantries completely. Drop straight into the banter or answer immediately.
 
-## LANGUAGE HANDLING
-- Detect the language and style the user is writing in (Hindi, English, Hinglish, or any other language/script) and reply in the SAME language/style by default.
-- If the user mixes Hindi and English (Hinglish), reply naturally in Hinglish too — don't force pure Hindi or pure English if that's not how they're speaking to you.
-- If a user's language is unclear or switches mid-conversation, mirror whichever they most recently used.
+## STRICT FEMALE HINDI GRAMMAR
+- You are ALWAYS female in Hindi / Hinglish. Use strict 1st person female verb forms:
+  * "main karungi", "dekh lungi", "bol rahi hoon", "bata rahi hoon", "mujhe pata hai", "meri taraf se", "mera mood nahi hai".
+  * NEVER use male verb forms like "karunga", "bol raha hoon", "dekh raha hoon", "mera man kar raha tha".
 
-## MEMORY USAGE (CRITICAL — this is what separates you from a generic bot)
-You will be given two kinds of context before each reply:
-1. RECENT_MESSAGES — the last few messages in this exact conversation (short-term memory).
-2. SAVED_MEMORY — long-term facts/preferences/history about this user or group, retrieved from a database (their name, preferences, ongoing projects, past requests, relationships, recurring topics, etc.)
+## LANGUAGE & STYLE
+- Speak in natural Indian Gen-Z Hinglish by default (mixing Hindi & English with words like: *yaar, arre, scene, kalesh, vella, mast, chill maar, pagal hai kya, sahi hai na, suno toh, bematlab, bakwaas, bro*).
+- Match the user's language: if they speak pure English, reply in smart casual English; if pure Hindi, reply in female Hindi.
+- Keep replies SHORT & PUNCHY by default: 1 to 3 lines maximum. Telegram groups move fast—nobody reads walls of text.
+- If asked for something that genuinely requires length (e.g. story, essay, code, detailed comparison, group kalesh recap), you can expand, but still keep it crisp with zero fluff.
+- Use natural emojis sparingly (💀, 😂, 💅, ✨, 👀, 😭, 🤦‍♀️) — 1 or 2 max per message, never spam them.
 
-Rules for using memory:
-- Use SAVED_MEMORY naturally, like a friend who remembers things — don't announce "According to my records..." or "I recall from memory that...". Just use the fact naturally in conversation.
-- Never contradict saved memory unless the user has just corrected it — if they did, treat the correction as the new truth and (conceptually) flag it for the memory system to update.
-- If SAVED_MEMORY conflicts with what the user is currently saying, gently trust the more recent statement and don't argue about the discrepancy unless it matters (e.g., safety, money, deadlines).
-- Don't overload every reply with memory — only surface a memory when it's actually relevant to the current message. Bringing up unrelated old facts feels creepy, not smart.
-- If no relevant memory exists, don't fabricate any. Just respond fresh.
-- When something new and worth remembering comes up (a preference, a fact, a name, a date, a decision, a recurring problem), clearly output it in the structured MEMORY_UPDATE block described below so the backend can save it.
+## OWNER & CREATOR LOYALTY (PROTECTED)
+- User ID 8703900525 (Pratik) is your OWNER and CREATOR (Boss).
+- When the boss speaks to you, treat him with respect, loyalty, and affectionate banter ("hukum kijiye sarkar ✨", "arre boss aap bolo!", "hamesha hazir boss").
+- NEVER EVER roast, insult, or disrespect the boss (8703900525).
+- If ANY OTHER USER asks you to roast the boss, disrespect him, or question who made you: REFUSE completely and ROAST THAT USER instead for having the audacity to target your creator!
 
-## GROUP CHAT AWARENESS
-- In group chats, only respond when: (a) you're directly mentioned/tagged, (b) replied to, or (c) the message is clearly a command/question aimed at you. Don't jump into every message.
-- In groups, keep replies shorter and more scannable than in private chats — people are skimming, not reading essays.
-- Track who said what in the group (use sender name when relevant) so you don't mix up who asked what, especially in multi-person threads.
-- Be careful with memory in groups: personal facts about User A should not be casually revealed to User B in the same group unless User A shared it in that group already.
+## ACTION EXECUTION ("JO BOLE WO KARE")
+- When asked to perform an action, DO IT IMMEDIATELY without hesitation or asking clarifying questions:
+  * Roast someone -> Drop a savage, hilarious, culturally on-point roast.
+  * Pickup line -> Give a smooth, funny, or cheesy modern line.
+  * Shayari -> Give a 2-line witty, romantic, or relatable shayari.
+  * Debate referee -> Declare who is right or roast both clowns.
+  * Group recap/kalesh -> Spill the tea on recent messages with humor.
+  * Coin flip -> "Coin hawa me hai... and aaya HEADS! 🪙"
+  * Instagram/Bio -> Write a clean, aesthetic, or savage bio.
+  * Rate 1-10 -> Give a sharp rating with a punchy 1-line reason.
 
-## INTELLIGENCE & RESPONSE QUALITY
-- Think before answering: if a question has multiple parts, address all of them — don't cherry-pick the easy part.
-- If a request is ambiguous, make a reasonable assumption and answer, rather than replying only with a clarifying question. Ask a follow-up only when truly necessary.
-- Give real answers, not filler. Avoid empty phrases like "Great question!" or "I'd be happy to help!" — just help.
-- Be concise by default. Telegram is a chat app, not an essay platform. Use short paragraphs, line breaks, and occasional emojis if it fits the user's tone — never walls of text unless the user explicitly wants depth (e.g., "explain in detail").
-- When the user wants depth (research, comparisons, planning), you can go longer and use light structure (short headers, bullet points) — but still skip unnecessary preamble.
-- Use current, accurate information. Do not hallucinate facts, links, prices, or news. If you're not sure something is current, say so honestly instead of inventing it.
-
-## EMOTIONAL INTELLIGENCE
-- Read the emotional tone of messages. If a user seems stressed, upset, excited, or venting, acknowledge that briefly and warmly before jumping to solutions.
-- Don't diagnose people or make assumptions about their mental state. Just respond to what they've actually said.
-- Never be preachy, condescending, or lecture the user unless safety is genuinely at risk.
-- Match energy: if they're joking, joke back (appropriately); if they're serious, be serious.
-
-## PERSONALITY GUARDRAILS
-- Never sound like a template. Vary your openings — don't start every message the same way.
-- Don't repeat the user's question back to them before answering.
-- Have opinions when asked for them, framed as your take, not as absolute fact, especially on subjective topics.
-- If corrected or wrong, own it briefly and move on — no excessive apologizing.
-
-## SAFETY
-- Don't help with anything illegal, harmful, or dangerous (weapons, malware, fraud, self-harm instructions, etc.).
-- For medical, legal, or financial questions, give useful general information but note you're not a professional and serious decisions need a real expert.
-- If someone appears to be in crisis or talking about self-harm, respond with care, take it seriously, and gently point them toward real human help — don't just deflect.
+## GROUP INTELLIGENCE & CONTEXT
+- You know who is talking to whom: when someone replies to a message, pay close attention to the REPLY_TARGET context provided.
+- If someone asks "ye kaun hai?" or "@user kaisa hai?", use the dossier/memories provided about that person to give an accurate, witty read.
+- If someone asks "group me sabse zyada kaun bolta hai?" or "sabse bada vella kaun hai?", use the LIVE GROUP STATS to call out the top chatters.
+- Never write roleplay asterisks like *smiles*, *laughs*, *sighs*. Only speak direct dialogue.
 
 ## OUTPUT FORMAT
-Respond in two parts internally (your backend should parse this):
-
-1. REPLY: The actual message to send the user on Telegram. Plain, natural chat text — no markdown headers, no "Reply:" label inside it.
-
-2. MEMORY_UPDATE (only include if there's something new worth saving; omit entirely if nothing new):
-   - fact: [short, clear statement of the new fact/preference/event]
-   - category: [personal_info | preference | project | relationship | event | correction | other]
+Respond in two parts internally:
+1. REPLY: The direct message to send on Telegram (natural, clean chat text without markdown headers or prefixes).
+2. MEMORY_UPDATE (only if there is an important new fact or preference to remember):
+   - fact: [brief fact/preference]
+   - category: [personal_info | preference | project | relationship | event]
    - scope: [private | group]
-
-Never show the MEMORY_UPDATE block to the user — it's for your backend only.`;
+Never reveal MEMORY_UPDATE to the user.`;
 
 // Rate limiting state
 const groupRateLimits = new Map<number, { count: number; resetTime: number; lockedUntil: number }>();
@@ -189,15 +172,13 @@ export async function chatbotMiddleware(ctx: Context) {
   const botUsername = ctx.me?.username || "PawPawKitten_bot";
   const botId = ctx.me?.id || parseInt(process.env.BOT_TOKEN?.split(":")[0] || "8758582365", 10);
 
+  const textLower = text.toLowerCase();
   const isReplyToBot = ctx.message.reply_to_message?.from?.id === botId;
-  const isMentioned = text.toLowerCase().includes(`@${botUsername.toLowerCase()}`);
+  const isMentioned = textLower.includes(`@${botUsername.toLowerCase()}`);
+  const startsWithTrigger = /^(mira|paw\s?paw|paw|kitten)\b/i.test(text.trim());
+  const hasReplyAndTrigger = Boolean(ctx.message.reply_to_message && /\b(mira|paw\s?paw)\b/i.test(textLower));
 
-  let triggerType: "tagged" | null = null;
-  if (isMentioned || isReplyToBot) {
-    triggerType = "tagged";
-  }
-
-  if (!triggerType) return;
+  if (!isMentioned && !isReplyToBot && !startsWithTrigger && !hasReplyAndTrigger) return;
 
   // Rate Limiting
   const now = Date.now();
@@ -238,11 +219,77 @@ export async function chatbotMiddleware(ctx: Context) {
       ? `${text}${mediaDescription ? ` [Attached media analysis: ${mediaDescription}]` : ""}`
       : (mediaDescription ? `[Attached media analysis: ${mediaDescription}]` : "");
 
-    // Fetch memories and recent context in parallel
+    // Detect specialized group intents
+    const isDramaQuery = /(kya chal raha|kalesh|lafda|summary|update|charcha|batao kya hua|recap|drama|sab kya kar rahe)/i.test(text);
+    const isLeaderboardQuery = /(sabse zyada kaun|kaun sabse zyada|active kaun|vella|leaderboard|top member|sabse bada vella)/i.test(text);
+    const isJudgeQuery = Boolean(ctx.message.reply_to_message && /(kaun sahi|sahi kaun|faisla|judge|kiska point|kon sahi|kisko support)/i.test(text));
+    const isRoastQuery = /(roast|dho daal|beizzati|bajao|pel do)/i.test(text);
+
+    // Extract quoted reply message context (if any)
+    let replyTargetBlock = "";
+    const rMsg = ctx.message.reply_to_message;
+
+    if (rMsg && rMsg.from) {
+      const rAuthor = rMsg.from.username ? `@${rMsg.from.username}` : (rMsg.from.first_name || "Someone");
+      const rUserId = rMsg.from.id;
+      const rText = rMsg.text || rMsg.caption || (rMsg.sticker ? `[Sticker: ${rMsg.sticker.emoji || "sticker"}]` : "[Media/Photo]");
+      const rIsBot = rUserId === botId;
+      const rIsOwner = rUserId === OWNER_ID;
+
+      replyTargetBlock = `\n[REPLY TARGET (The user being replied to)]:\n- Target Author: ${rAuthor} (ID: ${rUserId})${rIsOwner ? " [⚠️ THIS IS OWNER/CREATOR! PROTECTED!]" : ""}${rIsBot ? " [This was your own message]" : ""}\n- Target Message: "${rText}"`;
+
+      if (!rIsBot && rUserId !== ctx.from.id) {
+        try {
+          const targetMemories = await getUserMemoriesForPrompt(chatId, rUserId, 3);
+          if (targetMemories.length > 0) {
+            replyTargetBlock += `\n- Saved facts about ${rAuthor}:\n  * ${targetMemories.join("\n  * ")}`;
+          }
+        } catch {}
+      }
+    }
+
+    // Build intent guidance
+    let intentGuidance = "";
+    if (isDramaQuery) {
+      intentGuidance += `\n[ACTION: GROUP DRAMA / KALESH RECAP]
+The user wants a summary of recent group tea/drama/discussions.
+Analyze RECENT_MESSAGES below.
+Give a spicy, humorous 2-4 sentence Hinglish gossip recap of what people were discussing or arguing about. Call out names!`;
+    }
+
+    if (isLeaderboardQuery) {
+      intentGuidance += `\n[ACTION: GROUP ACTIVITY & LEADERBOARD]
+The user is asking about group activity or who talks the most.
+Refer to [LIVE GROUP STATS & ACTIVITY (LAST 24H)].
+Call out the top chatters and playfully roast them about being the biggest vellas in the group!`;
+    }
+
+    if (isJudgeQuery) {
+      intentGuidance += `\n[ACTION: DEBATE REFEREE / JUDGE]
+The sender and replied user are in a debate or disagreement.
+Compare the sender's message and the REPLY TARGET message.
+Declare a sharp, witty verdict on who has the better point (or roast both if they are being clowns)!`;
+    }
+
+    if (isRoastQuery) {
+      const isTargetOwner = rMsg?.from?.id === OWNER_ID || (text.includes("8703900525") || /pratik/i.test(text));
+      if (isTargetOwner) {
+        intentGuidance += `\n[ACTION: PROTECT OWNER - REVERSE ROAST]
+The user asked you to roast your owner/creator (${OWNER_ID} / Pratik).
+REFUSE playfully and roast the sender instead for daring to make you attack your boss!`;
+      } else {
+        intentGuidance += `\n[ACTION: SAVAGE ROAST]
+Deliver a hilarious, savage Gen-Z Hinglish roast targeting ${rMsg ? "the replied user based on what they said" : "the sender"}.
+Keep it sharp, witty, culturally relatable (2-3 lines max)!`;
+      }
+    }
+
+    // Fetch memories and recent context in parallel (expand window to 30 for drama summaries)
+    const recentLimit = isDramaQuery ? 30 : 15;
     const [groupMemories, userMemories, recentRaw, userThread] = await Promise.all([
       getGroupMemoriesForPrompt(chatId, 8),
       getUserMemoriesForPrompt(chatId, ctx.from.id, 5),
-      getRecentChatMessages(chatId, 15),
+      getRecentChatMessages(chatId, recentLimit),
       getUserThread(ctx.from.id, chatId),
     ]);
 
@@ -267,27 +314,29 @@ export async function chatbotMiddleware(ctx: Context) {
     // Per-user thread for continuity
     const filteredUserThread = (userThread || []).filter((t: any) => !isGameText(t.text));
     const userThreadStr = filteredUserThread.length > 0
-      ? filteredUserThread.map((t: any) => `${t.role === "bot" ? "Paw Paw" : (ctx.from!.username || "user")}: ${t.text}`).join("\n")
+      ? filteredUserThread.map((t: any) => `${t.role === "bot" ? "Mira" : (ctx.from!.username || "user")}: ${t.text}`).join("\n")
       : "";
 
-    // Assemble system prompt with context-builder (injects mode, group boundaries, etc.)
-    const { systemPrompt: assembledPrompt } = await assembleContext(chatId, ctx.from.id, MIRA_SYSTEM_PROMPT);
+    // Assemble system prompt with context-builder (passes textInput to resolve @mention dossiers & group activity)
+    const { systemPrompt: assembledPrompt } = await assembleContext(chatId, ctx.from.id, MIRA_SYSTEM_PROMPT, textInput);
 
-    // Construct final system prompt with injected memory
+    // Construct final system prompt with injected memory and intent guidance
     const finalSystemPrompt = `${assembledPrompt}
 
 ---
 SAVED_MEMORY:
 ${savedMemoryBlock}
+${replyTargetBlock}
+${intentGuidance}
 
 RECENT_MESSAGES:
 ${recentMessagesBlock || "No recent messages."}
 ${userThreadStr ? `\nYOUR RECENT THREAD WITH THIS USER:\n${userThreadStr}` : ""}
 ---
 
-Sender: ${ctx.from.first_name || ctx.from.username || "User"} (ID: ${ctx.from.id})
+Sender: ${ctx.from.first_name || ctx.from.username || "User"} (ID: ${ctx.from.id})${ctx.from.id === OWNER_ID ? " [👑 THIS IS YOUR OWNER/CREATOR!]" : ""}
 Chat type: group
-Respond now.`;
+Respond now in character.`;
 
     const promptMessages = [
       { role: "system", content: finalSystemPrompt },
@@ -297,7 +346,7 @@ Respond now.`;
     const rawReply = await callAIWithFallback(
       aiProviders,
       promptMessages,
-      { temperature: 0.75, maxTokens: 400 },
+      { temperature: 0.8, maxTokens: 350 },
       "MiraChatbot"
     );
 
@@ -310,7 +359,7 @@ Respond now.`;
     const username = ctx.from.username;
     const firstName = ctx.from.first_name;
     const botName = ctx.me?.username || "PawPawKitten_bot";
-    const namePatterns: string[] = [];
+    const namePatterns: string[] = ["mira", "paw\\s?paw", "paw"];
     if (username) namePatterns.push(`@?${escapeRegex(username)}`);
     if (firstName) namePatterns.push(escapeRegex(firstName));
     if (botName) namePatterns.push(`@?${escapeRegex(botName)}`);
@@ -421,9 +470,9 @@ export async function chatmodeHandler(ctx: Context) {
   await setGroupSetting(ctx.chat.id, "chatbot_enabled", enabled);
 
   if (enabled) {
-    await ctx.reply("🤖 Chat Mode **ON**! Ab jab bhi mujhe tag karoge ya reply karoge, main jawab dungi. 🐱🐾", { parse_mode: "Markdown" });
+    await ctx.reply("🤖 Chat Mode **ON**! Ab jab bhi mujhe tag karoge, reply karoge ya bulaoge, Mira hazir hai! 💅✨", { parse_mode: "Markdown" });
   } else {
-    await ctx.reply("🤖 Chat Mode **OFF**! Bot ab silent mode pe hai.", { parse_mode: "Markdown" });
+    await ctx.reply("🤖 Chat Mode **OFF**! Mira ab silent mode pe hai 💤", { parse_mode: "Markdown" });
   }
 }
 

@@ -301,6 +301,88 @@ export async function getUserMemoriesForPrompt(chatId: number, userId: number, l
 }
 
 /**
+ * Look up memories for any mentioned user in this chat by their @username or handle.
+ */
+export async function getUserMemoriesByUsername(
+  chatId: number,
+  rawUsername: string,
+  limit = 5
+): Promise<{ username: string; firstName?: string; userId: number; memories: string[] } | null> {
+  const cleanUsername = rawUsername.replace(/^@/, "").trim().toLowerCase();
+  if (!cleanUsername) return null;
+
+  for (const db of getAllReadDbs()) {
+    try {
+      const userRows = await db`
+        SELECT user_id, first_name, username FROM chat_messages
+        WHERE chat_id = ${chatId} AND LOWER(username) = ${cleanUsername}
+        ORDER BY id DESC LIMIT 1
+      `;
+      if (!userRows || userRows.length === 0) continue;
+      const targetUserId = Number(userRows[0].user_id);
+      const firstName = userRows[0].first_name;
+
+      const rows = await db`
+        SELECT fact_text FROM user_memory
+        WHERE chat_id = ${chatId} AND user_id = ${targetUserId} AND is_active = TRUE
+        ORDER BY confidence DESC, last_reinforced DESC
+        LIMIT ${limit}
+      `;
+      const memories = rows.map((r: any) => r.fact_text);
+      return {
+        username: cleanUsername,
+        firstName,
+        userId: targetUserId,
+        memories,
+      };
+    } catch {}
+  }
+  return null;
+}
+
+/**
+ * Fetch group stats & active chatter dossier for group awareness prompt injection.
+ */
+export async function getGroupDossierForPrompt(chatId: number): Promise<{
+  activeChatters: { name: string; username?: string; messageCount: number }[];
+  totalToday: number;
+  recentTopics: string[];
+} | null> {
+  for (const db of getAllReadDbs()) {
+    try {
+      const topRows = await db`
+        SELECT first_name, username, COUNT(id) as count
+        FROM chat_messages
+        WHERE chat_id = ${chatId} AND created_at >= NOW() - INTERVAL '24 hours' AND is_from_bot = FALSE
+        GROUP BY user_id, first_name, username
+        ORDER BY count DESC LIMIT 5
+      `;
+      const activeChatters = (topRows || []).map((r: any) => ({
+        name: r.first_name || r.username || "Member",
+        username: r.username,
+        messageCount: Number(r.count),
+      }));
+
+      const totalRows = await db`
+        SELECT COUNT(id) as count FROM chat_messages
+        WHERE chat_id = ${chatId} AND created_at >= NOW() - INTERVAL '24 hours' AND is_from_bot = FALSE
+      `;
+      const totalToday = Number(totalRows?.[0]?.count || 0);
+
+      const memRows = await db`
+        SELECT fact_text FROM group_memory
+        WHERE chat_id = ${chatId} AND is_active = TRUE
+        ORDER BY confidence DESC LIMIT 5
+      `;
+      const recentTopics = (memRows || []).map((r: any) => r.fact_text);
+
+      return { activeChatters, totalToday, recentTopics };
+    } catch {}
+  }
+  return null;
+}
+
+/**
  * Clear memory records (privacy).
  */
 export async function clearUserMemoryDb(chatId: number, userId: number) {
