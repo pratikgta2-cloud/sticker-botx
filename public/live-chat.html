@@ -4,21 +4,21 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Paw Paw Live Chat — Real-Time Control Center</title>
+  <title>Paw Paw Live Chat — Spy Recon & Real-Time Control Center</title>
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📡</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Outfit:wght@500;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap"
     rel="stylesheet">
   <style>
     :root {
-      --bg: #070911;
-      --sb-bg: #0B0E1A;
-      --panel: #101526;
-      --card: #151D34;
-      --card-hover: #1A2442;
+      --bg: #06070D;
+      --sb-bg: #0A0D18;
+      --panel: #0F1424;
+      --card: #151C32;
+      --card-hover: #1A233E;
       --pink: #F43F5E;
       --pink-glow: rgba(244, 63, 94, 0.35);
       --cyan: #06F7D2;
@@ -33,7 +33,7 @@
       --border: rgba(255, 255, 255, 0.08);
       --border-active: rgba(6, 247, 210, 0.4);
       --b-me: linear-gradient(135deg, rgba(244, 63, 94, 0.18), rgba(139, 92, 246, 0.22));
-      --b-them: rgba(21, 29, 52, 0.85);
+      --b-them: rgba(21, 28, 50, 0.85);
     }
 
     * {
@@ -52,10 +52,9 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Scrollbars */
     ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
+      width: 5px;
+      height: 5px;
     }
     ::-webkit-scrollbar-thumb {
       background: rgba(255, 255, 255, 0.14);
@@ -65,7 +64,7 @@
       background: rgba(255, 255, 255, 0.25);
     }
 
-    /* Layout */
+    /* 3-Column Layout */
     .app {
       display: flex;
       width: 100vw;
@@ -74,9 +73,9 @@
       position: relative;
     }
 
-    /* Sidebar */
+    /* Column 1: Channels & Moderation Sidebar */
     .sidebar {
-      width: 340px;
+      width: 320px;
       background: var(--sb-bg);
       border-right: 1px solid var(--border);
       display: flex;
@@ -87,24 +86,24 @@
     }
 
     .sb-top {
-      padding: 12px 16px;
+      padding: 12px 14px;
       border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
-      background: rgba(11, 14, 26, 0.9);
+      background: rgba(10, 13, 24, 0.95);
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       text-decoration: none;
     }
 
     .brand img {
-      width: 32px;
-      height: 32px;
+      width: 30px;
+      height: 30px;
       border-radius: 50%;
       background: var(--card);
     }
@@ -112,34 +111,34 @@
     .brand-text {
       font-family: 'Outfit', sans-serif;
       font-weight: 900;
-      font-size: 1.05rem;
+      font-size: 1rem;
       color: #FFF;
       letter-spacing: -0.01em;
     }
 
     .brand-tag {
       font-family: 'Orbitron', monospace;
-      font-size: 0.65rem;
+      font-size: 0.62rem;
       background: rgba(6, 247, 210, 0.15);
       color: var(--cyan);
       border: 1px solid rgba(6, 247, 210, 0.3);
-      padding: 1px 6px;
+      padding: 1px 5px;
       border-radius: 6px;
       font-weight: 700;
-      margin-left: 4px;
+      margin-left: 2px;
     }
 
     .sb-nav-actions {
       display: flex;
-      gap: 6px;
+      gap: 5px;
     }
 
     .btn-nav {
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid var(--border);
       color: var(--muted);
-      padding: 4px 8px;
-      border-radius: 8px;
+      padding: 4px 7px;
+      border-radius: 6px;
       font-size: 0.72rem;
       font-weight: 700;
       text-decoration: none;
@@ -154,49 +153,50 @@
     }
 
     .sb-search-wrap {
-      padding: 10px 14px;
+      padding: 8px 12px;
       border-bottom: 1px solid var(--border);
-      background: rgba(16, 21, 38, 0.4);
+      background: rgba(15, 20, 36, 0.4);
     }
 
     .search-inp {
       width: 100%;
-      background: rgba(7, 9, 17, 0.85);
+      background: rgba(6, 7, 13, 0.85);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 12px;
+      border-radius: 8px;
+      padding: 7px 10px;
       color: #FFF;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       outline: none;
       transition: 0.2s;
     }
 
     .search-inp:focus {
       border-color: var(--cyan);
-      box-shadow: 0 0 12px var(--cyan-glow);
+      box-shadow: 0 0 10px var(--cyan-glow);
     }
 
     .sb-tabs {
       display: flex;
-      gap: 4px;
-      padding: 8px 12px;
+      gap: 3px;
+      padding: 6px 10px;
       border-bottom: 1px solid var(--border);
-      background: rgba(11, 14, 26, 0.6);
+      background: rgba(10, 13, 24, 0.6);
+      overflow-x: auto;
     }
 
     .tab-btn {
-      flex: 1;
-      background: rgba(255, 255, 255, 0.04);
+      background: rgba(255, 255, 255, 0.03);
       border: 1px solid transparent;
       color: var(--muted);
       padding: 5px 8px;
-      border-radius: 8px;
-      font-size: 0.72rem;
+      border-radius: 6px;
+      font-size: 0.7rem;
       font-weight: 700;
       cursor: pointer;
       transition: 0.15s;
       white-space: nowrap;
       text-align: center;
+      flex-shrink: 0;
     }
 
     .tab-btn:hover {
@@ -213,19 +213,19 @@
     .sb-chats-list {
       flex: 1;
       overflow-y: auto;
-      padding: 8px;
+      padding: 6px;
     }
 
     .chat-card {
       display: flex;
       align-items: center;
-      gap: 12px;
-      padding: 10px 12px;
-      border-radius: 12px;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 10px;
       cursor: pointer;
       transition: 0.15s;
       border: 1px solid transparent;
-      margin-bottom: 4px;
+      margin-bottom: 3px;
       position: relative;
     }
 
@@ -239,15 +239,15 @@
     }
 
     .chat-avatar {
-      width: 40px;
-      height: 40px;
+      width: 38px;
+      height: 38px;
       border-radius: 50%;
       background: linear-gradient(135deg, var(--card), var(--panel));
       border: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1rem;
+      font-size: 0.95rem;
       font-weight: 800;
       color: #FFF;
       flex-shrink: 0;
@@ -268,21 +268,15 @@
 
     .chat-card-title {
       font-weight: 700;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       color: #FFF;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .chat-card-time {
-      font-size: 0.68rem;
-      color: var(--muted);
-      flex-shrink: 0;
-    }
-
     .chat-card-sub {
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       color: var(--muted);
       overflow: hidden;
       text-overflow: ellipsis;
@@ -291,8 +285,8 @@
 
     .chat-badge {
       font-size: 0.65rem;
-      padding: 1px 6px;
-      border-radius: 10px;
+      padding: 1px 5px;
+      border-radius: 8px;
       background: rgba(255, 255, 255, 0.08);
       color: var(--muted);
       font-weight: 700;
@@ -305,13 +299,13 @@
     }
 
     .sb-footer {
-      padding: 10px 14px;
+      padding: 8px 12px;
       border-top: 1px solid var(--border);
-      background: rgba(11, 14, 26, 0.85);
+      background: rgba(10, 13, 24, 0.85);
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       color: var(--muted);
     }
 
@@ -319,13 +313,13 @@
       background: var(--card);
       border: 1px solid var(--border);
       color: #FFF;
-      padding: 3px 8px;
-      border-radius: 8px;
-      font-size: 0.72rem;
+      padding: 3px 6px;
+      border-radius: 6px;
+      font-size: 0.7rem;
       outline: none;
     }
 
-    /* Main Chat Viewport */
+    /* Column 2: Main Messages Center */
     .main {
       flex: 1;
       display: flex;
@@ -336,9 +330,9 @@
     }
 
     .chat-header {
-      padding: 12px 20px;
+      padding: 10px 16px;
       border-bottom: 1px solid var(--border);
-      background: rgba(16, 21, 38, 0.75);
+      background: rgba(15, 20, 36, 0.75);
       backdrop-filter: blur(20px);
       display: flex;
       justify-content: space-between;
@@ -350,19 +344,19 @@
     .chat-header-info {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       min-width: 0;
     }
 
     .chat-header-avatar {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
       background: linear-gradient(135deg, var(--card), var(--panel));
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.2rem;
+      font-size: 1.1rem;
       border: 1px solid var(--border);
       flex-shrink: 0;
     }
@@ -370,33 +364,33 @@
     .chat-header-title {
       font-family: 'Outfit', sans-serif;
       font-weight: 800;
-      font-size: 1rem;
+      font-size: 0.95rem;
       color: #FFF;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
 
     .chat-header-sub {
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       color: var(--muted);
-      margin-top: 2px;
+      margin-top: 1px;
     }
 
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
 
     .btn {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
+      gap: 5px;
+      padding: 5px 10px;
       border-radius: 8px;
       font-weight: 700;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       cursor: pointer;
       border: 1px solid transparent;
       transition: 0.15s;
@@ -425,14 +419,26 @@
       box-shadow: 0 6px 20px rgba(244, 63, 94, 0.45);
     }
 
+    .btn-intel-toggle {
+      background: rgba(139, 92, 246, 0.15);
+      border: 1px solid rgba(139, 92, 246, 0.35);
+      color: #C084FC;
+    }
+
+    .btn-intel-toggle:hover, .btn-intel-toggle.active {
+      background: rgba(139, 92, 246, 0.28);
+      border-color: #C084FC;
+      color: #FFF;
+    }
+
     .mob-menu-btn {
       display: none;
       background: transparent;
       border: 1px solid var(--border);
       color: #FFF;
-      padding: 6px 10px;
-      border-radius: 8px;
-      font-size: 1rem;
+      padding: 5px 8px;
+      border-radius: 6px;
+      font-size: 0.9rem;
       cursor: pointer;
     }
 
@@ -440,7 +446,7 @@
     .messages-wrap {
       flex: 1;
       overflow-y: auto;
-      padding: 20px;
+      padding: 16px;
       display: flex;
       flex-direction: column;
       position: relative;
@@ -450,12 +456,12 @@
     .messages-feed {
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
     }
 
     .msg-row {
       display: flex;
-      gap: 12px;
+      gap: 10px;
       align-items: flex-start;
       max-width: 82%;
       position: relative;
@@ -467,8 +473,8 @@
     }
 
     .msg-avatar {
-      width: 36px;
-      height: 36px;
+      width: 34px;
+      height: 34px;
       border-radius: 50%;
       object-fit: cover;
       flex-shrink: 0;
@@ -476,7 +482,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 0.85rem;
+      font-size: 0.8rem;
       font-weight: 800;
       color: #FFF;
       border: 1px solid var(--border);
@@ -491,9 +497,9 @@
     .msg-meta {
       display: flex;
       align-items: center;
-      gap: 6px;
-      margin-bottom: 4px;
-      font-size: 0.74rem;
+      gap: 5px;
+      margin-bottom: 3px;
+      font-size: 0.72rem;
     }
 
     .msg-row.bot .msg-meta {
@@ -516,31 +522,31 @@
 
     .msg-username {
       color: var(--muted);
-      font-size: 0.7rem;
+      font-size: 0.68rem;
     }
 
     .msg-badge {
-      font-size: 0.6rem;
-      padding: 1px 5px;
-      border-radius: 6px;
+      font-size: 0.58rem;
+      padding: 1px 4px;
+      border-radius: 4px;
       font-weight: 700;
       background: rgba(244, 63, 94, 0.2);
       color: var(--pink);
     }
 
     .msg-time {
-      font-size: 0.68rem;
+      font-size: 0.65rem;
       color: var(--muted);
-      margin-left: 4px;
+      margin-left: 2px;
     }
 
     .msg-bubble {
       background: var(--b-them);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 10px 14px;
-      font-size: 0.9rem;
-      line-height: 1.5;
+      border-radius: 12px;
+      padding: 9px 12px;
+      font-size: 0.88rem;
+      line-height: 1.45;
       position: relative;
       word-break: break-word;
       box-shadow: 0 4px 15px rgba(0, 0, 0, 0.25);
@@ -554,10 +560,10 @@
     .msg-reply-preview {
       border-left: 2px solid var(--cyan);
       background: rgba(255, 255, 255, 0.04);
-      padding: 4px 10px;
+      padding: 3px 8px;
       border-radius: 4px;
-      margin-bottom: 8px;
-      font-size: 0.76rem;
+      margin-bottom: 6px;
+      font-size: 0.74rem;
       color: var(--muted);
       cursor: pointer;
     }
@@ -567,9 +573,9 @@
     }
 
     .msg-media-preview {
-      margin-top: 8px;
-      max-width: 320px;
-      border-radius: 10px;
+      margin-top: 6px;
+      max-width: 300px;
+      border-radius: 8px;
       overflow: hidden;
       border: 1px solid var(--border);
     }
@@ -587,28 +593,28 @@
     }
 
     .msg-sticker {
-      max-width: 140px;
-      max-height: 140px;
+      max-width: 130px;
+      max-height: 130px;
       object-fit: contain;
       display: block;
-      margin-top: 6px;
+      margin-top: 4px;
     }
 
     .audio-player-card {
-      margin-top: 8px;
+      margin-top: 6px;
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       background: rgba(0, 0, 0, 0.3);
-      padding: 8px 12px;
-      border-radius: 10px;
+      padding: 6px 10px;
+      border-radius: 8px;
       border: 1px solid rgba(255, 255, 255, 0.08);
-      max-width: 300px;
+      max-width: 280px;
     }
 
     .audio-play-btn {
-      width: 32px;
-      height: 32px;
+      width: 28px;
+      height: 28px;
       border-radius: 50%;
       background: var(--cyan);
       color: #000;
@@ -616,7 +622,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 0.85rem;
+      font-size: 0.8rem;
       cursor: pointer;
       font-weight: 800;
       flex-shrink: 0;
@@ -625,16 +631,16 @@
     /* Message Floating Actions */
     .msg-actions {
       position: absolute;
-      top: -12px;
-      right: 12px;
-      background: rgba(16, 21, 38, 0.95);
+      top: -10px;
+      right: 10px;
+      background: rgba(15, 20, 36, 0.95);
       border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 3px 8px;
+      border-radius: 16px;
+      padding: 2px 6px;
       display: none;
-      gap: 6px;
+      gap: 4px;
       z-index: 10;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6);
       backdrop-filter: blur(10px);
     }
 
@@ -647,8 +653,8 @@
       border: none;
       color: var(--muted);
       cursor: pointer;
-      font-size: 0.85rem;
-      padding: 2px 4px;
+      font-size: 0.8rem;
+      padding: 1px 3px;
       border-radius: 4px;
       transition: 0.15s;
     }
@@ -660,18 +666,18 @@
 
     .scroll-bottom-pill {
       position: absolute;
-      bottom: 24px;
+      bottom: 20px;
       left: 50%;
       transform: translateX(-50%);
       background: var(--pink);
       color: #FFF;
-      padding: 6px 18px;
+      padding: 5px 14px;
       border-radius: 20px;
-      font-size: 0.78rem;
+      font-size: 0.74rem;
       font-weight: 700;
       cursor: pointer;
       display: none;
-      box-shadow: 0 6px 20px var(--pink-glow);
+      box-shadow: 0 4px 15px var(--pink-glow);
       z-index: 25;
       animation: pulse 2s infinite;
     }
@@ -679,9 +685,9 @@
     /* Composer Section */
     .composer {
       border-top: 1px solid var(--border);
-      background: rgba(16, 21, 38, 0.85);
+      background: rgba(15, 20, 36, 0.85);
       backdrop-filter: blur(20px);
-      padding: 12px 20px;
+      padding: 10px 16px;
       flex-shrink: 0;
     }
 
@@ -691,10 +697,10 @@
       align-items: center;
       background: rgba(6, 247, 210, 0.08);
       border-left: 3px solid var(--cyan);
-      padding: 6px 12px;
+      padding: 4px 10px;
       border-radius: 6px;
-      margin-bottom: 8px;
-      font-size: 0.8rem;
+      margin-bottom: 6px;
+      font-size: 0.78rem;
     }
 
     .reply-cancel-btn {
@@ -702,24 +708,24 @@
       border: none;
       color: var(--muted);
       cursor: pointer;
-      font-size: 0.9rem;
+      font-size: 0.85rem;
     }
 
     .quick-chips-row {
       display: flex;
-      gap: 6px;
+      gap: 5px;
       overflow-x: auto;
-      padding-bottom: 8px;
-      margin-bottom: 6px;
+      padding-bottom: 6px;
+      margin-bottom: 4px;
     }
 
     .chip-btn {
-      background: rgba(255, 255, 255, 0.05);
+      background: rgba(255, 255, 255, 0.04);
       border: 1px solid var(--border);
       color: var(--muted);
-      padding: 4px 10px;
-      border-radius: 12px;
-      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 10px;
+      font-size: 0.7rem;
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
@@ -734,21 +740,21 @@
 
     .composer-input-row {
       display: flex;
-      gap: 10px;
+      gap: 8px;
       align-items: flex-end;
     }
 
     .comp-textarea {
       flex: 1;
-      background: rgba(7, 9, 17, 0.85);
+      background: rgba(6, 7, 13, 0.85);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 14px;
+      border-radius: 10px;
+      padding: 8px 12px;
       color: #FFF;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       outline: none;
       resize: none;
-      max-height: 120px;
+      max-height: 100px;
       font-family: inherit;
       line-height: 1.4;
       transition: 0.2s;
@@ -756,13 +762,212 @@
 
     .comp-textarea:focus {
       border-color: var(--cyan);
-      box-shadow: 0 0 12px var(--cyan-glow);
+      box-shadow: 0 0 10px var(--cyan-glow);
     }
 
     .composer-actions {
       display: flex;
-      gap: 6px;
+      gap: 5px;
       align-items: center;
+    }
+
+    /* Column 3: Spy Recon & Intelligence Vault Drawer */
+    .intel-drawer {
+      width: 360px;
+      background: var(--sb-bg);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), width 0.25s ease;
+      z-index: 35;
+      position: relative;
+    }
+
+    .intel-drawer.collapsed {
+      width: 0;
+      overflow: hidden;
+      border-left: none;
+    }
+
+    .intel-header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(10, 13, 24, 0.95);
+    }
+
+    .intel-title {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 800;
+      font-size: 0.9rem;
+      color: #FFF;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .intel-tabs {
+      display: flex;
+      gap: 3px;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 20, 36, 0.5);
+    }
+
+    .itab-btn {
+      flex: 1;
+      padding: 5px 6px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--muted);
+      cursor: pointer;
+      text-align: center;
+      white-space: nowrap;
+      transition: 0.15s;
+    }
+
+    .itab-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #FFF;
+    }
+
+    .itab-btn.active {
+      background: rgba(139, 92, 246, 0.2);
+      border-color: var(--violet);
+      color: #FFF;
+    }
+
+    .intel-content-view {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .intel-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .intel-card-title {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 800;
+      font-size: 0.85rem;
+      color: var(--cyan);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .rights-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .right-item {
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 0.72rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Roster Member List Item */
+    .member-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid transparent;
+      margin-bottom: 4px;
+      transition: 0.15s;
+    }
+
+    .member-item:hover {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: var(--border);
+    }
+
+    .member-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #1C233B;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: #FFF;
+      flex-shrink: 0;
+    }
+
+    .member-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .member-name {
+      font-weight: 700;
+      font-size: 0.8rem;
+      color: #FFF;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .member-name:hover {
+      text-decoration: underline;
+    }
+
+    .member-sub {
+      font-size: 0.68rem;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .member-actions {
+      display: flex;
+      gap: 3px;
+    }
+
+    .m-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 3px 6px;
+      border-radius: 4px;
+      font-size: 0.68rem;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    .m-btn:hover {
+      background: var(--cyan);
+      color: #000;
+      border-color: var(--cyan);
     }
 
     /* Modal Styling */
@@ -784,20 +989,20 @@
     .modal-box {
       background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 20px;
-      max-width: 520px;
+      border-radius: 18px;
+      max-width: 500px;
       width: 100%;
       max-height: 85vh;
       overflow-y: auto;
-      padding: 24px;
+      padding: 20px;
       position: relative;
       box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
     }
 
     .modal-close {
       position: absolute;
-      top: 16px;
-      right: 16px;
+      top: 14px;
+      right: 14px;
       background: transparent;
       border: none;
       color: var(--muted);
@@ -805,7 +1010,6 @@
       cursor: pointer;
     }
 
-    /* Toast Notification */
     .toast {
       position: fixed;
       bottom: 24px;
@@ -813,10 +1017,10 @@
       background: var(--panel);
       border: 1px solid var(--cyan);
       color: #FFF;
-      padding: 10px 18px;
+      padding: 9px 16px;
       border-radius: 20px;
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 700;
       z-index: 200;
       opacity: 0;
@@ -830,13 +1034,27 @@
       transform: translateY(0);
     }
 
-    /* Animations */
     @keyframes pulse {
       0%, 100% { opacity: 1; transform: scale(1); }
       50% { opacity: 0.7; transform: scale(0.96); }
     }
 
     /* Mobile Breakpoints */
+    @media (max-width: 1024px) {
+      .intel-drawer {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        right: 0;
+        transform: translateX(100%);
+        width: 340px;
+      }
+      .intel-drawer.open-mob {
+        transform: translateX(0);
+        box-shadow: 0 0 50px rgba(0, 0, 0, 0.9);
+      }
+    }
+
     @media (max-width: 900px) {
       .sidebar {
         position: absolute;
@@ -860,12 +1078,12 @@
 
   <!-- Auth Modal -->
   <div class="modal-overlay" id="auth-modal">
-    <div class="modal-box" style="max-width: 400px; text-align: center;">
-      <img src="/mascot.png" style="width: 70px; margin-bottom: 1rem; filter: drop-shadow(0 0 15px var(--pink));">
-      <h2 style="font-family:'Orbitron',sans-serif; font-size:1.4rem; margin-bottom:0.4rem;">LIVE CHAT ACCESS</h2>
-      <p style="color:var(--muted); font-size:0.84rem; margin-bottom:1.4rem;">Enter Security Key to stream Telegram live chats</p>
+    <div class="modal-box" style="max-width: 380px; text-align: center;">
+      <img src="/mascot.png" style="width: 65px; margin-bottom: 0.8rem; filter: drop-shadow(0 0 15px var(--pink));">
+      <h2 style="font-family:'Orbitron',sans-serif; font-size:1.3rem; margin-bottom:0.3rem;">LIVE CHAT & SPY ACCESS</h2>
+      <p style="color:var(--muted); font-size:0.8rem; margin-bottom:1.2rem;">Enter Security Key to unlock real-time Telegram interceptor</p>
       <input type="password" id="auth-key-input" class="search-inp" placeholder="Enter Security Key..." style="margin-bottom:1rem; text-align:center" onkeypress="if(event.key==='Enter')submitAuth()">
-      <button class="btn btn-primary" style="width:100%; justify-content:center" onclick="submitAuth()">Unlock Live Stream ⚡</button>
+      <button class="btn btn-primary" style="width:100%; justify-content:center" onclick="submitAuth()">Unlock Control Center ⚡</button>
     </div>
   </div>
 
@@ -887,12 +1105,12 @@
   <!-- App Wrapper -->
   <div class="app">
     
-    <!-- Sidebar -->
+    <!-- Column 1: Sidebar -->
     <aside class="sidebar" id="sidebar">
       <div class="sb-top">
         <a href="/" class="brand">
           <img src="/mascot.png" alt="Paw Paw">
-          <div class="brand-text">PAW PAW <span class="brand-tag">LIVE</span></div>
+          <div class="brand-text">PAW PAW <span class="brand-tag">RADAR</span></div>
         </a>
         <div class="sb-nav-actions">
           <a href="/admin" class="btn-nav" title="Admin Control Center">👑 Admin</a>
@@ -908,17 +1126,18 @@
         <button class="tab-btn active" id="tab-all" onclick="switchCategory('all')">🌐 All Feed</button>
         <button class="tab-btn" id="tab-groups" onclick="switchCategory('groups')">👥 Groups (<span id="grp-count">0</span>)</button>
         <button class="tab-btn" id="tab-dms" onclick="switchCategory('dms')">👤 DMs (<span id="dm-count">0</span>)</button>
+        <button class="tab-btn" id="tab-events" onclick="switchCategory('events')">🚨 Events</button>
       </div>
 
       <div class="sb-chats-list" id="chats-list">
         <div style="color:var(--muted); font-size:0.8rem; text-align:center; padding:2rem">
-          ⏳ Connecting to live Telegram stream...
+          ⏳ Connecting to Telegram stream...
         </div>
       </div>
 
       <div class="sb-footer">
-        <div style="display:flex; align-items:center; gap:6px;">
-          <span>Engine:</span>
+        <div style="display:flex; align-items:center; gap:5px;">
+          <span>Speed:</span>
           <select id="poll-rate-sel" class="sel" onchange="changePollSpeed(this.value)">
             <option value="1500">⚡ 1.5s Turbo</option>
             <option value="2500" selected>⏱️ 2.5s Normal</option>
@@ -930,7 +1149,7 @@
       </div>
     </aside>
 
-    <!-- Main Live Stream -->
+    <!-- Column 2: Main Live Chat -->
     <main class="main">
       
       <!-- Topbar -->
@@ -950,8 +1169,8 @@
         </div>
 
         <div class="header-actions">
-          <button class="btn btn-secondary" id="btn-group-link" style="display:none" onclick="copyGroupLink()">🔗 Link</button>
-          <button class="btn btn-secondary" id="btn-group-members" style="display:none" onclick="openMembersModal()">👥 Members</button>
+          <input type="text" id="chat-filter-inp" class="search-inp" placeholder="🔍 Filter messages..." style="width:140px; padding:4px 8px; font-size:0.74rem" oninput="filterCurrentMessages(this.value)">
+          <button class="btn btn-intel-toggle" id="btn-intel" onclick="toggleIntelDrawer()">🕵️ Spy Intel</button>
           <button class="btn btn-secondary" onclick="fetchLiveStream(true)">🔄 Sync</button>
         </div>
       </header>
@@ -1004,6 +1223,80 @@
 
     </main>
 
+    <!-- Column 3: Spy Recon & Intelligence Vault Drawer -->
+    <aside class="intel-drawer" id="intel-drawer">
+      <div class="intel-header">
+        <div class="intel-title">
+          <span>🕵️ Intelligence Hub</span>
+        </div>
+        <button class="modal-close" style="position:static; font-size:1rem" onclick="toggleIntelDrawer()">✕</button>
+      </div>
+
+      <div class="intel-tabs">
+        <button class="itab-btn active" id="itab-recon" onclick="switchIntelTab('recon')">🕵️ Spy Recon</button>
+        <button class="itab-btn" id="itab-roster" onclick="switchIntelTab('roster')">👥 Roster (<span id="roster-cnt">0</span>)</button>
+        <button class="itab-btn" id="itab-links" onclick="switchIntelTab('links')">🔗 Links (<span id="links-cnt">0</span>)</button>
+        <button class="itab-btn" id="itab-export" onclick="switchIntelTab('export')">📥 Export</button>
+      </div>
+
+      <div class="intel-content-view" id="intel-view-recon">
+        <div class="intel-card">
+          <div class="intel-card-title">
+            <span>🛡️ Bot Admin Permissions</span>
+            <span id="recon-status-badge" class="chat-badge">CHECKING</span>
+          </div>
+          <div class="rights-grid" id="recon-rights-grid">
+            <div class="right-item"><span>Is Admin</span><span id="rr-admin">...</span></div>
+            <div class="right-item"><span>Delete Msgs</span><span id="rr-delete">...</span></div>
+            <div class="right-item"><span>Restrict Users</span><span id="rr-restrict">...</span></div>
+            <div class="right-item"><span>Pin Messages</span><span id="rr-pin">...</span></div>
+            <div class="right-item"><span>Invite Users</span><span id="rr-invite">...</span></div>
+            <div class="right-item"><span>Promote</span><span id="rr-promote">...</span></div>
+          </div>
+        </div>
+
+        <div class="intel-card">
+          <div class="intel-card-title">
+            <span>🔗 Group Security & Invite Link</span>
+          </div>
+          <div id="recon-invite-box" style="margin-top:4px">
+            <div style="font-size:0.76rem; color:var(--muted); margin-bottom:6px">Group Invite Link:</div>
+            <div style="display:flex; gap:6px">
+              <input type="text" id="recon-invite-inp" class="search-inp" readonly style="font-size:0.72rem; color:var(--cyan)">
+              <button class="btn btn-secondary" onclick="copyReconInvite()">📋</button>
+            </div>
+          </div>
+          <div style="margin-top:10px; font-size:0.76rem; color:var(--muted)">
+            Extracted Links Count: <span id="recon-links-count" style="color:#FFF; font-weight:700">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="intel-content-view" id="intel-view-roster" style="display:none">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px">
+          <input type="text" id="roster-search-inp" class="search-inp" placeholder="Search members in roster..." oninput="filterRosterMembers(this.value)">
+        </div>
+        <div id="roster-members-list" style="display:flex; flex-direction:column; gap:4px">
+          <div style="color:var(--muted); text-align:center; padding:1.5rem; font-size:0.8rem">Select a group to view member roster</div>
+        </div>
+      </div>
+
+      <div class="intel-content-view" id="intel-view-links" style="display:none">
+        <div id="vault-links-list" style="display:flex; flex-direction:column; gap:6px">
+          <div style="color:var(--muted); text-align:center; padding:1.5rem; font-size:0.8rem">Loading links vault...</div>
+        </div>
+      </div>
+
+      <div class="intel-content-view" id="intel-view-export" style="display:none">
+        <div class="intel-card" style="text-align:center; padding:1.5rem">
+          <div style="font-size:2rem; margin-bottom:0.5rem">📥</div>
+          <h4 style="font-family:'Outfit',sans-serif; color:#FFF; margin-bottom:0.4rem">Export Chat Transcript</h4>
+          <p style="font-size:0.78rem; color:var(--muted); margin-bottom:1rem">Download full conversation logs, timestamps, user IDs, and links shared in this group.</p>
+          <button class="btn btn-primary" onclick="exportChatTranscript()" style="width:100%; justify-content:center">Download JSON Transcript ⚡</button>
+        </div>
+      </div>
+    </aside>
+
   </div>
 
   <!-- Toast -->
@@ -1020,7 +1313,11 @@
     var isFetching = false;
     var allChats = [];
     var allDms = [];
+    var kickedEvents = [];
+    var currentGroupMembers = [];
+    var currentGroupLinks = [];
     var activeCategory = 'all';
+    var activeIntelTab = 'recon';
     var searchQuery = '';
     var soundEnabled = true;
     var autoScroll = true;
@@ -1028,6 +1325,7 @@
     var replyWho = '';
     var replySnippet = '';
     var knownMsgIds = new Set();
+    var allRenderedMsgs = [];
     var dingAudio = new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/O9cScIHoXN8s1vHwsdg8zzynAUCh2BzfDKbxsKG4LK78duGwkegsrvxW8bCR2Byu7FbxwJH4HK78VuHAkfgcruxW4cCR+Byu/FbhsJHYLK78duGwkegsrvxW8cCR2Byu/FbxwJ');
 
     function toast(msg) {
@@ -1064,6 +1362,17 @@
     function toggleSidebar() {
       var sb = document.getElementById('sidebar');
       if (sb) sb.classList.toggle('open');
+    }
+
+    function toggleIntelDrawer() {
+      var d = document.getElementById('intel-drawer');
+      var b = document.getElementById('btn-intel');
+      if (window.innerWidth < 1024) {
+        d.classList.toggle('open-mob');
+      } else {
+        d.classList.toggle('collapsed');
+      }
+      if (b) b.classList.toggle('active');
     }
 
     function esc(s) {
@@ -1120,12 +1429,12 @@
     function changePollSpeed(v) {
       pollInterval = parseInt(v, 10);
       startPolling();
-      toast('Polling speed updated');
+      toast('Speed updated: ' + (v === '0' ? 'Paused' : v + 'ms'));
     }
 
     function switchCategory(cat) {
       activeCategory = cat;
-      document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.remove('active'); });
+      document.querySelectorAll('.sb-tabs .tab-btn').forEach(function (b) { b.classList.remove('active'); });
       var btn = document.getElementById('tab-' + cat);
       if (btn) btn.classList.add('active');
       renderSidebarChats();
@@ -1140,6 +1449,11 @@
     function renderSidebarChats() {
       var list = document.getElementById('chats-list');
       if (!list) return;
+
+      if (activeCategory === 'events') {
+        renderEventsList(list);
+        return;
+      }
 
       var items = [];
       if (activeCategory === 'all') {
@@ -1203,32 +1517,42 @@
       list.innerHTML = html || '<div style="color:var(--muted); font-size:0.8rem; text-align:center; padding:2rem">No channels found</div>';
     }
 
+    function renderEventsList(list) {
+      if (!kickedEvents || kickedEvents.length === 0) {
+        list.innerHTML = '<div style="color:var(--muted); font-size:0.8rem; text-align:center; padding:2rem">No moderation events recorded</div>';
+        return;
+      }
+      var h = '';
+      kickedEvents.slice(0, 30).forEach(function (e) {
+        var time = e.created_at ? new Date(e.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+        h += '<div class="chat-card" style="cursor:default">';
+        h += '  <div class="chat-avatar" style="background:rgba(239,68,68,0.2); color:var(--red)">🚨</div>';
+        h += '  <div class="chat-card-info">';
+        h += '    <div class="chat-card-head"><span class="chat-card-title" style="color:var(--red)">' + esc(e.user_name || 'Member') + '</span><span style="font-size:0.68rem;color:var(--muted)">' + time + '</span></div>';
+        h += '    <div class="chat-card-sub">' + esc(e.event_type || 'Event') + ' in ' + esc(e.chat_title || 'Group') + '</div>';
+        h += '  </div>';
+        h += '</div>';
+      });
+      list.innerHTML = h;
+    }
+
     function selectChat(chatId, title, avatar, invite) {
       activeChatId = chatId;
       activeChatTitle = title;
       sinceId = 0;
       knownMsgIds.clear();
+      allRenderedMsgs = [];
 
       var tEl = document.getElementById('header-title');
       var sEl = document.getElementById('header-sub');
       var aEl = document.getElementById('header-avatar');
       var bEl = document.getElementById('header-badge');
-      var lBtn = document.getElementById('btn-group-link');
-      var mBtn = document.getElementById('btn-group-members');
 
       if (tEl) tEl.textContent = title;
       if (aEl) aEl.textContent = avatar;
       if (bEl) bEl.textContent = chatId ? 'ACTIVE' : 'LIVE ALL';
       if (sEl) {
         sEl.textContent = chatId ? ('Channel ID: ' + chatId) : 'Streaming all incoming messages across all connected groups & DMs';
-      }
-
-      if (lBtn) {
-        lBtn.style.display = (chatId && String(chatId).startsWith('-')) ? 'inline-flex' : 'none';
-        lBtn.setAttribute('data-invite', invite || '');
-      }
-      if (mBtn) {
-        mBtn.style.display = (chatId && String(chatId).startsWith('-')) ? 'inline-flex' : 'none';
       }
 
       var feed = document.getElementById('messages-feed');
@@ -1239,7 +1563,13 @@
       renderSidebarChats();
       fetchLiveStream(true);
 
-      // Close mobile drawer
+      // Load Spy Recon Intel for this chat
+      if (chatId && String(chatId).startsWith('-')) {
+        loadSpyIntel(chatId);
+        loadGroupMembers(chatId);
+        loadGroupLinks(chatId);
+      }
+
       var sb = document.getElementById('sidebar');
       if (sb && window.innerWidth < 900) {
         sb.classList.remove('open');
@@ -1272,6 +1602,9 @@
             var dc = document.getElementById('dm-count');
             if (dc) dc.textContent = d.members.length;
           }
+          if (d.kickedMembers && Array.isArray(d.kickedMembers)) {
+            kickedEvents = d.kickedMembers;
+          }
           if (d.chats || d.members) {
             renderSidebarChats();
           }
@@ -1293,6 +1626,7 @@
       if (isFullReload) {
         feed.innerHTML = '';
         knownMsgIds.clear();
+        allRenderedMsgs = [];
       }
 
       if (msgs.length === 0 && isFullReload) {
@@ -1306,12 +1640,15 @@
       msgs.forEach(function (m) {
         if (knownMsgIds.has(m.id)) return;
         knownMsgIds.add(m.id);
+        allRenderedMsgs.push(m);
         if (m.id > sinceId) sinceId = m.id;
         newCount++;
 
         var row = document.createElement('div');
         row.className = 'msg-row' + (m.is_from_bot ? ' bot' : '');
         row.id = 'msg-' + m.id;
+        row.setAttribute('data-text', (m.message || '').toLowerCase());
+        row.setAttribute('data-sender', (m.first_name || m.username || '').toLowerCase());
 
         var sender = esc(m.first_name || m.username || (m.is_from_bot ? 'Paw Paw Bot' : 'User'));
         var uname = m.username ? ('@' + esc(m.username)) : '';
@@ -1331,7 +1668,7 @@
           } else if (m.media_url.match(/\.(mp3|ogg|wav|m4a)/i)) {
             mediaHtml = '<div class="audio-player-card">' +
               '<button class="audio-play-btn" onclick="playAudioStream(\'' + esc(m.media_url) + '\', this)">▶</button>' +
-              '<span style="font-size:0.75rem; color:var(--muted)">Voice / Audio Note</span>' +
+              '<span style="font-size:0.75rem; color:var(--muted)">Voice Note</span>' +
             '</div>';
           } else {
             mediaHtml = '<div style="margin-top:6px"><a href="' + esc(m.media_url) + '" target="_blank" style="color:var(--cyan); font-size:0.8rem">📎 View Attached Media</a></div>';
@@ -1375,7 +1712,6 @@
         feed.appendChild(row);
       });
 
-      // Keep DOM clean: max 250 messages
       while (feed.children.length > 250) {
         feed.removeChild(feed.firstChild);
       }
@@ -1411,6 +1747,21 @@
       var pill = document.getElementById('scroll-pill');
       if (pill) pill.style.display = 'none';
       autoScroll = true;
+    }
+
+    // In-Chat Message Filter
+    function filterCurrentMessages(q) {
+      var query = (q || '').trim().toLowerCase();
+      var rows = document.querySelectorAll('.messages-feed .msg-row');
+      rows.forEach(function(r) {
+        if (!query) {
+          r.style.display = 'flex';
+          return;
+        }
+        var txt = r.getAttribute('data-text') || '';
+        var snd = r.getAttribute('data-sender') || '';
+        r.style.display = (txt.includes(query) || snd.includes(query)) ? 'flex' : 'none';
+      });
     }
 
     // Reply Handling
@@ -1622,24 +1973,167 @@
       });
     }
 
-    function copyGroupLink() {
-      var btn = document.getElementById('btn-group-link');
-      var inv = btn ? btn.getAttribute('data-invite') : '';
-      if (!inv && activeChatId) {
-        fetch('/api/admin/fetch-group-link?key=' + KEY + '&chatId=' + activeChatId)
-          .then(function (r) { return r.json(); })
-          .then(function (d) {
-            if (d.link) {
-              navigator.clipboard.writeText(d.link);
-              toast('Group Link Copied 📋');
-            } else {
-              toast('No invite link available');
-            }
-          });
-      } else if (inv) {
-        navigator.clipboard.writeText(inv);
-        toast('Group Link Copied 📋');
+    // ══════════════════════════════════════════════════════════
+    // SPY INTEL, ROSTER & LINKS VAULT SYSTEM
+    // ══════════════════════════════════════════════════════════
+    function switchIntelTab(tab) {
+      activeIntelTab = tab;
+      document.querySelectorAll('.itab-btn').forEach(function(b) { b.classList.remove('active'); });
+      var btn = document.getElementById('itab-' + tab);
+      if (btn) btn.classList.add('active');
+
+      document.getElementById('intel-view-recon').style.display = (tab === 'recon' ? 'flex' : 'none');
+      document.getElementById('intel-view-roster').style.display = (tab === 'roster' ? 'flex' : 'none');
+      document.getElementById('intel-view-links').style.display = (tab === 'links' ? 'flex' : 'none');
+      document.getElementById('intel-view-export').style.display = (tab === 'export' ? 'flex' : 'none');
+    }
+
+    function loadSpyIntel(chatId) {
+      fetch('/api/admin?endpoint=live-chat&key=' + encodeURIComponent(KEY) + '&action=spy-intel&chatId=' + chatId)
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+          if (!d.ok) return;
+          var r = d.rights || {};
+          var sBadge = document.getElementById('recon-status-badge');
+          if (sBadge) sBadge.textContent = r.status ? r.status.toUpperCase() : 'MEMBER';
+
+          document.getElementById('rr-admin').textContent = r.is_admin ? '✅ YES' : '❌ NO';
+          document.getElementById('rr-delete').textContent = r.can_delete_messages ? '✅ YES' : '❌ NO';
+          document.getElementById('rr-restrict').textContent = r.can_restrict_members ? '✅ YES' : '❌ NO';
+          document.getElementById('rr-pin').textContent = r.can_pin_messages ? '✅ YES' : '❌ NO';
+          document.getElementById('rr-invite').textContent = r.can_invite_users ? '✅ YES' : '❌ NO';
+          document.getElementById('rr-promote').textContent = r.can_promote_members ? '✅ YES' : '❌ NO';
+
+          var invInp = document.getElementById('recon-invite-inp');
+          if (invInp) invInp.value = d.inviteLink || 'No link generated yet';
+
+          var lc = document.getElementById('recon-links-count');
+          if (lc) lc.textContent = d.extractedLinksCount || 0;
+        });
+    }
+
+    function copyReconInvite() {
+      var invInp = document.getElementById('recon-invite-inp');
+      if (invInp && invInp.value && invInp.value.startsWith('http')) {
+        navigator.clipboard.writeText(invInp.value);
+        toast('Invite link copied: ' + invInp.value);
+      } else {
+        toast('No invite link available');
       }
+    }
+
+    function loadGroupMembers(chatId) {
+      var list = document.getElementById('roster-members-list');
+      if (list) list.innerHTML = '<div style="color:var(--muted); text-align:center; padding:1.5rem; font-size:0.8rem">⏳ Scanning member roster...</div>';
+
+      fetch('/api/admin?endpoint=live-chat&key=' + encodeURIComponent(KEY) + '&action=group-members&chatId=' + chatId)
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+          if (!d.ok || !Array.isArray(d.members)) return;
+          currentGroupMembers = d.members;
+          var rCnt = document.getElementById('roster-cnt');
+          if (rCnt) rCnt.textContent = d.members.length;
+          renderRosterList(d.members);
+        });
+    }
+
+    function renderRosterList(members) {
+      var list = document.getElementById('roster-members-list');
+      if (!list) return;
+
+      if (!members || members.length === 0) {
+        list.innerHTML = '<div style="color:var(--muted); text-align:center; padding:1.5rem; font-size:0.8rem">No members found</div>';
+        return;
+      }
+
+      var h = '';
+      members.forEach(function(m) {
+        var name = esc(m.first_name || m.username || 'Member');
+        var uname = m.username ? ('@' + esc(m.username)) : ('ID: ' + m.user_id);
+        var adminBadge = m.is_admin ? '<span class="chat-badge" style="background:rgba(244,63,94,0.2);color:var(--pink);margin-left:4px">👑 Admin</span>' : '';
+        var safeTag = m.username ? ('@' + m.username) : name;
+
+        h += '<div class="member-item">';
+        h += '  <img src="' + (m.avatar_url || '/mascot.png') + '" class="member-avatar" onerror="this.src=\'/mascot.png\'">';
+        h += '  <div class="member-info">';
+        h += '    <div class="member-name" onclick="openDossier(' + m.user_id + ')">' + name + adminBadge + '</div>';
+        h += '    <div class="member-sub">' + uname + ' · ' + (m.message_count || 0) + ' msgs</div>';
+        h += '  </div>';
+        h += '  <div class="member-actions">';
+        h += '    <button class="m-btn" title="Tag in chat" onclick="tagInChat(\'' + safeTag.replace(/'/g, "\\'") + '\')">@</button>';
+        h += '    <button class="m-btn" title="Filter messages" onclick="filterByMemberName(\'' + name.replace(/'/g, "\\'") + '\')">🔍</button>';
+        h += '    <button class="m-btn" title="View Dossier" onclick="openDossier(' + m.user_id + ')">👤</button>';
+        h += '  </div>';
+        h += '</div>';
+      });
+
+      list.innerHTML = h;
+    }
+
+    function filterRosterMembers(q) {
+      var query = (q || '').trim().toLowerCase();
+      var filtered = currentGroupMembers.filter(function(m) {
+        var n = (m.first_name || '').toLowerCase();
+        var u = (m.username || '').toLowerCase();
+        return n.includes(query) || u.includes(query);
+      });
+      renderRosterList(filtered);
+    }
+
+    function tagInChat(tag) {
+      var inp = document.getElementById('comp-inp');
+      if (inp) {
+        inp.value = (inp.value ? inp.value + ' ' : '') + tag + ' ';
+        inp.focus();
+      }
+    }
+
+    function filterByMemberName(name) {
+      var inp = document.getElementById('chat-filter-inp');
+      if (inp) {
+        inp.value = name;
+        filterCurrentMessages(name);
+        toast('🔍 Filtered by: ' + name);
+      }
+    }
+
+    function loadGroupLinks(chatId) {
+      var list = document.getElementById('vault-links-list');
+      if (list) list.innerHTML = '<div style="color:var(--muted); text-align:center; padding:1.5rem; font-size:0.8rem">⏳ Loading links vault...</div>';
+
+      fetch('/api/admin?endpoint=live-chat&key=' + encodeURIComponent(KEY) + '&action=links&chatId=' + chatId)
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+          if (!d.ok || !Array.isArray(d.links)) return;
+          currentGroupLinks = d.links;
+          var lCnt = document.getElementById('links-cnt');
+          if (lCnt) lCnt.textContent = d.links.length;
+
+          if (d.links.length === 0) {
+            list.innerHTML = '<div style="color:var(--muted); text-align:center; padding:1.5rem; font-size:0.8rem">No links found in chat</div>';
+            return;
+          }
+
+          var h = '';
+          d.links.slice(0, 30).forEach(function(l) {
+            var time = l.created_at ? new Date(l.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
+            h += '<div style="background:var(--card); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:0.75rem">';
+            h += '  <a href="' + esc(l.url) + '" target="_blank" style="color:var(--cyan); font-weight:700; text-decoration:none; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">🔗 ' + esc(l.url) + '</a>';
+            h += '  <div style="color:var(--muted); font-size:0.68rem; margin-top:2px">Shared by ' + esc(l.sender || 'Member') + ' · ' + time + '</div>';
+            h += '</div>';
+          });
+          list.innerHTML = h;
+        });
+    }
+
+    function exportChatTranscript() {
+      if (!activeChatId) {
+        alert('Please select a specific chat to export!');
+        return;
+      }
+      var url = '/api/admin?endpoint=live-chat&key=' + encodeURIComponent(KEY) + '&action=export&chatId=' + encodeURIComponent(activeChatId);
+      window.open(url, '_blank');
+      toast('Export download triggered 📥');
     }
 
     // Dossier Modal
@@ -1659,29 +2153,28 @@
           var u = d.user || {};
           var s = d.stats || {};
           var mem = d.memories || [];
-          var ins = d.insights || [];
 
-          var html = '<div style="display:flex; align-items:center; gap:14px; margin-bottom:1.5rem">';
-          html += '  <img src="' + (u.avatar_url || '/mascot.png') + '" style="width:55px;height:55px;border-radius:50%;object-fit:cover;border:2px solid var(--cyan)">';
+          var html = '<div style="display:flex; align-items:center; gap:14px; margin-bottom:1.2rem">';
+          html += '  <img src="' + (u.avatar_url || '/mascot.png') + '" style="width:50px;height:50px;border-radius:50%;object-fit:cover;border:2px solid var(--cyan)">';
           html += '  <div>';
-          html += '    <h3 style="font-family:\'Outfit\',sans-serif; font-size:1.2rem; color:#FFF">' + esc(u.first_name || 'User') + '</h3>';
-          html += '    <div style="font-size:0.8rem; color:var(--muted)">' + (u.username ? '@' + esc(u.username) : 'ID: ' + u.telegram_id) + '</div>';
+          html += '    <h3 style="font-family:\'Outfit\',sans-serif; font-size:1.15rem; color:#FFF">' + esc(u.first_name || 'User') + '</h3>';
+          html += '    <div style="font-size:0.75rem; color:var(--muted)">' + (u.username ? '@' + esc(u.username) : 'ID: ' + u.telegram_id) + '</div>';
           html += '  </div>';
           html += '</div>';
 
-          html += '<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:1.5rem">';
-          html += '  <div style="background:var(--card); padding:10px; border-radius:10px; text-align:center"><div style="font-size:1.2rem; font-weight:800; color:var(--cyan)">' + s.totalMessages + '</div><div style="font-size:0.7rem; color:var(--muted)">Messages</div></div>';
-          html += '  <div style="background:var(--card); padding:10px; border-radius:10px; text-align:center"><div style="font-size:1.2rem; font-weight:800; color:var(--pink)">' + s.totalCommands + '</div><div style="font-size:0.7rem; color:var(--muted)">Commands</div></div>';
-          html += '  <div style="background:var(--card); padding:10px; border-radius:10px; text-align:center"><div style="font-size:1.2rem; font-weight:800; color:var(--violet)">' + s.totalGenerations + '</div><div style="font-size:0.7rem; color:var(--muted)">Generations</div></div>';
+          html += '<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:1.2rem">';
+          html += '  <div style="background:var(--card); padding:8px; border-radius:8px; text-align:center"><div style="font-size:1.1rem; font-weight:800; color:var(--cyan)">' + s.totalMessages + '</div><div style="font-size:0.68rem; color:var(--muted)">Messages</div></div>';
+          html += '  <div style="background:var(--card); padding:8px; border-radius:8px; text-align:center"><div style="font-size:1.1rem; font-weight:800; color:var(--pink)">' + s.totalCommands + '</div><div style="font-size:0.68rem; color:var(--muted)">Commands</div></div>';
+          html += '  <div style="background:var(--card); padding:8px; border-radius:8px; text-align:center"><div style="font-size:1.1rem; font-weight:800; color:var(--violet)">' + s.totalGenerations + '</div><div style="font-size:0.68rem; color:var(--muted)">Generations</div></div>';
           html += '</div>';
 
-          html += '<h4 style="font-family:\'Outfit\',sans-serif; color:var(--cyan); font-size:0.95rem; margin-bottom:8px">🧠 Extracted AI Memory Facts (' + mem.length + ')</h4>';
+          html += '<h4 style="font-family:\'Outfit\',sans-serif; color:var(--cyan); font-size:0.9rem; margin-bottom:6px">🧠 Saved Memory Facts (' + mem.length + ')</h4>';
           if (mem.length === 0) {
-            html += '<div style="font-size:0.8rem; color:var(--muted); margin-bottom:1.5rem">No saved memory facts yet</div>';
+            html += '<div style="font-size:0.78rem; color:var(--muted); margin-bottom:1rem">No saved memory facts yet</div>';
           } else {
-            html += '<div style="display:flex; flex-direction:column; gap:6px; max-height:160px; overflow-y:auto; margin-bottom:1.5rem">';
+            html += '<div style="display:flex; flex-direction:column; gap:5px; max-height:160px; overflow-y:auto; margin-bottom:1rem">';
             mem.forEach(function (m) {
-              html += '<div style="background:rgba(255,255,255,0.03); border-left:2px solid var(--cyan); padding:6px 10px; border-radius:4px; font-size:0.78rem">';
+              html += '<div style="background:rgba(255,255,255,0.03); border-left:2px solid var(--cyan); padding:5px 8px; border-radius:4px; font-size:0.75rem">';
               html += '  <span style="font-weight:700; color:#FFF">' + esc(m.fact_type) + ':</span> ' + esc(m.fact_text);
               html += '</div>';
             });
@@ -1715,7 +2208,6 @@
       };
     }
 
-    // Start on load
     window.addEventListener('DOMContentLoaded', init);
   </script>
 </body>
