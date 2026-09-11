@@ -1315,15 +1315,16 @@
         </a>
 
         <div class="nav-links">
-          <a href="#live-system" class="nav-link">💬 Live Chat Feed</a>
+          <a href="#live-system" class="nav-link">💬 Live Chat</a>
           <a href="#features" class="nav-link">✨ AI Powers</a>
           <a href="#commands" class="nav-link">⌨️ Commands</a>
+          <a href="#admin-suite" class="nav-link" style="color: #F43F5E; font-weight: 700;">👑 Admin & DB</a>
           <a href="#stats" class="nav-link">📊 Live Stats</a>
         </div>
 
         <div class="nav-actions">
-          <a href="/live-chat" class="btn btn-secondary" title="Open Real-time Admin & Chat Control Center">
-            📡 Live Feed Center
+          <a href="/admin?tab=livechat" class="btn btn-secondary" style="border-color: rgba(244, 63, 94, 0.4); color: #FB7185; background: rgba(244, 63, 94, 0.08);" title="Open Master Admin & Live Chat Control Center">
+            👑 Live Chat & Admin
           </a>
           <a href="https://t.me/PawPawKitten_bot" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
             ⚡ Add to Telegram
@@ -1354,8 +1355,11 @@
             <a href="https://t.me/PawPawKitten_bot" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="font-size: 1.05rem; padding: 0.85rem 1.8rem;">
               ⚡ Launch on Telegram
             </a>
+            <a href="/admin?tab=livechat" class="btn btn-secondary" style="font-size: 1.05rem; padding: 0.85rem 1.8rem; border-color: rgba(244, 63, 94, 0.5); color: #FB7185; background: rgba(244, 63, 94, 0.1);">
+              👑 Master Admin & Live Chat
+            </a>
             <a href="#live-system" class="btn btn-secondary" style="font-size: 1.05rem; padding: 0.85rem 1.8rem;">
-              💬 Test Live Web Chat
+              💬 Web AI Chat
             </a>
           </div>
 
@@ -1754,7 +1758,85 @@
         </div>
       </section>
 
-      <!-- Section 5: Live Global Telemetry Stats -->
+      <!-- Section 5: Master Admin & Database Control Suite -->
+      <section id="admin-suite" style="margin-bottom: 5rem;">
+        <div style="text-align: center; margin-bottom: 2.5rem;">
+          <div class="hero-pill" style="display: inline-flex; border-color: rgba(244, 63, 94, 0.3); color: #FB7185; background: rgba(244, 63, 94, 0.08);">
+            <span class="pulse-dot" style="background: #F43F5E; box-shadow: 0 0 10px #F43F5E;"></span>
+            <span>RESTRICTED ACCESS · FULL DATABASE & REAL-TIME CONTROLS</span>
+          </div>
+          <h2 style="font-family: 'Outfit', sans-serif; font-size: 2.3rem; font-weight: 900; color: #FFF; margin-top: 0.8rem;">
+            MASTER ADMIN & <span style="background: linear-gradient(135deg, #F43F5E, #8B5CF6); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">DATABASE HUB</span>
+          </h2>
+          <p style="color: var(--text-secondary); max-width: 650px; margin: 0.5rem auto 0; font-size: 1rem;">
+            Direct SQL database query inspection, user dossier memories, universal broadcast engine, and unified real-time live chat interception.
+          </p>
+        </div>
+
+        <div class="feature-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 2.5rem;">
+          <div class="feature-card">
+            <div class="feature-icon" style="background: rgba(244, 63, 94, 0.15); border-color: rgba(244, 63, 94, 0.3); color: #FB7185;">🗄️</div>
+            <h3>SQL Database Editor</h3>
+            <p>Directly inspect, query, edit, and duplicate database records across all Postgres clusters. View user memories, command logs, and facts in real time.</p>
+            <div class="feature-tags">
+              <a href="/admin?tab=db" class="ft-tag pink" style="text-decoration:none">Launch DB Viewer →</a>
+            </div>
+          </div>
+
+          <div class="feature-card">
+            <div class="feature-icon" style="background: rgba(6, 247, 210, 0.15); border-color: rgba(6, 247, 210, 0.3); color: var(--accent-cyan);">💬</div>
+            <h3>Unified Live Chat Stream</h3>
+            <p>Native zero-iframe live chat interceptor. Watch real-time conversations across all 380+ groups, send bot replies, add reactions, pin messages, and ban trolls.</p>
+            <div class="feature-tags">
+              <a href="/admin?tab=livechat" class="ft-tag cyan" style="text-decoration:none">Open Live Chat Stream →</a>
+            </div>
+          </div>
+
+          <div class="feature-card">
+            <div class="feature-icon" style="background: rgba(139, 92, 246, 0.15); border-color: rgba(139, 92, 246, 0.3); color: #C084FC;">📢</div>
+            <h3>Universal Broadcast Engine</h3>
+            <p>Dispatch rich HTML broadcasts with multi-image photo albums, interactive Telegram buttons, and pin-to-all options across all active groups with 1 click.</p>
+            <div class="feature-tags">
+              <a href="/admin?tab=broadcast" class="ft-tag violet" style="text-decoration:none">Open Broadcast Hub →</a>
+            </div>
+          </div>
+
+          <div class="feature-card">
+            <div class="feature-icon" style="background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.3); color: #FBBF24;">🔑</div>
+            <h3>Access Key Generator</h3>
+            <p>Generate timed access keys (hours, days, lifetime) with custom lookup limits for premium VIP users or client deployments.</p>
+            <div class="feature-tags">
+              <a href="/admin?tab=keys" class="ft-tag" style="text-decoration:none; color:#FBBF24; border-color:rgba(245,158,11,0.3)">Generate Keys →</a>
+            </div>
+          </div>
+
+          <div class="feature-card">
+            <div class="feature-icon" style="background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.3); color: #34D399;">👤</div>
+            <h3>User Dossiers & Memory</h3>
+            <p>View extracted user facts, confidence scores, message history, command frequency, and ban status for every chatter in your community.</p>
+            <div class="feature-tags">
+              <a href="/admin?tab=users" class="ft-tag" style="text-decoration:none; color:#34D399; border-color:rgba(16,185,129,0.3)">Inspect Users →</a>
+            </div>
+          </div>
+
+          <div class="feature-card">
+            <div class="feature-icon" style="background: rgba(99, 102, 241, 0.15); border-color: rgba(99, 102, 241, 0.3); color: #818CF8;">🤖</div>
+            <h3>AI Console & Diagnostics</h3>
+            <p>Direct live playground with multi-model provider race controls, temperature adjustments, and live token usage metrics.</p>
+            <div class="feature-tags">
+              <a href="/admin?tab=aiconsole" class="ft-tag" style="text-decoration:none; color:#818CF8; border-color:rgba(99,102,241,0.3)">AI Diagnostics →</a>
+            </div>
+          </div>
+        </div>
+
+        <div style="text-align: center;">
+          <a href="/admin?tab=livechat" class="btn btn-primary" style="font-size: 1.05rem; padding: 0.9rem 2.5rem; background: linear-gradient(135deg, #F43F5E, #8B5CF6); border: none; box-shadow: 0 10px 30px rgba(244, 63, 94, 0.35);">
+            ⚡ Enter Master Admin & Live Chat Center (/admin)
+          </a>
+        </div>
+      </section>
+
+      <!-- Section 6: Live Global Telemetry Stats -->
       <section id="stats">
         <div class="stats-banner">
           <div class="stat-box">
@@ -1776,7 +1858,7 @@
         </div>
       </section>
 
-      <!-- Section 6: Call To Action Banner -->
+      <!-- Section 7: Call To Action Banner -->
       <section class="cta-banner">
         <h2>Bring Paw Paw to Your Groups Today</h2>
         <p>Unlock hilarious AI banters, group chameleon adaptations, reels downloads, and fonts in seconds.</p>
@@ -1784,8 +1866,8 @@
           <a href="https://t.me/PawPawKitten_bot" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="font-size: 1.1rem; padding: 0.9rem 2.2rem;">
             ⚡ Add Paw Paw to Telegram
           </a>
-          <a href="/live-chat" class="btn btn-secondary" style="font-size: 1.1rem; padding: 0.9rem 2.2rem;">
-            📡 Open Live Chat Center
+          <a href="/admin?tab=livechat" class="btn btn-secondary" style="font-size: 1.1rem; padding: 0.9rem 2.2rem;">
+            👑 Open Live Chat & Admin
           </a>
         </div>
       </section>
@@ -1797,10 +1879,11 @@
       <div>
         <strong>Paw Paw AI Companion</strong> © 2026. Built with high wit, female Hindi grammar, and sub-second multi-model racing.
       </div>
-      <div style="display: flex; gap: 1.5rem;">
+      <div style="display: flex; gap: 1.5rem; flex-wrap: wrap;">
         <a href="https://t.me/PawPawKitten_bot" target="_blank">Telegram Bot</a>
-        <a href="/live-chat">Live Chat Control</a>
-        <a href="/admin">Admin Panel</a>
+        <a href="/admin?tab=livechat">👑 Unified Live Chat</a>
+        <a href="/admin?tab=db">🗄️ Database</a>
+        <a href="/admin">Master Admin</a>
         <a href="#hero">Back to Top ↑</a>
       </div>
     </footer>
