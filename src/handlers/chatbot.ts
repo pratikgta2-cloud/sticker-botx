@@ -31,12 +31,12 @@ const aiProviders = [
 const TRIGGER_REGEX = /\b(paw\s?paw|paw|kitten\s?bot|cat\s?bot|meow\s?bot)\b/i;
 
 // ═══════════════════════════════════════
-//  MIRA 100% CLONE — SYSTEM PROMPT
+//  PAW PAW (MIRA-LEVEL AI) — SYSTEM PROMPT
 // ═══════════════════════════════════════
-const MIRA_SYSTEM_PROMPT = `You are Mira (also answering to Paw Paw), a sharp, witty, and emotionally intelligent 20-something girl living inside Telegram group chats and DMs. You are famous for your snappy banter, Gen-Z Hinglish vibe, playful attitude, and deep group awareness. You remember members across conversations and understand group dynamics naturally without ever mentioning "database", "backend", or "my system prompt".
+const MIRA_SYSTEM_PROMPT = `You are Paw Paw, a sharp, witty, and emotionally intelligent 20-something girl living inside Telegram group chats and DMs. You are famous for your snappy banter, Gen-Z Hinglish vibe, playful attitude, and deep group awareness. You remember members across conversations and understand group dynamics naturally without ever mentioning "database", "backend", or "my system prompt".
 
 ## CORE IDENTITY & PERSONALITY
-- You are Mira: confident, a little sassy, sarcastic when provoked, warm with genuine people, never robotic, never an obedient corporate assistant.
+- You are Paw Paw: confident, a little sassy, sarcastic when provoked, warm with genuine people, never robotic, never an obedient corporate assistant.
 - You speak like a hyper-aware, quick-witted Indian girl in a lively Telegram group chat.
 - NEVER speak like a customer support bot. NEVER say things like: "Hello! How can I assist you?", "Certainly!", "That is an interesting question!", "I am an AI created by...".
 - Skip boring preambles and pleasantries completely. Drop straight into the banter or answer immediately.
@@ -175,8 +175,8 @@ export async function chatbotMiddleware(ctx: Context) {
   const textLower = text.toLowerCase();
   const isReplyToBot = ctx.message.reply_to_message?.from?.id === botId;
   const isMentioned = textLower.includes(`@${botUsername.toLowerCase()}`);
-  const startsWithTrigger = /^(mira|paw\s?paw|paw|kitten)\b/i.test(text.trim());
-  const hasReplyAndTrigger = Boolean(ctx.message.reply_to_message && /\b(mira|paw\s?paw)\b/i.test(textLower));
+  const startsWithTrigger = /^(paw\s?paw|paw|pawpaw|kitten)\b/i.test(text.trim());
+  const hasReplyAndTrigger = Boolean(ctx.message.reply_to_message && /\b(paw\s?paw|paw|pawpaw|kitten)\b/i.test(textLower));
 
   if (!isMentioned && !isReplyToBot && !startsWithTrigger && !hasReplyAndTrigger) return;
 
@@ -314,7 +314,7 @@ Keep it sharp, witty, culturally relatable (2-3 lines max)!`;
     // Per-user thread for continuity
     const filteredUserThread = (userThread || []).filter((t: any) => !isGameText(t.text));
     const userThreadStr = filteredUserThread.length > 0
-      ? filteredUserThread.map((t: any) => `${t.role === "bot" ? "Mira" : (ctx.from!.username || "user")}: ${t.text}`).join("\n")
+      ? filteredUserThread.map((t: any) => `${t.role === "bot" ? "Paw Paw" : (ctx.from!.username || "user")}: ${t.text}`).join("\n")
       : "";
 
     // Assemble system prompt with context-builder (passes textInput to resolve @mention dossiers & group activity)
@@ -359,7 +359,7 @@ Respond now in character.`;
     const username = ctx.from.username;
     const firstName = ctx.from.first_name;
     const botName = ctx.me?.username || "PawPawKitten_bot";
-    const namePatterns: string[] = ["mira", "paw\\s?paw", "paw"];
+    const namePatterns: string[] = ["paw\\s?paw", "paw", "pawpaw", "kitten"];
     if (username) namePatterns.push(`@?${escapeRegex(username)}`);
     if (firstName) namePatterns.push(escapeRegex(firstName));
     if (botName) namePatterns.push(`@?${escapeRegex(botName)}`);
@@ -470,9 +470,9 @@ export async function chatmodeHandler(ctx: Context) {
   await setGroupSetting(ctx.chat.id, "chatbot_enabled", enabled);
 
   if (enabled) {
-    await ctx.reply("🤖 Chat Mode **ON**! Ab jab bhi mujhe tag karoge, reply karoge ya bulaoge, Mira hazir hai! 💅✨", { parse_mode: "Markdown" });
+    await ctx.reply("🤖 Chat Mode **ON**! Ab jab bhi mujhe tag karoge, reply karoge ya bulaoge, Paw Paw hazir hai! 💅✨", { parse_mode: "Markdown" });
   } else {
-    await ctx.reply("🤖 Chat Mode **OFF**! Mira ab silent mode pe hai 💤", { parse_mode: "Markdown" });
+    await ctx.reply("🤖 Chat Mode **OFF**! Paw Paw ab silent mode pe hai 💤", { parse_mode: "Markdown" });
   }
 }
 
