@@ -977,6 +977,292 @@
         transform: none
       }
     }
+
+    /* ═══════════════════════════════════════════════════════════
+       NATIVE HIGH-SPEED LIVE CHAT STYLES (NO IFRAME)
+       ═══════════════════════════════════════════════════════════ */
+    .nlc-layout {
+      display: flex;
+      height: calc(100vh - 120px);
+      min-height: 550px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: rgba(14, 11, 26, 0.75);
+      backdrop-filter: blur(16px);
+      overflow: hidden;
+      position: relative;
+    }
+    .nlc-sidebar {
+      width: 320px;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      background: rgba(18, 14, 34, 0.85);
+      flex-shrink: 0;
+      transition: 0.25s ease;
+      z-index: 25;
+    }
+    .nlc-sb-head {
+      padding: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .nlc-sb-tabs {
+      display: flex;
+      gap: 4px;
+      margin-top: 8px;
+    }
+    .nlc-tab-btn {
+      flex: 1;
+      padding: 5px 8px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .nlc-tab-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+    .nlc-tab-btn.active {
+      background: rgba(255, 121, 198, 0.18);
+      border-color: var(--pink);
+      color: #fff;
+    }
+    .nlc-chats-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+    }
+    .nlc-chat-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.15s;
+      border: 1px solid transparent;
+      margin-bottom: 4px;
+    }
+    .nlc-chat-item:hover {
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .nlc-chat-item.active {
+      background: rgba(255, 121, 198, 0.15);
+      border-color: rgba(255, 121, 198, 0.35);
+    }
+    .nlc-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: #251b3d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      color: #fff;
+      font-size: 0.85rem;
+    }
+    .nlc-sb-footer {
+      padding: 8px 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(14, 11, 26, 0.6);
+    }
+    .nlc-main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: rgba(11, 9, 20, 0.95);
+      position: relative;
+      min-width: 0;
+    }
+    .nlc-chat-header {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(18, 14, 34, 0.7);
+      flex-shrink: 0;
+    }
+    .nlc-header-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(255, 121, 198, 0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+    }
+    .nlc-header-title {
+      font-weight: 800;
+      font-size: 0.95rem;
+      color: #fff;
+      font-family: 'Outfit', sans-serif;
+    }
+    .nlc-header-sub {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+    .nlc-mob-btn {
+      display: none;
+    }
+    .nlc-messages-wrap {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    .nlc-messages-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .nlc-msg-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      max-width: 85%;
+      position: relative;
+    }
+    .nlc-msg-row.bot {
+      margin-left: auto;
+      flex-direction: row-reverse;
+    }
+    .nlc-msg-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+    .nlc-sender-name {
+      font-weight: 700;
+      font-size: 0.78rem;
+      color: var(--pink);
+    }
+    .nlc-sender-username {
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+    .nlc-msg-bubble {
+      background: rgba(26, 20, 48, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 9px 13px;
+      font-size: 0.88rem;
+      line-height: 1.45;
+      position: relative;
+      word-break: break-word;
+    }
+    .nlc-msg-row.bot .nlc-msg-bubble {
+      background: linear-gradient(135deg, rgba(236, 72, 153, 0.22), rgba(124, 58, 237, 0.28));
+      border-color: rgba(236, 72, 153, 0.4);
+    }
+    .nlc-msg-actions {
+      position: absolute;
+      top: -8px;
+      right: 8px;
+      background: rgba(16, 12, 30, 0.95);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2px 6px;
+      display: none;
+      gap: 4px;
+      z-index: 10;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+    .nlc-msg-bubble:hover .nlc-msg-actions {
+      display: flex;
+    }
+    .nlc-act-btn {
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      font-size: 0.8rem;
+      padding: 2px 4px;
+      border-radius: 4px;
+      color: var(--muted);
+      transition: 0.15s;
+    }
+    .nlc-act-btn:hover {
+      color: #fff;
+      transform: scale(1.15);
+    }
+    .nlc-scroll-bottom-pill {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--pink);
+      color: #fff;
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
+      box-shadow: 0 4px 16px rgba(236,72,153,0.5);
+      z-index: 20;
+    }
+    .nlc-input-container {
+      border-top: 1px solid var(--border);
+      padding: 12px 16px;
+      background: rgba(18, 14, 34, 0.75);
+      flex-shrink: 0;
+    }
+    .nlc-reply-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255, 121, 198, 0.12);
+      border-left: 3px solid var(--pink);
+      padding: 6px 10px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-size: 0.78rem;
+    }
+    .nlc-cancel-reply {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    .nlc-input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .nlc-input-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    @media (max-width: 900px) {
+      .nlc-sidebar {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: -320px;
+        z-index: 30;
+      }
+      .nlc-sidebar.open {
+        left: 0;
+        box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+      }
+      .nlc-mob-btn {
+        display: inline-flex;
+      }
+    }
   </style>
 </head>
 
@@ -1116,6 +1402,11 @@
       <img src="/mascot.png" alt="Paw Paw">
       <span>PAW PAW</span>
     </div>
+    <div style="padding:0.4rem 0.8rem 0.2rem">
+      <a href="/" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;font-size:0.75rem;font-weight:700;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:var(--muted);border-radius:8px;text-decoration:none;padding:5px 8px;transition:0.15s">
+        ← Back to Website
+      </a>
+    </div>
     <nav class="sb-nav">
       <div class="sb-item on" data-tab="dashboard" onclick="switchTab('dashboard')">📊 <span>Dashboard</span></div>
       <div class="sb-item" data-tab="users" onclick="switchTab('users')">👤 <span>Users</span></div>
@@ -1143,6 +1434,7 @@
         <h2 id="page-title">📊 Dashboard</h2>
       </div>
       <div class="top-r">
+        <a href="/" class="btn btn-s btn-c" style="text-decoration:none;font-size:0.75rem">🏠 Website</a>
         <div style="display:flex;align-items:center;gap:4px">
           <select id="live-rate-select" onchange="changeLiveRate(this.value)" class="sel"
             style="font-size:.72rem;padding:2px 6px;border-radius:8px">
@@ -1568,9 +1860,87 @@
         </div>
       </div>
 
-      <!-- Live Chat Tab -->
+      <!-- Native Live Chat Tab (Unified & Fast) -->
       <div class="tab-c" id="tab-livechat">
-        <div id="lc-embed" style="width:100%;height:calc(100vh - 120px)"></div>
+        <div class="nlc-layout">
+          <!-- Channels & DMs Sidebar -->
+          <div class="nlc-sidebar" id="nlc-sb-pane">
+            <div class="nlc-sb-head">
+              <input type="text" id="nlc-search" class="inp" placeholder="🔍 Search groups or users..." oninput="nlcFilterChats(this.value)">
+              <div class="nlc-sb-tabs">
+                <button class="nlc-tab-btn active" id="nlc-tab-all" onclick="nlcSwitchCategory('all')">🌐 All</button>
+                <button class="nlc-tab-btn" id="nlc-tab-groups" onclick="nlcSwitchCategory('groups')">👥 Groups (<span id="nlc-grp-cnt">0</span>)</button>
+                <button class="nlc-tab-btn" id="nlc-tab-dms" onclick="nlcSwitchCategory('dms')">👤 DMs (<span id="nlc-dm-cnt">0</span>)</button>
+              </div>
+            </div>
+            <div class="nlc-chats-list" id="nlc-chats-list">
+              <div style="color:var(--muted);font-size:0.8rem;text-align:center;padding:2rem">⏳ Connecting chats stream...</div>
+            </div>
+            <div class="nlc-sb-footer">
+              <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.74rem;color:var(--muted)">
+                <span>Stream Mode:</span>
+                <select id="nlc-speed-select" class="sel" style="font-size:0.72rem;padding:2px 6px" onchange="nlcChangeSpeed(this.value)">
+                  <option value="1500">⚡ 1.5s Turbo</option>
+                  <option value="2500" selected>⏱️ 2.5s Normal</option>
+                  <option value="5000">🐢 5s Eco</option>
+                  <option value="0">⏸️ Paused</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Active Message Feed Area -->
+          <div class="nlc-main">
+            <div class="nlc-chat-header">
+              <div style="display:flex;align-items:center;gap:10px">
+                <button class="btn btn-s btn-c nlc-mob-btn" onclick="nlcToggleSidebar()">☰ Chats</button>
+                <div class="nlc-header-avatar" id="nlc-h-avatar">🌐</div>
+                <div>
+                  <div class="nlc-header-title" id="nlc-h-title">Global Live Firehose</div>
+                  <div class="nlc-header-sub" id="nlc-h-sub">Streaming all incoming messages from every group & DM in real-time</div>
+                </div>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center">
+                <button class="btn btn-s btn-c" id="nlc-action-link" style="display:none" onclick="nlcCopyGroupLink()">🔗 Link</button>
+                <button class="btn btn-s btn-c" id="nlc-action-members" style="display:none" onclick="nlcOpenMembersModal()">👥 Members</button>
+                <button class="btn btn-s" onclick="nlcFetchDelta(true)">🔄 Refresh</button>
+              </div>
+            </div>
+
+            <!-- Messages Stream -->
+            <div class="nlc-messages-wrap" id="nlc-messages-wrap" onscroll="nlcHandleScroll()">
+              <div class="nlc-messages-feed" id="nlc-messages-feed">
+                <div style="text-align:center;color:var(--muted);padding:3rem 1rem">
+                  <div style="font-size:2rem;margin-bottom:0.5rem">📡</div>
+                  Connecting to high-speed Telegram stream...
+                </div>
+              </div>
+              <div class="nlc-scroll-bottom-pill" id="nlc-scroll-pill" onclick="nlcScrollToBottom(true)">
+                ⬇️ New messages below
+              </div>
+            </div>
+
+            <!-- Bottom Input Row -->
+            <div class="nlc-input-container">
+              <div class="nlc-reply-banner" id="nlc-reply-banner" style="display:none">
+                <div style="display:flex;align-items:center;gap:8px;overflow:hidden">
+                  <span style="color:var(--pink);font-weight:700">↩️ Replying:</span>
+                  <span id="nlc-reply-who" style="font-weight:700;color:#fff"></span>
+                  <span id="nlc-reply-text" style="color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span>
+                </div>
+                <button class="nlc-cancel-reply" onclick="nlcCancelReply()">✕</button>
+              </div>
+              <div class="nlc-input-row">
+                <input type="text" id="nlc-msg-input" class="inp" placeholder="Type message or /command as Paw Paw Bot..." onkeypress="if(event.key==='Enter')nlcSendMessage()">
+                <div class="nlc-input-actions">
+                  <button class="btn btn-s btn-c" title="Quick AI Burn" onclick="nlcInsertText('paw isko roast kar')">🔥 Roast</button>
+                  <button class="btn btn-s btn-c" title="Rizz Shayari" onclick="nlcInsertText('paw ek killer pickup line sunao')">💘 Rizz</button>
+                  <button class="btn btn-s" id="nlc-send-btn" onclick="nlcSendMessage()">⚡ Send</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Broadcast -->
@@ -1927,8 +2297,13 @@
       hydrateAdminCache();
       syncAll();
       startLiveEngine();
-      // Pre-warm Live Chat stream iframe in background for instant 0ms tab opening
-      setTimeout(loadLiveChatEmbed, 400);
+      
+      var targetTab = new URLSearchParams(location.search).get('tab');
+      if (targetTab) {
+        setTimeout(function () { switchTab(targetTab); }, 80);
+      } else {
+        setTimeout(loadLiveChatEmbed, 400);
+      }
     }
 
     function startLiveEngine() {
@@ -3042,11 +3417,490 @@
       $('ai-msgs').appendChild(el); $('ai-msgs').scrollTop = $('ai-msgs').scrollHeight;
     }
 
+    // ══════════════════════════════════════════════════════════
+    // NATIVE HIGH-SPEED LIVE CHAT ENGINE (ZERO IFRAME / ZERO LAG)
+    // ══════════════════════════════════════════════════════════
+    var nlcActiveChatId = null; // null = Global Firehose
+    var nlcActiveChatTitle = 'Global Live Firehose';
+    var nlcSinceId = 0;
+    var nlcPollTimer = null;
+    var nlcPollInterval = 2500;
+    var nlcIsFetching = false;
+    var nlcChats = [];
+    var nlcDms = [];
+    var nlcCategory = 'all';
+    var nlcSearchQuery = '';
+    var nlcReplyMsgId = null;
+    var nlcReplyText = '';
+    var nlcReplyWho = '';
+    var nlcKnownMsgIds = new Set();
+    var nlcAutoScroll = true;
+
     function loadLiveChatEmbed() {
-      var container = $('lc-embed');
-      if (!container.hasChildNodes()) {
-        container.innerHTML = '<iframe src="/live-chat.html?key=' + encodeURIComponent(KEY) + '" style="width:100%;height:100%;border:none;border-radius:14px;background:transparent"></iframe>';
+      nlcInit();
+    }
+
+    function nlcInit() {
+      if (!KEY) return;
+      if (!document.getElementById('nlc-messages-feed')) return;
+      
+      if (!nlcPollTimer) {
+        nlcStartPoll();
       }
+      nlcFetchDelta(true);
+    }
+
+    function nlcStartPoll() {
+      if (nlcPollTimer) clearInterval(nlcPollTimer);
+      if (nlcPollInterval > 0) {
+        nlcPollTimer = setInterval(function () {
+          var el = document.getElementById('tab-livechat');
+          if (el && el.classList.contains('on')) {
+            nlcFetchDelta(false);
+          }
+        }, nlcPollInterval);
+      }
+    }
+
+    function nlcChangeSpeed(val) {
+      nlcPollInterval = parseInt(val, 10);
+      nlcStartPoll();
+    }
+
+    function nlcSwitchCategory(cat) {
+      nlcCategory = cat;
+      document.querySelectorAll('.nlc-tab-btn').forEach(function (b) { b.classList.remove('active'); });
+      var btn = document.getElementById('nlc-tab-' + cat);
+      if (btn) btn.classList.add('active');
+      nlcRenderSidebar();
+    }
+
+    function nlcFilterChats(q) {
+      nlcSearchQuery = (q || '').trim().toLowerCase();
+      nlcRenderSidebar();
+    }
+
+    function nlcRenderSidebar() {
+      var listEl = document.getElementById('nlc-chats-list');
+      if (!listEl) return;
+
+      var items = [];
+      if (nlcCategory === 'all') {
+        items.push({
+          id: null,
+          title: '🌐 Global Live Firehose',
+          sub: 'All groups & DMs live stream',
+          avatar: '🌐',
+          count: 'LIVE'
+        });
+      }
+
+      if (nlcCategory === 'all' || nlcCategory === 'groups') {
+        nlcChats.forEach(function (c) {
+          if (!nlcSearchQuery || (c.title && c.title.toLowerCase().includes(nlcSearchQuery))) {
+            items.push({
+              id: c.group_id,
+              title: c.title || ('Group ' + c.group_id),
+              sub: (c.members_count ? c.members_count + ' members · ' : '') + (c.total_messages || 0) + ' msgs',
+              avatar: '👥',
+              count: c.members_count || 0,
+              invite: c.invite_link || ''
+            });
+          }
+        });
+      }
+
+      if (nlcCategory === 'all' || nlcCategory === 'dms') {
+        nlcDms.forEach(function (d) {
+          var name = d.first_name || d.username || ('User ' + d.user_id);
+          if (!nlcSearchQuery || name.toLowerCase().includes(nlcSearchQuery)) {
+            items.push({
+              id: d.user_id,
+              title: name,
+              sub: (d.username ? '@' + d.username + ' · ' : '') + (d.total_messages || 0) + ' msgs',
+              avatar: '👤',
+              count: 'DM'
+            });
+          }
+        });
+      }
+
+      var h = '';
+      items.forEach(function (it) {
+        var isAct = (it.id === nlcActiveChatId) || (it.id === null && nlcActiveChatId === null);
+        var safeTitle = esc(it.title).replace(/'/g, "\\'");
+        var safeInvite = (it.invite || '').replace(/'/g, "\\'");
+        h += '<div class="nlc-chat-item' + (isAct ? ' active' : '') + '" onclick="nlcSelectChat(' + (it.id === null ? 'null' : it.id) + ', \'' + safeTitle + '\', \'' + it.avatar + '\', \'' + safeInvite + '\')">';
+        h += '  <div class="nlc-avatar">' + it.avatar + '</div>';
+        h += '  <div style="flex:1;min-width:0">';
+        h += '    <div style="font-weight:700;font-size:0.84rem;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(it.title) + '</div>';
+        h += '    <div style="font-size:0.72rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(it.sub) + '</div>';
+        h += '  </div>';
+        if (it.count) {
+          h += '  <span style="font-size:0.68rem;padding:2px 6px;border-radius:10px;background:rgba(255,255,255,0.06);color:var(--muted);flex-shrink:0">' + it.count + '</span>';
+        }
+        h += '</div>';
+      });
+
+      listEl.innerHTML = h || '<div style="color:var(--muted);font-size:0.8rem;text-align:center;padding:1.5rem">No chats found</div>';
+    }
+
+    function nlcSelectChat(chatId, title, avatar, invite) {
+      nlcActiveChatId = chatId;
+      nlcActiveChatTitle = title;
+      nlcSinceId = 0;
+      nlcKnownMsgIds.clear();
+
+      var titleEl = document.getElementById('nlc-h-title');
+      var subEl = document.getElementById('nlc-h-sub');
+      var avEl = document.getElementById('nlc-h-avatar');
+      var linkBtn = document.getElementById('nlc-action-link');
+      var memBtn = document.getElementById('nlc-action-members');
+
+      if (titleEl) titleEl.textContent = title;
+      if (avEl) avEl.textContent = avatar || '👥';
+      if (subEl) {
+        subEl.textContent = chatId ? ('Chat ID: ' + chatId) : 'Streaming all incoming messages from every group & DM';
+      }
+
+      if (linkBtn) {
+        linkBtn.style.display = (chatId && String(chatId).startsWith('-')) ? 'inline-flex' : 'none';
+        linkBtn.setAttribute('data-invite', invite || '');
+      }
+      if (memBtn) {
+        memBtn.style.display = (chatId && String(chatId).startsWith('-')) ? 'inline-flex' : 'none';
+      }
+
+      var feedEl = document.getElementById('nlc-messages-feed');
+      if (feedEl) {
+        feedEl.innerHTML = '<div style="text-align:center;color:var(--muted);padding:2rem;font-size:0.85rem">⏳ Loading messages for ' + esc(title) + '...</div>';
+      }
+
+      nlcRenderSidebar();
+      nlcFetchDelta(true);
+
+      var sb = document.getElementById('nlc-sb-pane');
+      if (sb && window.innerWidth < 900) {
+        sb.classList.remove('open');
+      }
+    }
+
+    function nlcFetchDelta(force) {
+      if (nlcIsFetching && !force) return;
+      if (!KEY) return;
+
+      nlcIsFetching = true;
+      var p = 'limit=40';
+      if (nlcActiveChatId) p += '&chatId=' + encodeURIComponent(nlcActiveChatId);
+      if (nlcSinceId > 0 && !force) p += '&sinceId=' + nlcSinceId;
+      if (nlcChats.length === 0 || force) p += '&withSummary=true';
+
+      fetch('/api/admin?endpoint=live-chat&key=' + encodeURIComponent(KEY) + '&' + p)
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          nlcIsFetching = false;
+          if (d.chats && Array.isArray(d.chats)) {
+            nlcChats = d.chats;
+            var gc = document.getElementById('nlc-grp-cnt');
+            if (gc) gc.textContent = d.chats.length;
+          }
+          if (d.members && Array.isArray(d.members)) {
+            nlcDms = d.members;
+            var dc = document.getElementById('nlc-dm-cnt');
+            if (dc) dc.textContent = d.members.length;
+          }
+          if (d.chats || d.members) {
+            nlcRenderSidebar();
+          }
+
+          if (d.messages && Array.isArray(d.messages)) {
+            nlcAppendMessages(d.messages, force);
+          }
+        })
+        .catch(function () {
+          nlcIsFetching = false;
+        });
+    }
+
+    function nlcAppendMessages(msgs, isFullReload) {
+      var feedEl = document.getElementById('nlc-messages-feed');
+      if (!feedEl) return;
+
+      if (isFullReload) {
+        feedEl.innerHTML = '';
+        nlcKnownMsgIds.clear();
+      }
+
+      if (msgs.length === 0 && isFullReload) {
+        feedEl.innerHTML = '<div style="text-align:center;color:var(--muted);padding:3rem 1rem"><div style="font-size:2rem;margin-bottom:0.5rem">📭</div>No messages in this chat yet</div>';
+        return;
+      }
+
+      msgs.sort(function (a, b) { return a.id - b.id; });
+
+      var newAdded = 0;
+      msgs.forEach(function (m) {
+        if (nlcKnownMsgIds.has(m.id)) return;
+        nlcKnownMsgIds.add(m.id);
+        if (m.id > nlcSinceId) nlcSinceId = m.id;
+        newAdded++;
+
+        var row = document.createElement('div');
+        row.className = 'nlc-msg-row' + (m.is_from_bot ? ' bot' : '');
+        row.id = 'nlc-msg-' + m.id;
+
+        var senderName = esc(m.first_name || m.username || (m.is_from_bot ? 'Paw Paw Bot' : 'User'));
+        var unameStr = m.username ? ('@' + esc(m.username)) : '';
+        var timeStr = m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+        var avatarUrl = m.avatar_url || (m.is_from_bot ? '/mascot.png' : '');
+
+        var avatarHtml = avatarUrl
+          ? '<img src="' + avatarUrl + '" class="nlc-avatar" style="width:34px;height:34px" onerror="this.src=\'/mascot.png\'">'
+          : '<div class="nlc-avatar" style="width:34px;height:34px;font-size:0.75rem">' + (senderName[0] || 'U') + '</div>';
+
+        var mediaHtml = '';
+        if (m.media_url) {
+          if (m.media_url.match(/\.(jpg|jpeg|png|webp)/i) || m.photo_file_id) {
+            mediaHtml = '<div style="margin-top:6px;max-width:280px;border-radius:8px;overflow:hidden"><img src="' + esc(m.media_url) + '" style="width:100%;height:auto;display:block"></div>';
+          } else {
+            mediaHtml = '<div style="margin-top:6px"><a href="' + esc(m.media_url) + '" target="_blank" style="color:var(--cyan);font-size:0.78rem">📎 Open Attached Media</a></div>';
+          }
+        }
+
+        var replyHtml = '';
+        if (m.reply_to) {
+          replyHtml = '<div style="border-left:2px solid var(--pink);padding:2px 8px;margin-bottom:6px;font-size:0.75rem;color:var(--muted);background:rgba(255,255,255,0.03);border-radius:4px">↩️ ' + esc(m.reply_to) + '</div>';
+        }
+
+        var msgText = esc(m.message || '');
+        var safeSender = senderName.replace(/'/g, "\\'");
+        var safeSnippet = msgText.slice(0, 40).replace(/'/g, "\\'");
+
+        row.innerHTML = avatarHtml +
+          '<div style="flex:1;min-width:0">' +
+            '<div class="nlc-msg-meta">' +
+              '<span class="nlc-sender-name">' + senderName + '</span>' +
+              (unameStr ? '<span class="nlc-sender-username">' + unameStr + '</span>' : '') +
+              (m.is_from_bot ? '<span style="font-size:0.62rem;background:rgba(255,121,198,0.2);color:var(--pink);padding:1px 5px;border-radius:6px;font-weight:700">BOT</span>' : '') +
+              '<span style="font-size:0.68rem;color:var(--muted);margin-left:auto">' + timeStr + '</span>' +
+            '</div>' +
+            '<div class="nlc-msg-bubble">' +
+              replyHtml +
+              '<div>' + msgText + '</div>' +
+              mediaHtml +
+              '<div class="nlc-msg-actions">' +
+                '<button class="nlc-act-btn" title="Reply" onclick="nlcSetReply(' + (m.telegram_msg_id || m.id) + ', \'' + safeSender + '\', \'' + safeSnippet + '\')">↩️</button>' +
+                '<button class="nlc-act-btn" title="Fire Reaction" onclick="nlcQuickReact(' + m.group_id + ', ' + (m.telegram_msg_id || m.id) + ', \'🔥\')">🔥</button>' +
+                '<button class="nlc-act-btn" title="Laugh Reaction" onclick="nlcQuickReact(' + m.group_id + ', ' + (m.telegram_msg_id || m.id) + ', \'😂\')">😂</button>' +
+                '<button class="nlc-act-btn" title="Heart Reaction" onclick="nlcQuickReact(' + m.group_id + ', ' + (m.telegram_msg_id || m.id) + ', \'❤️\')">❤️</button>' +
+                '<button class="nlc-act-btn" title="Pin in Chat" onclick="nlcPinMsg(' + m.group_id + ', ' + (m.telegram_msg_id || m.id) + ')">📌</button>' +
+                '<button class="nlc-act-btn" title="Delete from Telegram & DB" style="color:#ff5555" onclick="nlcDeleteMsg(' + m.id + ', ' + m.group_id + ', ' + (m.telegram_msg_id || 0) + ')">🗑️</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+
+        feedEl.appendChild(row);
+      });
+
+      while (feedEl.children.length > 200) {
+        feedEl.removeChild(feedEl.firstChild);
+      }
+
+      if (nlcAutoScroll || isFullReload) {
+        nlcScrollToBottom(false);
+      } else if (newAdded > 0) {
+        var pill = document.getElementById('nlc-scroll-pill');
+        if (pill) pill.style.display = 'block';
+      }
+    }
+
+    function nlcHandleScroll() {
+      var wrap = document.getElementById('nlc-messages-wrap');
+      if (!wrap) return;
+      var distFromBottom = wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight;
+      nlcAutoScroll = distFromBottom < 60;
+      if (nlcAutoScroll) {
+        var pill = document.getElementById('nlc-scroll-pill');
+        if (pill) pill.style.display = 'none';
+      }
+    }
+
+    function nlcScrollToBottom(smooth) {
+      var wrap = document.getElementById('nlc-messages-wrap');
+      if (!wrap) return;
+      wrap.scrollTo({ top: wrap.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+      var pill = document.getElementById('nlc-scroll-pill');
+      if (pill) pill.style.display = 'none';
+      nlcAutoScroll = true;
+    }
+
+    function nlcSetReply(msgId, who, text) {
+      nlcReplyMsgId = msgId;
+      nlcReplyWho = who;
+      nlcReplyText = text;
+
+      var b = document.getElementById('nlc-reply-banner');
+      var w = document.getElementById('nlc-reply-who');
+      var t = document.getElementById('nlc-reply-text');
+      if (b && w && t) {
+        w.textContent = who;
+        t.textContent = text ? ('"' + text + '"') : '';
+        b.style.display = 'flex';
+      }
+      var inp = document.getElementById('nlc-msg-input');
+      if (inp) inp.focus();
+    }
+
+    function nlcCancelReply() {
+      nlcReplyMsgId = null;
+      nlcReplyWho = '';
+      nlcReplyText = '';
+      var b = document.getElementById('nlc-reply-banner');
+      if (b) b.style.display = 'none';
+    }
+
+    function nlcInsertText(txt) {
+      var inp = document.getElementById('nlc-msg-input');
+      if (inp) {
+        inp.value = txt;
+        inp.focus();
+      }
+    }
+
+    function nlcSendMessage() {
+      var inp = document.getElementById('nlc-msg-input');
+      if (!inp) return;
+      var text = inp.value.trim();
+      if (!text) return;
+
+      var targetChatId = nlcActiveChatId;
+      if (!targetChatId) {
+        if (nlcChats.length > 0) {
+          targetChatId = nlcChats[0].group_id;
+        } else {
+          alert('Please select a specific group or DM to send a message!');
+          return;
+        }
+      }
+
+      var sendBtn = document.getElementById('nlc-send-btn');
+      if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = '...'; }
+
+      var payload = {
+        action: 'send',
+        chatId: targetChatId,
+        text: text
+      };
+      if (nlcReplyMsgId) {
+        payload.replyToMsgId = nlcReplyMsgId;
+        payload.replyToText = nlcReplyText;
+      }
+
+      fetch('/api/admin?endpoint=live-chat&key=' + encodeURIComponent(KEY), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = '⚡ Send'; }
+        if (d.success) {
+          inp.value = '';
+          nlcCancelReply();
+          if (d.message) {
+            nlcAppendMessages([d.message], false);
+            nlcScrollToBottom(true);
+          } else {
+            nlcFetchDelta(true);
+          }
+        } else {
+          alert(d.error || 'Failed to send message');
+        }
+      })
+      .catch(function (err) {
+        if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = '⚡ Send'; }
+        alert(err.message || 'Network error');
+      });
+    }
+
+    function nlcQuickReact(chatId, msgId, emoji) {
+      if (!chatId || !msgId) return;
+      fetch('/api/admin?endpoint=live-chat&key=' + encodeURIComponent(KEY), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reaction', chatId: chatId, messageId: msgId, emoji: emoji })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d.success) {
+          var el = document.getElementById('nlc-msg-' + msgId);
+          if (el) {
+            var b = el.querySelector('.nlc-msg-bubble');
+            if (b) b.style.boxShadow = '0 0 12px var(--pink)';
+            setTimeout(function () { if (b) b.style.boxShadow = 'none'; }, 1000);
+          }
+        }
+      }).catch(function () {});
+    }
+
+    function nlcPinMsg(chatId, msgId) {
+      if (!confirm('Pin this message in Telegram chat?')) return;
+      fetch('/api/admin?endpoint=live-chat&key=' + encodeURIComponent(KEY), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'pin', chatId: chatId, messageId: msgId })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        alert(d.success ? '📌 Message pinned in Telegram!' : (d.error || 'Failed to pin'));
+      });
+    }
+
+    function nlcDeleteMsg(dbId, chatId, tgMsgId) {
+      if (!confirm('Delete this message from Telegram & database?')) return;
+      fetch('/api/admin?endpoint=live-chat&key=' + encodeURIComponent(KEY), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', dbId: dbId, chatId: chatId, telegramMsgId: tgMsgId })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d.success) {
+          var el = document.getElementById('nlc-msg-' + dbId);
+          if (el) {
+            el.style.opacity = '0';
+            el.style.transform = 'scale(0.9)';
+            el.style.transition = 'all 0.25s ease';
+            setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 250);
+          }
+        } else {
+          alert(d.error || 'Failed to delete message');
+        }
+      });
+    }
+
+    function nlcCopyGroupLink() {
+      var btn = document.getElementById('nlc-action-link');
+      var inv = btn ? btn.getAttribute('data-invite') : '';
+      if (!inv && nlcActiveChatId) {
+        fetch('/api/admin/fetch-group-link?key=' + KEY + '&chatId=' + nlcActiveChatId)
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (d.link) {
+              navigator.clipboard.writeText(d.link);
+              alert('Group Invite Link copied: ' + d.link);
+            } else {
+              alert('Could not generate group invite link');
+            }
+          });
+      } else if (inv) {
+        navigator.clipboard.writeText(inv);
+        alert('Group Invite Link copied: ' + inv);
+      }
+    }
+
+    function nlcOpenMembersModal() {
+      if (!nlcActiveChatId) return;
+      showGroup(0, nlcActiveChatId, nlcActiveChatTitle);
+    }
+
+    function nlcToggleSidebar() {
+      var sb = document.getElementById('nlc-sb-pane');
+      if (sb) sb.classList.toggle('open');
     }
 
     // ══════════ Database Interactive CRUD Manager ══════════

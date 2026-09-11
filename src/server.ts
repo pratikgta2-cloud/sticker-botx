@@ -158,7 +158,9 @@ Personality:
       if (serveStaticFile(path.join(PUBLIC_DIR, "index.html"), res)) return;
     }
     if (url.pathname === "/live-chat" || url.pathname === "/live-chat.html") {
-      if (serveStaticFile(path.join(PUBLIC_DIR, "live-chat.html"), res)) return;
+      res.writeHead(302, { Location: "/admin?tab=livechat" });
+      res.end();
+      return;
     }
     if (url.pathname === "/admin" || url.pathname === "/admin.html") {
       if (serveStaticFile(path.join(PUBLIC_DIR, "admin.html"), res)) return;

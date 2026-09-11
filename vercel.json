@@ -24,7 +24,7 @@
     },
     {
       "source": "/live-chat",
-      "destination": "/live-chat.html"
+      "destination": "/admin.html?tab=livechat"
     },
     {
       "source": "/api/admin/:endpoint*",
