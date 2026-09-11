@@ -1,12 +1,47 @@
 import http from "http";
+import fs from "fs";
+import path from "path";
 import { bot, currentContextStore } from "./bot.js";
 import { initDB } from "./db/index.js";
 import { BOT_TOKEN, OWNER_ID } from "./config.js";
 import { startWrapCronScheduler } from "./handlers/wrap.js";
+import { callAIRace, PROVIDERS } from "./services/ai-client.js";
 
 const PORT = Number(process.env.PORT) || 7860;
 const MODE = process.env.BOT_MODE || "polling"; // "polling" or "webhook"
 const KEEP_ALIVE_URL = process.env.RENDER_EXTERNAL_URL || process.env.SPACE_HOST || process.env.APP_URL;
+
+const MIME_TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".svg": "image/svg+xml",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+};
+
+const PUBLIC_DIR = path.resolve(process.cwd(), "public");
+
+function serveStaticFile(filePath: string, res: http.ServerResponse): boolean {
+  try {
+    if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+      const ext = path.extname(filePath).toLowerCase();
+      const contentType = MIME_TYPES[ext] || "application/octet-stream";
+      res.writeHead(200, {
+        "Content-Type": contentType,
+        "Cache-Control": ext === ".html" ? "no-cache" : "public, max-age=86400",
+      });
+      fs.createReadStream(filePath).pipe(res);
+      return true;
+    }
+  } catch {}
+  return false;
+}
 
 async function startServer() {
   console.log("=========================================");
@@ -23,7 +58,7 @@ async function startServer() {
     console.error("⚠️ Database connection warning:", dbErr.message);
   }
 
-  // 2. HTTP Server for Health Checks & Web Service Port Binding
+  // 2. HTTP Server for Website, Live Chat Feed, Web APIs & Health Checks
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
     
@@ -39,7 +74,7 @@ async function startServer() {
     }
 
     // Health check endpoints (used by Render & Uptime monitors)
-    if (url.pathname === "/" || url.pathname === "/health" || url.pathname === "/ping") {
+    if (url.pathname === "/health" || url.pathname === "/ping") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({
         status: "ok",
@@ -48,6 +83,54 @@ async function startServer() {
         uptimeSeconds: Math.floor(process.uptime()),
         timestamp: new Date().toISOString()
       }, null, 2));
+      return;
+    }
+
+    // Interactive Web Chat API for the Website Live Playground
+    if (url.pathname === "/api/chat" && req.method === "POST") {
+      let body = "";
+      req.on("data", (chunk) => { body += chunk; });
+      req.on("end", async () => {
+        try {
+          const data = JSON.parse(body || "{}");
+          const userMsg = (data.message || "").trim();
+          if (!userMsg) {
+            res.writeHead(400, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ok: false, error: "Message is required" }));
+            return;
+          }
+          const mode = data.mode || "savage";
+          const systemInstruction = `You are Paw Paw (also known as Kitten), a sassy, witty, feisty, and emotionally intelligent female AI companion texting on Telegram.
+Personality:
+- Natural Gen-Z Hinglish (1-3 short lines max, 15-40 words). Punchy, hilarious, and authentic.
+- STRICT FEMALE HINDI GRAMMAR: Always 'bol rahi hoon', 'dekh lungi', 'mujhe pata hai'. Never male verbs.
+- Mode Vibe: ${mode === "kaleshi" ? "Full Kaleshi & Savage Banter — lethal roasts, desi burns, sharp humor" : (mode === "chill" ? "Chill, cozy, empathetic, and sweet companion" : "Sharp, playful, witty, and observant")}.
+- Zero robotic pleasantries ("Sure!", "As an AI..."). Drop straight into the banter!`;
+
+          const chatProviders = [
+            PROVIDERS.groq("qwen/qwen3.8-27b"),
+            PROVIDERS.groq("openai/gpt-oss-20b"),
+            PROVIDERS.mistral("open-mistral-nemo"),
+            PROVIDERS.gemini("gemini-2.5-flash"),
+          ];
+
+          const reply = await callAIRace(
+            chatProviders,
+            [
+              { role: "system", content: systemInstruction },
+              { role: "user", content: userMsg },
+            ],
+            { temperature: 0.85, maxTokens: 250 },
+            "WebPlayground"
+          );
+
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, reply: reply.trim() }));
+        } catch (e: any) {
+          res.writeHead(500, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: e.message || "Failed to generate AI response" }));
+        }
+      });
       return;
     }
 
@@ -69,6 +152,22 @@ async function startServer() {
       });
       return;
     }
+
+    // Serve HTML Pages
+    if (url.pathname === "/" || url.pathname === "/index.html") {
+      if (serveStaticFile(path.join(PUBLIC_DIR, "index.html"), res)) return;
+    }
+    if (url.pathname === "/live-chat" || url.pathname === "/live-chat.html") {
+      if (serveStaticFile(path.join(PUBLIC_DIR, "live-chat.html"), res)) return;
+    }
+    if (url.pathname === "/admin" || url.pathname === "/admin.html") {
+      if (serveStaticFile(path.join(PUBLIC_DIR, "admin.html"), res)) return;
+    }
+
+    // Serve Static Assets from public directory (images, fonts, scripts)
+    const sanitizedPath = path.normalize(url.pathname).replace(/^(\.\.[/\\])+/, "");
+    const candidatePath = path.join(PUBLIC_DIR, sanitizedPath);
+    if (serveStaticFile(candidatePath, res)) return;
 
     // 404 for other routes
     res.writeHead(404, { "Content-Type": "application/json" });
