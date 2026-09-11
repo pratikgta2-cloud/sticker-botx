@@ -43,7 +43,7 @@ export const PROVIDERS = {
     key: GEMINI_API_KEY || "",
     model,
   }),
-  openrouter: (model = "mistralai/mistral-7b-instruct:free"): AIProvider => ({
+  openrouter: (model = "nex-agi/nex-n2.5-mini:free"): AIProvider => ({
     name: "OpenRouter",
     url: "https://openrouter.ai/api/v1/chat/completions",
     key: OPENROUTER_API_KEY || "",
