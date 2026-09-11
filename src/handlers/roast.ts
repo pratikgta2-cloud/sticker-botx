@@ -19,12 +19,121 @@ function escapeHtml(text: string): string {
     .replace(/>/g, "&gt;");
 }
 
-function sanitizeHtmlForTelegram(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/<(?!(\/?(b|i|code|s|u)\b))[^>]*>/gi, (match) => {
-      return match.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function formatRoastForTelegram(rawRoast: string): string {
+  if (!rawRoast) return "";
+
+  let text = rawRoast;
+
+  // 1. Remove reasoning / chain-of-thought blocks
+  text = text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+
+  // 2. Decode any encoded HTML entities so tags are uniform
+  text = text
+    .replace(/&amp;lt;/gi, "<")
+    .replace(/&amp;gt;/gi, ">")
+    .replace(/&amp;quot;/gi, '"')
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&amp;/gi, "&");
+
+  // 3. Convert Markdown bold/italic syntax to HTML tags
+  text = text.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+  text = text.replace(/__([^_]+)__/g, "<b>$1</b>");
+  text = text.replace(/(^|[^\w*])\*([^*\n]+)\*([^\w*]|$)/g, "$1<i>$2</i>$3");
+  text = text.replace(/(^|[^\w_])_([^_\n]+)_([^\w_]|$)/g, "$1<i>$2</i>$3");
+
+  // 4. Normalize tag casing
+  text = text
+    .replace(/<\/?b>/gi, (m) => m.toLowerCase())
+    .replace(/<\/?i>/gi, (m) => m.toLowerCase())
+    .replace(/<\/?u>/gi, (m) => m.toLowerCase())
+    .replace(/<\/?s>/gi, (m) => m.toLowerCase())
+    .replace(/<\/?code>/gi, (m) => m.toLowerCase());
+
+  // 5. Balance line-by-line unclosed <b> and <i> tags
+  const lines = text.split("\n");
+  const fixedLines = lines.map((line) => {
+    let l = line.trim();
+    if (!l) return "";
+
+    const openB = (l.match(/<b>/g) || []).length;
+    const closeB = (l.match(/<\/b>/g) || []).length;
+    if (openB > closeB) {
+      l += "</b>".repeat(openB - closeB);
+    } else if (closeB > openB) {
+      l = "<b>".repeat(closeB - openB) + l;
+    }
+
+    const openI = (l.match(/<i>/g) || []).length;
+    const closeI = (l.match(/<\/i>/g) || []).length;
+    if (openI > closeI) {
+      l += "</i>".repeat(openI - closeI);
+    } else if (closeI > openI) {
+      l = "<i>".repeat(closeI - openI) + l;
+    }
+
+    return l;
+  });
+  text = fixedLines.join("\n");
+
+  // 6. Safe tokenization: split by allowed tags and escape special chars in text
+  const tagRegex = /(<\/?(?:b|i|code|u|s)>|<a\s+href="[^"]+">|<\/a>)/gi;
+  const parts = text.split(tagRegex);
+
+  let result = "";
+  for (const part of parts) {
+    if (!part) continue;
+    if (tagRegex.test(part)) {
+      result += part;
+    } else {
+      result += part
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+  }
+
+  return filterProfanityAndToxicity(result.trim());
+}
+
+async function sendRoastReply(
+  ctx: Context,
+  targetReplyId: number | undefined,
+  userTag: string,
+  plainUserTag: string,
+  rawRoast: string
+) {
+  const safeRoast = formatRoastForTelegram(rawRoast);
+  const finalHtml = `${userTag} 🎯🔥\n\n${safeRoast}`;
+
+  try {
+    await ctx.reply(finalHtml, {
+      reply_parameters: targetReplyId ? { message_id: targetReplyId, allow_sending_without_reply: true } : undefined,
+      parse_mode: "HTML",
     });
+    return;
+  } catch (htmlErr) {
+    console.warn("[Roast] HTML delivery failed, falling back to clean text:", htmlErr);
+  }
+
+  // Safe Fallback: Strip ALL HTML tags completely so NO raw <b>, <i> codes ever leak
+  const cleanRoast = rawRoast
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/<\/?(?:b|i|u|s|code|a)[^>]*>/gi, "")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&")
+    .trim();
+
+  const finalPlain = `${plainUserTag} 🎯🔥\n\n${cleanRoast}`;
+  try {
+    await ctx.reply(finalPlain, {
+      reply_parameters: targetReplyId ? { message_id: targetReplyId, allow_sending_without_reply: true } : undefined,
+    });
+  } catch (plainErr) {
+    console.error("[Roast] Plain text reply failed:", plainErr);
+  }
 }
 
 const FALLBACK_ROASTS = [
@@ -187,29 +296,8 @@ Simple desi Hinglish words me seedha waar. Zero faaltu kahani, zero example. 4-6
         qualityProviders
       );
 
-      // Clean HTML tags and sanitize toxic profanity
-      let cleanedRoast = roast
-        .replace(/<\/?b>/g, (m) => m.toLowerCase())
-        .replace(/<\/?i>/g, (m) => m.toLowerCase())
-        .replace(/<\/?a[^>]*>/g, (m) => m.toLowerCase());
-      cleanedRoast = filterProfanityAndToxicity(cleanedRoast);
-
-      const safeRoast = sanitizeHtmlForTelegram(cleanedRoast);
-      const finalMessage = `${userTag} 🎯🔥\n\n${safeRoast}`;
-
-      try {
-        await ctx.reply(finalMessage, {
-          reply_parameters: targetReplyId ? { message_id: targetReplyId, allow_sending_without_reply: true } : undefined,
-          parse_mode: "HTML",
-        });
-      } catch (htmlErr) {
-        console.warn("[Roast] HTML reply failed, falling back to plain text:", htmlErr);
-        const plainUserTag = targetUsername ? `@${targetUsername}` : targetName;
-        const plainRoast = cleanedRoast.replace(/<[^>]+>/g, "");
-        await ctx.reply(`${plainUserTag} 🎯🔥\n\n${plainRoast}`, {
-          reply_parameters: targetReplyId ? { message_id: targetReplyId, allow_sending_without_reply: true } : undefined,
-        });
-      }
+      const plainUserTag = targetUsername ? `@${targetUsername}` : targetName;
+      await sendRoastReply(ctx, targetReplyId, userTag, plainUserTag, roast);
 
       try {
         await ctx.api.deleteMessage(chatId, statusMsg.message_id);
@@ -228,9 +316,7 @@ Simple desi Hinglish words me seedha waar. Zero faaltu kahani, zero example. 4-6
       try {
         const fallback = getRandomFallbackRoast();
         const plainTag = targetUsername ? `@${targetUsername}` : (targetName || "Bhai");
-        await ctx.reply(`${plainTag} 🎯🔥\n\n${fallback}`, {
-          reply_parameters: targetReplyId ? { message_id: targetReplyId, allow_sending_without_reply: true } : undefined,
-        });
+        await sendRoastReply(ctx, targetReplyId, userTag, plainTag, fallback);
       } catch (fallbackErr) {
         console.error("[Roast] Fallback delivery failed:", fallbackErr);
       }
@@ -334,28 +420,8 @@ Simple desi Hinglish words me seedha waar. Zero faaltu kahani, zero example. 4-6
         qualityProviders
       );
 
-      let cleanedRoast = roast
-        .replace(/<\/?b>/g, (m) => m.toLowerCase())
-        .replace(/<\/?i>/g, (m) => m.toLowerCase())
-        .replace(/<\/?a[^>]*>/g, (m) => m.toLowerCase());
-      cleanedRoast = filterProfanityAndToxicity(cleanedRoast);
-
-      const safeRoast = sanitizeHtmlForTelegram(cleanedRoast);
-      const finalMessage = `${userTag} 🎯🔥\n\n${safeRoast}`;
-
-      try {
-        await ctx.reply(finalMessage, {
-          reply_parameters: targetReplyId ? { message_id: targetReplyId, allow_sending_without_reply: true } : undefined,
-          parse_mode: "HTML",
-        });
-      } catch (htmlErr) {
-        console.warn("[Roast] HTML delivery failed, falling back to plain text:", htmlErr);
-        const plainUserTag = randomMsg.username ? `@${randomMsg.username}` : randomUserName;
-        const plainRoast = cleanedRoast.replace(/<[^>]+>/g, "");
-        await ctx.reply(`${plainUserTag} 🎯🔥\n\n${plainRoast}`, {
-          reply_parameters: targetReplyId ? { message_id: targetReplyId, allow_sending_without_reply: true } : undefined,
-        });
-      }
+      const plainUserTag = randomMsg.username ? `@${randomMsg.username}` : randomUserName;
+      await sendRoastReply(ctx, targetReplyId, userTag, plainUserTag, roast);
 
       try {
         await ctx.api.deleteMessage(chatId, statusMsg.message_id);
@@ -374,9 +440,7 @@ Simple desi Hinglish words me seedha waar. Zero faaltu kahani, zero example. 4-6
       try {
         const fallback = getRandomFallbackRoast();
         const plainTag = randomMsg.username ? `@${randomMsg.username}` : (randomUserName || "Member");
-        await ctx.reply(`${plainTag} 🎯🔥\n\n${fallback}`, {
-          reply_parameters: targetReplyId ? { message_id: targetReplyId, allow_sending_without_reply: true } : undefined,
-        });
+        await sendRoastReply(ctx, targetReplyId, userTag, plainTag, fallback);
       } catch (fallbackErr) {
         console.error("[Roast] Fallback delivery failed:", fallbackErr);
       }

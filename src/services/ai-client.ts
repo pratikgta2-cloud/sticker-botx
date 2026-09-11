@@ -70,10 +70,9 @@ export const PROVIDERS = {
 };
 
 export const VISION_PROVIDERS: AIProvider[] = [
-  PROVIDERS.gemini("gemini-2.5-flash"),
-  PROVIDERS.sambanova("Llama-3.2-11B-Vision-Instruct"),
-  PROVIDERS.groq("llama-3.2-11b-vision-preview"),
   PROVIDERS.mistral("pixtral-12b-2409"),
+  PROVIDERS.groq("llama-3.2-11b-vision-preview"),
+  PROVIDERS.gemini("gemini-2.5-flash"),
   PROVIDERS.pollinations("openai"),
 ];
 
