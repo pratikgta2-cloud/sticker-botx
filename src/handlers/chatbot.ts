@@ -20,12 +20,12 @@ import { isGameMessage, isGameText } from "../utils/game-filter.js";
 const OWNER_ID = 8703900525;
 
 const aiProviders = [
-  PROVIDERS.groq("qwen/qwen3.6-27b"),
+  PROVIDERS.groq("qwen/qwen3.8-27b"),
   PROVIDERS.groq("groq/compound-mini"),
   PROVIDERS.groq("openai/gpt-oss-120b"),
   PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
   PROVIDERS.openrouter("nex-agi/nex-n2.5-mini:free"),
-  PROVIDERS.gemini("gemini-2.5-flash"),
+  PROVIDERS.gemini("gemini-3.1-flash-lite"),
 ];
 
 const TRIGGER_REGEX = /\b(paw\s?paw|paw|kitten\s?bot|cat\s?bot|meow\s?bot)\b/i;

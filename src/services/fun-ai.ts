@@ -75,28 +75,28 @@ Always remain respectful while keeping the selected personality.
 ## Ultimate Goal
 The user should feel like they're talking to a world-class premium AI companion — not just another chatbot.`;
 
-export const gptPrimaryProvider = PROVIDERS.omniroute("claude-opus-5-thinking");
+export const gptPrimaryProvider = PROVIDERS.groq("groq/compound-mini");
 export const gptFallbackProviders = [
   PROVIDERS.groq("qwen/qwen3.8-27b"),
-  PROVIDERS.gemini("gemini-2.5-flash"),
-  PROVIDERS.groq("groq/compound-mini"),
   PROVIDERS.groq("openai/gpt-oss-120b"),
-  PROVIDERS.mistral("mistral-small-latest"),
-  PROVIDERS.cloudflare(),
+  PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
+  PROVIDERS.openrouter("nex-agi/nex-n2.5-mini:free"),
+  PROVIDERS.gemini("gemini-3.1-flash-lite"),
+  PROVIDERS.omniroute("claude-opus-5-thinking"),
 ];
 export const gptProviders = [
   gptPrimaryProvider,
   ...gptFallbackProviders,
 ];
 
-export const qualityPrimaryProvider = PROVIDERS.omniroute("claude-opus-5-thinking");
+export const qualityPrimaryProvider = PROVIDERS.groq("groq/compound-mini");
 export const qualityFallbackProviders = [
   PROVIDERS.groq("qwen/qwen3.8-27b"),
-  PROVIDERS.gemini("gemini-2.5-flash"),
-  PROVIDERS.groq("groq/compound-mini"),
   PROVIDERS.groq("openai/gpt-oss-120b"),
-  PROVIDERS.mistral("mistral-small-latest"),
-  PROVIDERS.cloudflare(),
+  PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
+  PROVIDERS.openrouter("nex-agi/nex-n2.5-mini:free"),
+  PROVIDERS.gemini("gemini-3.1-flash-lite"),
+  PROVIDERS.omniroute("claude-opus-5-thinking"),
 ];
 export const qualityProviders = [
   qualityPrimaryProvider,
