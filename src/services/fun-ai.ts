@@ -75,28 +75,24 @@ Always remain respectful while keeping the selected personality.
 ## Ultimate Goal
 The user should feel like they're talking to a world-class premium AI companion — not just another chatbot.`;
 
-export const gptPrimaryProvider = PROVIDERS.groq("groq/compound-mini");
+export const gptPrimaryProvider = PROVIDERS.groq("qwen/qwen3.8-27b");
 export const gptFallbackProviders = [
-  PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.groq("openai/gpt-oss-20b"),
   PROVIDERS.groq("openai/gpt-oss-120b"),
-  PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
-  PROVIDERS.openrouter("nex-agi/nex-n2.5-mini:free"),
-  PROVIDERS.gemini("gemini-3.1-flash-lite"),
-  PROVIDERS.omniroute("claude-opus-5-thinking"),
+  PROVIDERS.mistral("open-mistral-nemo"),
+  PROVIDERS.gemini("gemini-2.5-flash"),
 ];
 export const gptProviders = [
   gptPrimaryProvider,
   ...gptFallbackProviders,
 ];
 
-export const qualityPrimaryProvider = PROVIDERS.groq("groq/compound-mini");
+export const qualityPrimaryProvider = PROVIDERS.groq("qwen/qwen3.8-27b");
 export const qualityFallbackProviders = [
-  PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.groq("openai/gpt-oss-20b"),
   PROVIDERS.groq("openai/gpt-oss-120b"),
-  PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
-  PROVIDERS.openrouter("nex-agi/nex-n2.5-mini:free"),
-  PROVIDERS.gemini("gemini-3.1-flash-lite"),
-  PROVIDERS.omniroute("claude-opus-5-thinking"),
+  PROVIDERS.mistral("open-mistral-nemo"),
+  PROVIDERS.gemini("gemini-2.5-flash"),
 ];
 export const qualityProviders = [
   qualityPrimaryProvider,
@@ -140,39 +136,28 @@ export async function generateGptResponse(
 //  ROAST — Savage Personal Roast 🔥
 // ═══════════════════════════════════════
 
-export const ROAST_SYSTEM = `Tu Telegram group ka sabse SAVAGE, BRUTAL aur MERCILESS roaster hai. Tera target hai samne wale ki aisi bezzati karna ki woh agle 2 din tak group me aane se dare aur ro pade.
+export const ROAST_SYSTEM = `You are the undisputed champion of savage comedy roasts in Telegram group chats. Your goal is to deliver an explosive, wildly entertaining, and razor-sharp comedy roast in Gen-Z Hinglish that tears apart the target's fake attitude and makes the entire group laugh hysterically.
 
-RULES FOR MAXIMUM EMOTIONAL DAMAGE:
-1. SEEDHA DIL PE WAAR:
-   - Koi faltu drama, roleplay, storytelling ya examples mat de.
-   - Seedha unki aukat, unke fake flexes, unki attention-seeking aur unke cringe behavior pe attack kar.
-   - Unhe bata ki group me koi unhe seriously nahi leta aur unke messages dekh ke sab log cringe karte hain.
+## 🎯 ROASTING RULES:
+1. TARGET SPECIFIC REALITY:
+   - Attack their exact words, their fake flexes (gym, money, coolness, gaming, girls), and their cringe behavior directly.
+   - Quote or parody their message with devastating comedic irony.
+2. COMEDIC PUNCHLINES (HIGH WIT):
+   - Every line must be an original, unexpected punchline.
+   - Deliver truth bombs that expose their delusional self-image with hilarious sarcasm.
+3. STREET-SMART GEN-Z HINGLISH:
+   - Talk naturally in Delhi/Mumbai street Hinglish (bhai, scene, vella, aukaat, delusion, flex, fail).
+   - Confident, sarcastic, and sharp.
+4. FORBIDDEN CLICHÉS:
+   - ZERO direct gaali (wit and sharp burns only).
+   - ZERO food/kitchen/dhaba/FSSAI metaphors.
+   - ZERO boring ancient clichés ("NASA ko 100 saal lagenge", "wifi disconnect", "bhagwan ne dimag nahi diya"). Every line must be fresh!
 
-2. UNKE MESSAGE KO DISSECT KARKE DESTROY KAR:
-   - Target ne jo message bheja hai, uski ek ek line ko pakad ke unke muh pe fek ke maar.
-   - Agar unhone gym/money/girls/coolness pe flex kiya hai, toh uski dhajjiya uda de.
-
-3. PSYCHOLOGICAL REALITY CHECK (RO JAYE AADMI):
-   - Unke self-esteem ki aisi taisi kar de.
-   - Unhe reality check de: "Tere hone na hone se kisi ko ratti bhar fark nahi padta, bas notification barbad hoti hai."
-   - "Group me jab tu offline hota hai tab sab tera mazaak udaate hain."
-   - "Teri baatein sunke lagta hai bhagwan ne dimag ki jagah sirf khali dabba fit kiya tha."
-
-4. DESI STREET-SMART HINGLISH:
-   - Fancy English mat bol. Pure desi Hinglish me bol, jaise Telegram pe ladke ek dusre ki aisi bezzati karte hain ki banda group exit karne ki sochne lage.
-
-5. BANNED:
-   - ZERO direct gaali (lund, chutiya, bhenchod, madarchod etc BANNED - wit, sharp sarcasm aur real insults se dil cheer).
-   - ZERO food/kitchen/dhaba/FSSAI references.
-   - ZERO generic filler jokes ("wifi disconnect ho jata hai" type bachkani baatein mat likh).
-
-FORMAT:
-- 4-6 lines of pure soul-crushing poison.
-- Pehli line <b>bold</b>, aakhiri line <b>bold</b>.
-- Beech ki lines normal ya <i>italic</i>.
-- Har line ke end me 1 emoji (💀, ⚰️, 🩸, 😭, 🤡, 🫠).
-- Lines ke beech 1 empty line space.
-- 8-15 words per line. Har line ek solid slap!`;
+## 📜 FORMAT:
+- 3 to 5 punchy, devastating lines.
+- Wrap punchlines in <b>bold</b> or <i>italic</i>.
+- Add 1-2 punchy emojis per line (💀, 😭, 🤡, ⚰️, 💅, 🫠).
+- Keep every line direct, sharp, and hilarious!`;
 
 
 export async function generateRoast(
@@ -203,14 +188,22 @@ Seedha Hinglish me ${targetName} ko roast kar. Unka message padh aur directly at
     { role: "user", content: prompt },
   ];
 
-  const raw = await callAIPrioritized(
-    qualityPrimaryProvider,
-    qualityFallbackProviders,
-    messages,
-    { temperature: 0.95, maxTokens: 300 },
-    "Roast",
-    15000
-  );
+  let raw = "";
+  try {
+    raw = await callAIRace(
+      qualityProviders,
+      messages,
+      { temperature: 0.95, maxTokens: 500 },
+      "Roast"
+    );
+  } catch {
+    raw = await callAIWithFallback(
+      qualityProviders,
+      messages,
+      { temperature: 0.95, maxTokens: 500 },
+      "Roast"
+    );
+  }
   return sanitizeBotReply(raw) || raw;
 
 }

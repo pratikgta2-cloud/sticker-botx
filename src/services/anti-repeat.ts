@@ -40,18 +40,55 @@ function getJaccardSimilarity(shingles1: string[], shingles2: string[]): number 
   return intersection.size / union.size;
 }
 
+const recentResponsesMemory = new Map<string, string[]>();
+
 /**
- * Log a bot response to the database log.
+ * Log a bot response to the in-memory ring buffer and database log.
  */
 export async function logBotResponse(chatId: number, agent: string, text: string) {
+  if (!text) return;
+  const clean = text.trim();
+  const key = `${chatId}:${agent}`;
+  const list = recentResponsesMemory.get(key) || [];
+  list.unshift(clean);
+  if (list.length > 10) list.pop();
+  recentResponsesMemory.set(key, list);
+
   try {
-    const shingles = get3WordShingles(text);
+    const shingles = get3WordShingles(clean);
     await sql`
       INSERT INTO bot_response_log (chat_id, agent, response_text, normalized_shingles)
-      VALUES (${chatId}, ${agent}, ${text}, ${shingles})
+      VALUES (${chatId}, ${agent}, ${clean}, ${shingles})
     `;
   } catch (err) {
     console.error("[Anti-Repeat] logBotResponse error:", err);
+  }
+}
+
+/**
+ * Get recent bot responses for prompt injection to prevent repetitive lines/phrases.
+ */
+export async function getRecentBotResponses(chatId: number, agent = "chatbot", limit = 5): Promise<string[]> {
+  const key = `${chatId}:${agent}`;
+  const inMem = recentResponsesMemory.get(key);
+  if (inMem && inMem.length > 0) {
+    return inMem.slice(0, limit);
+  }
+
+  try {
+    const rows = await sql`
+      SELECT response_text FROM bot_response_log
+      WHERE chat_id = ${chatId} AND agent = ${agent}
+      ORDER BY created_at DESC
+      LIMIT ${limit}
+    `;
+    const fetched = rows.map((r) => r.response_text as string).filter(Boolean);
+    if (fetched.length > 0) {
+      recentResponsesMemory.set(key, fetched);
+    }
+    return fetched;
+  } catch {
+    return [];
   }
 }
 
@@ -102,23 +139,12 @@ export async function generateAntiRepeatResponse(
     console.log(`[Anti-Repeat] Generating response for chat ${chatId} (Attempt: ${currentRetry + 1}/${maxRetries + 1}, Temp: ${currentTemperature.toFixed(2)})`);
     let rawOutput = "";
     try {
-      if (aiProvidersList.length > 1) {
-        rawOutput = await callAIPrioritized(
-          aiProvidersList[0],
-          aiProvidersList.slice(1),
-          finalMessages,
-          { temperature: currentTemperature, maxTokens: aiCallConfig.maxTokens },
-          agent,
-          15000
-        );
-      } else {
-        rawOutput = await callAIRace(
-          aiProvidersList,
-          finalMessages,
-          { temperature: currentTemperature, maxTokens: aiCallConfig.maxTokens },
-          agent
-        );
-      }
+      rawOutput = await callAIRace(
+        aiProvidersList,
+        finalMessages,
+        { temperature: currentTemperature, maxTokens: aiCallConfig.maxTokens },
+        agent
+      );
     } catch {
       rawOutput = await callAIWithFallback(
         aiProvidersList,

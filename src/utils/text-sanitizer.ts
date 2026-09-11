@@ -65,13 +65,17 @@ export function sanitizeBotReply(raw: string): string {
   // 1. Remove [MOOD: xxx] tag if present
   text = text.replace(/\[MOOD:\s*\w+\]/gi, "");
 
-  // 2. Remove roleplay asterisks action patterns like *smiles*, *laughs*, *sighs*, *purrs*, *looks at you*
-  text = text.replace(/\*[^*]+\*/g, "");
+  // 2. Remove roleplay asterisks action patterns (e.g. *smiles*, *sighs*, *purrs*, *laughs*, *winks*)
+  text = text.replace(/\*(?:smiles|sighs|purrs|laughs|giggles|winks|chuckles|grins|yawns|looks\s+at\s+you|stares|facepalms|screams|cries|nod[s]?|shakes\s+head|rolls\s+eyes|action)[^*]*\*/gi, "");
+  text = text.replace(/_(?:smiles|sighs|purrs|laughs|giggles|winks|chuckles|grins|yawns|looks\s+at\s+you|stares|facepalms|screams|cries|nod[s]?|shakes\s+head|rolls\s+eyes|action)[^_]*_/gi, "");
 
-  // 3. Remove roleplay underscore action patterns like _smiles_, _whispers_
-  text = text.replace(/_[^_]+_/g, "");
+  // 3. Strip markdown bold/italic syntax symbols while PRESERVING the inner words
+  text = text.replace(/\*\*([^*]+)\*\*/g, "$1");
+  text = text.replace(/__([^_]+)__/g, "$1");
+  text = text.replace(/(^|[^\w*])\*([^*\n]+)\*([^\w*]|$)/g, "$1$2$3");
+  text = text.replace(/(^|[^\w_])_([^_\n]+)_([^\w_]|$)/g, "$1$2$3");
 
-  // 4. Remove any remaining isolated or stray asterisks
+  // 4. Remove any remaining stray asterisks
   text = text.replace(/\*/g, "");
 
   // 5. Remove accidental prefixes like "Paw Paw:", "Bot:", "AI:", "Assistant:", "Model:", "@username:"

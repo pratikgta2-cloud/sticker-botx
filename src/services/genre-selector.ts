@@ -1,19 +1,20 @@
 import { sql } from "../db/index.js";
 import { GENRE_CATALOG, Genre } from "../data/genre-catalog.js";
 
+const recentGenreCache = new Map<number, string[]>();
+
 /**
- * Log a picked genre to the database usage log.
+ * Log a picked genre to the database usage log (fire-and-forget).
  */
 export async function logGenreUsage(chatId: number, genreId: string) {
+  // Update in-memory cache immediately
+  const existing = recentGenreCache.get(chatId) || [];
+  recentGenreCache.set(chatId, [genreId, ...existing.filter(id => id !== genreId)].slice(0, 10));
+
   try {
-    await sql`
+    sql`
       INSERT INTO genre_usage_log (chat_id, genre_id)
       VALUES (${chatId}, ${genreId})
-    `;
-    // Clean up logs older than 7 days to prevent bloat
-    sql`
-      DELETE FROM genre_usage_log 
-      WHERE chat_id = ${chatId} AND used_at < now() - INTERVAL '7 days'
     `.catch(() => {});
   } catch (err) {
     console.error("[DB] logGenreUsage error:", err);
@@ -21,28 +22,18 @@ export async function logGenreUsage(chatId: number, genreId: string) {
 }
 
 /**
- * Gets the list of genre IDs used in the current chat in the last 10 instances.
+ * Gets the list of genre IDs used in the current chat recently.
  */
-async function getRecentGenreIds(chatId: number): Promise<string[]> {
-  try {
-    const rows = await sql`
-      SELECT genre_id FROM genre_usage_log
-      WHERE chat_id = ${chatId}
-      ORDER BY used_at DESC
-      LIMIT 10
-    `;
-    return rows.map((r) => r.genre_id);
-  } catch (err) {
-    console.error("[DB] getRecentGenreIds error:", err);
-    return [];
-  }
+function getRecentGenreIds(chatId: number): string[] {
+  return recentGenreCache.get(chatId) || [];
 }
 
 /**
  * Weighted random selector that boosts weights of genres matching chat memories and user message keywords.
+ * Runs 100% in-memory for zero latency.
  */
 export async function selectGenre(chatId: number, targetUserId?: number, userMessage?: string): Promise<Genre> {
-  const recentIds = await getRecentGenreIds(chatId);
+  const recentIds = getRecentGenreIds(chatId);
 
   // Filter out recent 10 genres to avoid quick repetition
   let candidates = GENRE_CATALOG.filter((g) => !recentIds.includes(g.id));
@@ -50,28 +41,6 @@ export async function selectGenre(chatId: number, targetUserId?: number, userMes
   // Fallback if catalog is completely exhausted by exclusions
   if (candidates.length === 0) {
     candidates = GENRE_CATALOG;
-  }
-
-  // Fetch memory tags from database to do tag-matching boost
-  let memoryTags: string[] = [];
-  try {
-    const groupMemoryRows = await sql`
-      SELECT fact_type FROM group_memory
-      WHERE chat_id = ${chatId} AND is_active = TRUE
-      LIMIT 15
-    `;
-    memoryTags.push(...groupMemoryRows.map((r) => r.fact_type.toLowerCase()));
-
-    if (targetUserId) {
-      const userMemoryRows = await sql`
-        SELECT fact_type FROM user_memory
-        WHERE chat_id = ${chatId} AND user_id = ${targetUserId} AND is_active = TRUE
-        LIMIT 10
-      `;
-      memoryTags.push(...userMemoryRows.map((r) => r.fact_type.toLowerCase()));
-    }
-  } catch (err) {
-    console.warn("[Memory] Failed to read memory tags for genre weights:", err);
   }
 
   // Extract keywords from the active user message
@@ -87,11 +56,6 @@ export async function selectGenre(chatId: number, targetUserId?: number, userMes
   // Compute weights
   const candidatesWithWeights = candidates.map((g) => {
     let weight = 1.0;
-    // Boost weight (+0.5) if candidate tags match any active memory tags
-    const hasMemoryOverlap = g.tags.some((tag) => memoryTags.includes(tag.toLowerCase()));
-    if (hasMemoryOverlap) {
-      weight += 0.5;
-    }
     // High boost (+1.5) if candidate tags match the user's active message topics
     const hasMessageOverlap = g.tags.some((tag) => messageKeywords.includes(tag.toLowerCase()));
     if (hasMessageOverlap) {

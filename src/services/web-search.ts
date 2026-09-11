@@ -3,12 +3,16 @@
  * Combines Google Real-Time Search with DuckDuckGo for high-speed, live 2026 factual accuracy.
  */
 
-const REALTIME_TRIGGER_REGEX =
-  /\b(today|aaj|current|latest|abhi|recently|taza|update|news|winner|ipl|score|match|election|pm|president|price|rate|release date|launch|upcoming|2024|2025|2026|newest|weather|championship|who won|who is the current|gold|silver|bitcoin|crypto|stock|market|google|search)\b/i;
+const EXPLICIT_FACTUAL_TRIGGERS =
+  /\b(ipl|score|match|election|gold\s?rate|silver\s?rate|bitcoin|crypto|sensex|nifty|stock\s?price|weather\s+in|pm\s+of|president\s+of|who\s+won|who\s+is\s+the\s+current|release\s?date\s+of|search\s+google|google\s+search|internet\s+pe\s+search|live\s+news|taza\s+khabar)\b/i;
+
+const CHAT_CONVERSATIONAL_EXCLUSIONS =
+  /\b(kya chal raha|kalesh|lafda|drama|batao kya hua|recap|summary|charcha|tu kaun|tum kaun|kaise ho|kaisi ho|kya haal|apna batao|roast|tareef|dil ki baat|vella|bore|suno|oye|paw\s?paw|kitten|tell me about yourself|who are you)\b/i;
 
 export function shouldSearchWeb(query: string): boolean {
-  if (!query || query.length < 3) return false;
-  return REALTIME_TRIGGER_REGEX.test(query);
+  if (!query || query.length < 5) return false;
+  if (CHAT_CONVERSATIONAL_EXCLUSIONS.test(query)) return false;
+  return EXPLICIT_FACTUAL_TRIGGERS.test(query);
 }
 
 /**
@@ -118,8 +122,8 @@ export async function fetchLiveWebContext(query: string): Promise<string> {
 
   try {
     const [googleResults, ddgResults] = await Promise.allSettled([
-      searchGoogle(query, 3, 2500),
-      searchDuckDuckGo(query, 2, 2200),
+      searchGoogle(query, 3, 1200),
+      searchDuckDuckGo(query, 2, 1200),
     ]);
 
     const snippets: string[] = [];

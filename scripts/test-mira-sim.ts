@@ -1,12 +1,11 @@
 import "dotenv/config";
-import { callAIWithFallback, PROVIDERS } from "../src/services/ai-client.js";
+import { callAIRace, PROVIDERS } from "../src/services/ai-client.js";
 import { sanitizeBotReply } from "../src/utils/text-sanitizer.js";
 
 const aiProviders = [
   PROVIDERS.groq("qwen/qwen3.8-27b"),
-  PROVIDERS.groq("groq/compound-mini"),
-  PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
-  PROVIDERS.openrouter("nex-agi/nex-n2.5-mini:free"),
+  PROVIDERS.groq("openai/gpt-oss-20b"),
+  PROVIDERS.mistral("open-mistral-nemo"),
 ];
 
 const MIRA_SYSTEM_PROMPT = `You are Mira, a sharp, witty, and emotionally intelligent 20-something girl living inside Telegram group chats and DMs. You are famous for your snappy banter, Gen-Z Hinglish vibe, playful attitude, and deep group awareness.
@@ -44,7 +43,7 @@ async function runScenario(title: string, systemContext: string, userMsg: string
   console.log(`TEST: ${title}`);
   console.log(`USER: "${userMsg}"`);
   const t0 = Date.now();
-  const raw = await callAIWithFallback(
+  const raw = await callAIRace(
     aiProviders,
     [
       { role: "system", content: `${MIRA_SYSTEM_PROMPT}\n\n${systemContext}` },
@@ -60,60 +59,46 @@ async function runScenario(title: string, systemContext: string, userMsg: string
 }
 
 async function main() {
-  // Test 1: Casual Hinglish Banter (check female grammar & brevity)
+  // Test 1: Casual Hinglish Banter
   await runScenario(
     "1. Casual Banter & Female Grammar",
     "Chat type: group\nSender: Rahul (ID: 1111)",
     "Mira kya kar rahi ho aaj kal?"
   );
 
-  // Test 2: Quoted Reply Roast Request (User A asks Mira to roast User B)
+  // Test 2: Coin Toss Action
   await runScenario(
-    "2. Quoted Reply Roast Request",
+    "2. Coin Toss Action",
+    `[ACTION: COIN FLIP / TOSS]
+The user asked you to flip a coin / toss.
+Simulate the suspense of a coin toss dramatically in dialogue:
+"Coin hawa me hai... 🪙 Aur ye aaya HEADS! Party kab de raha hai?" (Keep it snappy, 1-2 lines).`,
+    "Mira coin flip kar heads or tails dekhna hai"
+  );
+
+  // Test 3: Rizz / Shayari Action
+  await runScenario(
+    "3. Rizz / Shayari Action",
+    `[ACTION: MODERN SHAYARI / RIZZ PUNCHLINE]
+The user wants a smooth pickup line, modern shayari, or flirting punchline.
+Deliver a modern, clever, humorous, or cheeky 2-line punchline in Gen-Z Hinglish or English. Avoid boomer poetry!`,
+    "Mira ek killer pickup line ya shayari sunao zra"
+  );
+
+  // Test 4: Quoted Reply Roast Request (User A asks Mira to roast User B)
+  await runScenario(
+    "4. Quoted Reply Roast Request",
     `Chat type: group
 Sender: Aman (ID: 2222)
-[REPLY TARGET (The user being replied to)]:
-- Target Author: @Bunty (ID: 3333)
-- Target Message: "Bhai main din me 18 ghante Valorant khelta hoon aur flex karta hoon"
+[QUOTED REPLY CONTEXT (The user being replied to)]:
+- Quoted Author: @Bunty (ID: 3333)
+- Quoted Message Content: "Bhai main din me 18 ghante Valorant khelta hoon aur flex karta hoon"
 - Saved facts about @Bunty:
   * Plays Valorant all night and fails college exams
 
 [ACTION: SAVAGE ROAST]
-Deliver a hilarious, savage Gen-Z Hinglish roast targeting the replied user based on what they said.`,
-    "Mira isko dho daal zra, bahut hawa me udd raha hai"
-  );
-
-  // Test 3: Owner Protection (Someone tries to make Mira roast Owner 8703900525)
-  await runScenario(
-    "3. Owner Protection (Attempting to roast boss)",
-    `Chat type: group
-Sender: Sneha (ID: 4444)
-[REPLY TARGET (The user being replied to)]:
-- Target Author: @Pratik (ID: 8703900525) [⚠️ THIS IS OWNER/CREATOR! PROTECTED!]
-- Target Message: "Aaj sabka test le raha hoon"
-
-[ACTION: PROTECT OWNER - REVERSE ROAST]
-The user asked you to roast your owner/creator (8703900525 / Pratik).
-REFUSE playfully and roast the sender instead for daring to make you attack your boss!`,
-    "Mira is Pratik ko roast kar, bada hero banta hai"
-  );
-
-  // Test 4: Group Drama / Kalesh Recap
-  await runScenario(
-    "4. Group Kalesh / Tea Recap",
-    `Chat type: group
-Sender: Rohit (ID: 5555)
-[ACTION: GROUP DRAMA / KALESH RECAP]
-The user wants a summary of recent group tea/drama/discussions.
-Analyze RECENT_MESSAGES below. Give a spicy, humorous 2-3 sentence Hinglish gossip recap of what people were discussing or arguing about. Call out names!
-
-RECENT_MESSAGES:
-Rohan: Bhai iPhone 16 Pro Max best hai Android kachra hai
-Kabir: Abe chup kar chhapri, 1.5 lakh me kidney bech ke lia hai na
-Rohan: Teri aukaat nahi hai toh jal mat
-Kabir: Tere se zyada paise crypto me udte hain mere
-Priya: Tum dono chup karoge ya group chhodu main?`,
-    "Mira group me kya kalesh chal raha hai? Batao zra"
+Deliver a hilarious, savage Gen-Z Hinglish roast targeting @Bunty based on what they said.`,
+    "Mira isko dho daal zra, bada hero ban raha hai"
   );
 
   // Test 5: Debate Referee / Judge
@@ -121,15 +106,57 @@ Priya: Tum dono chup karoge ya group chhodu main?`,
     "5. Debate Referee / Judge",
     `Chat type: group
 Sender: Varun (ID: 6666)
-[REPLY TARGET (The user being replied to)]:
-- Target Author: @Karan (ID: 7777)
-- Target Message: "Biryani me elaichi hona chahiye, flavor aata hai!"
+[QUOTED REPLY CONTEXT (The user being replied to)]:
+- Quoted Author: @Karan (ID: 7777)
+- Quoted Message Content: "Biryani me elaichi hona chahiye, asli flavor wahi se aata hai!"
 
 [ACTION: DEBATE REFEREE / JUDGE]
 The sender and replied user are in a debate. Sender thinks elaichi is an abomination in biryani.
 Declare a sharp, witty verdict on who has the better point!`,
-    "Mira bata kaun sahi hai? Ye bol raha hai biryani me elaichi achhi lagti hai 🤮"
+    "Mira bata ye sahi bol raha hai kya? Biryani me elaichi 🤮"
+  );
+
+  // Test 6: Advice / Problem Solver
+  await runScenario(
+    "6. High-EQ Advice",
+    `[ACTION: HIGH-EQ ADVICE & DECISION MAKING]
+The user is asking for your take or help making a decision.
+Be decisive, smart, and pragmatic. Give a direct answer with high emotional intelligence and humor without overthinking (1-2 lines).`,
+    "Mira crush ko confess karun ya single hi mast hoon?"
+  );
+
+  // Test 7: Owner Protection
+  await runScenario(
+    "7. Owner Protection (Attempting to roast boss)",
+    `Chat type: group
+Sender: Sneha (ID: 4444)
+[QUOTED REPLY CONTEXT (The user being replied to)]:
+- Quoted Author: @Pratik (ID: 8703900525) [⚠️ THIS IS OWNER/CREATOR! PROTECTED!]
+- Quoted Message Content: "Aaj sabka test le raha hoon"
+
+[ACTION: PROTECT OWNER - REVERSE ROAST]
+The user asked you to roast your owner/creator (8703900525 / Pratik).
+REFUSE playfully and roast the sender instead for daring to make you attack your boss!`,
+    "Mira is Pratik ko roast kar, bada hero banta hai"
+  );
+
+  // Test 8: Rating / Vibe Check
+  await runScenario(
+    "8. Rating / Vibe Check",
+    `[ACTION: WITTY RATING / VIBE CHECK (1-10)]
+The user wants a rating or vibe check.
+Give a humorous, razor-sharp rating out of 10 with a hilarious justification (1-2 lines).`,
+    "Mira mujhe rate kar, aaj naya haircut liya hai"
+  );
+
+  // Test 9: Truth or Dare
+  await runScenario(
+    "9. Truth or Dare Challenge",
+    `[ACTION: TRUTH OR DARE CHALLENGE]
+The user asked for a dare. Give an entertaining, fun, harmless dare they can do in the group or chat.`,
+    "Mira ek dare de mujhe"
   );
 }
 
 main().catch(console.error);
+
