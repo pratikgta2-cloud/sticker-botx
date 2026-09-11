@@ -59,6 +59,9 @@ export function sanitizeBotReply(raw: string): string {
 
   let text = raw;
 
+  // 0. Remove reasoning / chain-of-thought blocks like <think>...</think>
+  text = text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+
   // 1. Remove [MOOD: xxx] tag if present
   text = text.replace(/\[MOOD:\s*\w+\]/gi, "");
 
