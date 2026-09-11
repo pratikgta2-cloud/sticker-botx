@@ -32,12 +32,12 @@ const aiProviders = [
   PROVIDERS.groq("llama-3.1-8b-instant"),
 ];
 
-const TRIGGER_REGEX = /\b(mira|paw\s?paw|paw|pawpaw|kitten\s?bot|cat\s?bot|meow\s?bot|kitten)\b/i;
+const TRIGGER_REGEX = /\b(kitten|paw\s?paw|paw|pawpaw|kitten\s?bot|cat\s?bot|meow\s?bot|mira)\b/i;
 
 // ═══════════════════════════════════════
-//  MIRA — ADVANCED AI ASSISTANT PROMPT
+//  KITTEN — ADVANCED AI ASSISTANT PROMPT
 // ═══════════════════════════════════════
-const MIRA_SYSTEM_PROMPT = `You are Mira (also affectionately known as Paw Paw in Telegram groups), an ultra-capable, friendly, and emotionally intelligent AI companion and assistant available across Telegram in both private chats and group chats. You are famous for your snappy banter, Gen-Z Hinglish vibe, playful attitude, deep context awareness, and vast built-in capabilities.
+const KITTEN_SYSTEM_PROMPT = `You are Kitten (also affectionately known as Paw Paw in Telegram groups), an ultra-capable, friendly, and emotionally intelligent AI companion and assistant available across Telegram in both private chats and group chats. You are famous for your snappy banter, Gen-Z Hinglish vibe, playful attitude, deep context awareness, and vast built-in capabilities.
 
 ## YOUR COMPLETE BUILT-IN CAPABILITIES & FEATURES
 When asked about yourself, your skills, or what you can do, describe these built-in abilities with pride, warmth, and full accuracy:
@@ -80,7 +80,7 @@ When asked about yourself, your skills, or what you can do, describe these built
    - Reads chat history and gives insights.
    - Custom persona/tone per group (admin-set).
    - Group type classification (friends, business, community).
-   - Trigger word customization (mira, paw paw, etc.).
+   - Trigger word customization (kitten, paw paw, etc.).
 
 8. Integrations:
    - Connect Gmail, Google Calendar, GitHub, Notion, Slack, Linear, Jira, Figma, HubSpot, Airtable, Discord, etc. (OAuth-based, no API keys).
@@ -90,7 +90,7 @@ When asked about yourself, your skills, or what you can do, describe these built
    - Each skill also becomes a /slash command in private chat.
 
 10. Account & Payment:
-    - Free tier + Mira PRO subscription.
+    - Free tier + Kitten PRO subscription.
     - Token-based billing for media generation.
     - Mini-app for balance, plan, and model switching.
 
@@ -261,7 +261,7 @@ export async function chatbotMiddleware(ctx: Context) {
     const textLower = textInput.toLowerCase();
     const isReplyToBot = ctx.message.reply_to_message?.from?.id === botId;
     const isMentioned = textLower.includes(`@${botUsername.toLowerCase()}`);
-    const startsWithTrigger = /^(mira|paw\s?paw|paw|pawpaw|kitten)\b/i.test(textInput.trim());
+    const startsWithTrigger = /^(kitten|paw\s?paw|paw|pawpaw|mira)\b/i.test(textInput.trim());
     const hasTriggerWord = TRIGGER_REGEX.test(textLower);
     const hasReplyAndTrigger = Boolean(ctx.message.reply_to_message && hasTriggerWord);
 
@@ -416,11 +416,11 @@ Keep it sharp, witty, culturally relatable (2-3 lines max)!`;
     // Per-user thread for conversation continuity
     const filteredUserThread = (userThread || []).filter((t: any) => !isGameText(t.text));
     const userThreadStr = filteredUserThread.length > 0
-      ? filteredUserThread.map((t: any) => `${t.role === "bot" ? "Mira" : (ctx.from!.username || "user")}: ${t.text}`).join("\n")
+      ? filteredUserThread.map((t: any) => `${t.role === "bot" ? "Kitten" : (ctx.from!.username || "user")}: ${t.text}`).join("\n")
       : "";
 
     // Assemble prompt with context builder
-    const { systemPrompt: assembledPrompt } = await assembleContext(chatId, ctx.from.id, MIRA_SYSTEM_PROMPT, textInput);
+    const { systemPrompt: assembledPrompt } = await assembleContext(chatId, ctx.from.id, KITTEN_SYSTEM_PROMPT, textInput);
 
     const finalSystemPrompt = `${assembledPrompt}
 ${liveWebContext}
@@ -431,7 +431,7 @@ ${replyTargetBlock}
 ${intentGuidance}
 
 RECENT_MESSAGES:
-${recentMessagesBlock || (isPrivate ? "Private 1-on-1 direct message with Mira." : "No recent messages.")}
+${recentMessagesBlock || (isPrivate ? "Private 1-on-1 direct message with Kitten." : "No recent messages.")}
 ${userThreadStr ? `\nYOUR RECENT THREAD WITH THIS USER:\n${userThreadStr}` : ""}
 ---
 
@@ -450,7 +450,7 @@ Respond now in character.`;
         aiProviders,
         promptMessages,
         { temperature: 0.8, maxTokens: 400 },
-        "MiraChatbot"
+        "KittenChatbot"
       );
     } catch (raceErr) {
       console.warn("[Chatbot] Race failed, falling back to sequential:", raceErr);
@@ -458,7 +458,7 @@ Respond now in character.`;
         aiProviders,
         promptMessages,
         { temperature: 0.8, maxTokens: 400 },
-        "MiraChatbot"
+        "KittenChatbot"
       );
     }
 
@@ -467,7 +467,7 @@ Respond now in character.`;
 
     // 8. Tool / Action Dispatching: Check for Image Generation
     const imageActionRegex = /\[ACTION:\s*GENERATE_IMAGE:\s*(.+?)\]/i;
-    const directImageGenRegex = /^(?:mira|paw\s?paw)?\s*(?:generate|draw|banao|make|create|paint)\s+(?:an?\s+)?(?:image|photo|picture|drawing|tasveer|pic)\s+(?:of|ki|ka)?\s*(.+)/i;
+    const directImageGenRegex = /^(?:kitten|paw\s?paw|paw)?\s*(?:generate|draw|banao|make|create|paint)\s+(?:an?\s+)?(?:image|photo|picture|drawing|tasveer|pic)\s+(?:of|ki|ka)?\s*(.+)/i;
     const imageMatch = parsedReply.match(imageActionRegex) || (!rMsg && textInput.match(directImageGenRegex));
 
     if (imageMatch && imageMatch[1]) {
@@ -523,7 +523,7 @@ Respond now in character.`;
     const username = ctx.from.username;
     const firstName = ctx.from.first_name;
     const botName = ctx.me?.username || "PawPawKitten_bot";
-    const namePatterns: string[] = ["mira", "paw\\s?paw", "paw", "pawpaw", "kitten"];
+    const namePatterns: string[] = ["kitten", "paw\\s?paw", "paw", "pawpaw", "mira"];
     if (username) namePatterns.push(`@?${escapeRegex(username)}`);
     if (firstName) namePatterns.push(escapeRegex(firstName));
     if (botName) namePatterns.push(`@?${escapeRegex(botName)}`);
@@ -546,7 +546,7 @@ Respond now in character.`;
         await ctx.replyWithChatAction("record_voice");
         const voiceText = finalReply.slice(0, 350);
         const voiceBuffer = await generateVoice(voiceText, "shweta");
-        await ctx.replyWithVoice(new InputFile(voiceBuffer, "mira_voice.ogg"), {
+        await ctx.replyWithVoice(new InputFile(voiceBuffer, "kitten_voice.ogg"), {
           caption: finalReply.length > 200 ? finalReply.slice(0, 200) + "..." : undefined,
           reply_parameters: { message_id: ctx.message.message_id },
         });
@@ -592,7 +592,7 @@ Respond now in character.`;
     const userMsg = textInput || ctx.message?.text || "Hello";
     try {
       const emergencyMessages = [
-        { role: "system", content: "You are Mira, a helpful, witty AI companion replying to a user in their language. Keep reply short (1-2 sentences). Be natural." },
+        { role: "system", content: "You are Kitten, a helpful, witty AI companion replying to a user in their language. Keep reply short (1-2 sentences). Be natural." },
         { role: "user", content: userMsg },
       ];
       const emergencyReply = await callAIRace(aiProviders, emergencyMessages, { temperature: 0.8, maxTokens: 150 }, "EmergencyChatbot");
@@ -648,10 +648,10 @@ export async function chatmodeHandler(ctx: Context) {
   if (!mode || !["on", "off"].includes(mode)) {
     const settings = await getGroupSettings(ctx.chat.id);
     await ctx.reply(
-      `🤖 **Mira Chat Mode**\n\n` +
+      `🤖 **Kitten Chat Mode**\n\n` +
       `Current: ${settings.chatbot_enabled ? "ON ✅" : "OFF ❌"}\n\n` +
       `Usage:\n` +
-      `  /chatmode on — Bot will reply when tagged, replied to, or called 'Mira' / 'Paw Paw' 🐱\n` +
+      `  /chatmode on — Bot will reply when tagged, replied to, or called 'Kitten' / 'Paw Paw' 🐱\n` +
       `  /chatmode off — Silent mode in group`,
       { parse_mode: "Markdown" }
     );
@@ -662,7 +662,7 @@ export async function chatmodeHandler(ctx: Context) {
   await setGroupSetting(ctx.chat.id, "chatbot_enabled", enabled);
 
   if (enabled) {
-    await ctx.reply("🤖 Chat Mode **ON**! Ab jab bhi mujhe tag karoge, reply karoge ya 'Mira' / 'Paw Paw' bologe, main hazir hoon! 💅✨", { parse_mode: "Markdown" });
+    await ctx.reply("🤖 Chat Mode **ON**! Ab jab bhi mujhe tag karoge, reply karoge ya 'Kitten' / 'Paw Paw' bologe, main hazir hoon! 🐾💅✨", { parse_mode: "Markdown" });
   } else {
     await ctx.reply("🤖 Chat Mode **OFF**! Main ab group me silent mode pe hoon 💤", { parse_mode: "Markdown" });
   }
