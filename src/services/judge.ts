@@ -23,13 +23,13 @@ export interface JudgeCaseInput {
   }[];
 }
 
-const primaryProvider = PROVIDERS.omniroute("claude-opus-5-thinking");
+const primaryProvider = PROVIDERS.groq("groq/compound-mini");
 const fallbackProviders = [
-  PROVIDERS.groq("llama-3.3-70b-versatile"),
-  PROVIDERS.gemini("gemini-2.5-flash"),
-  PROVIDERS.mistral("mistral-small-latest"),
-  PROVIDERS.cerebras(),
-  PROVIDERS.cloudflare(),
+  PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
+  PROVIDERS.openrouter("nex-agi/nex-n2.5-mini:free"),
+  PROVIDERS.gemini("gemini-3.1-flash-lite"),
+  PROVIDERS.omniroute("claude-opus-5-thinking"),
 ];
 
 const JUDGE_SYSTEM = `Tu Telegram group ka sabse SAVAGE, UNBIASED aur WITTY "Supreme Kalesh Judge" 👨‍⚖️ hai.
