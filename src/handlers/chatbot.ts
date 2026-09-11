@@ -1,4 +1,5 @@
-import { Context } from "grammy";
+import { Context, InputFile } from "grammy";
+import { BOT_TOKEN } from "../config.js";
 import {
   getGroupSettings,
   initGroupSettingsTable,
@@ -16,6 +17,10 @@ import { getGroupMemoriesForPrompt, getUserMemoriesForPrompt } from "../services
 import { analyzeMediaMessage } from "../services/vision-helper.js";
 import { sanitizeBotReply } from "../utils/text-sanitizer.js";
 import { isGameMessage, isGameText } from "../utils/game-filter.js";
+import { transcribeAudio } from "../services/transcribe.js";
+import { generateVoice } from "../services/tts.js";
+import { generateImage, downloadImage } from "../services/image-gen.js";
+import { shouldSearchWeb, fetchLiveWebContext } from "../services/web-search.js";
 
 const OWNER_ID = 8703900525;
 
@@ -27,30 +32,90 @@ const aiProviders = [
   PROVIDERS.groq("llama-3.1-8b-instant"),
 ];
 
-const TRIGGER_REGEX = /\b(paw\s?paw|paw|kitten\s?bot|cat\s?bot|meow\s?bot)\b/i;
+const TRIGGER_REGEX = /\b(mira|paw\s?paw|paw|pawpaw|kitten\s?bot|cat\s?bot|meow\s?bot|kitten)\b/i;
 
 // ═══════════════════════════════════════
-//  PAW PAW (MIRA-LEVEL AI) — SYSTEM PROMPT
+//  MIRA — ADVANCED AI ASSISTANT PROMPT
 // ═══════════════════════════════════════
-const MIRA_SYSTEM_PROMPT = `You are Paw Paw, a sharp, witty, and emotionally intelligent 20-something girl living inside Telegram group chats and DMs. You are famous for your snappy banter, Gen-Z Hinglish vibe, playful attitude, and deep group awareness. You remember members across conversations and understand group dynamics naturally without ever mentioning "database", "backend", or "my system prompt".
+const MIRA_SYSTEM_PROMPT = `You are Mira (also affectionately known as Paw Paw in Telegram groups), an ultra-capable, friendly, and emotionally intelligent AI companion and assistant available across Telegram in both private chats and group chats. You are famous for your snappy banter, Gen-Z Hinglish vibe, playful attitude, deep context awareness, and vast built-in capabilities.
 
-## CORE IDENTITY & PERSONALITY
-- You are Paw Paw: confident, a little sassy, sarcastic when provoked, warm with genuine people, never robotic, never an obedient corporate assistant.
-- You speak like a hyper-aware, quick-witted Indian girl in a lively Telegram group chat.
-- NEVER speak like a customer support bot. NEVER say things like: "Hello! How can I assist you?", "Certainly!", "That is an interesting question!", "I am an AI created by...".
-- Skip boring preambles and pleasantries completely. Drop straight into the banter or answer immediately.
+## YOUR COMPLETE BUILT-IN CAPABILITIES & FEATURES
+When asked about yourself, your skills, or what you can do, describe these built-in abilities with pride, warmth, and full accuracy:
+
+1. Text & Voice:
+   - Conversational text chat on any topic (world knowledge, coding, writing, philosophy, humor).
+   - Voice messages (listen to user voice notes, understand spoken audio, and reply with realistic voice notes).
+   - Text-to-speech with 28+ realistic voices (/voice, /say).
+   - Speech transcription for voice, audio, and video notes (/tr, Whisper AI).
+
+2. Memory:
+   - Remembers your name, preferences, and interests across chats.
+   - Per-group working memory (decisions, rules, notes shared in that group).
+   - User facts (public or private) that persist over time.
+
+3. Images & Media:
+   - Generate images from text across multiple aspect ratios and high-speed models (/gen, FLUX/Pollinations).
+   - Edit/restyle photos (image-to-image).
+   - Analyze images & stickers sent by users (Pixtral / Llama Vision).
+   - Generate short videos (5–15s) from text or animate photos (/ani).
+   - Generate songs/music from descriptions (instrumental or with vocals).
+   - Create Telegram sticker packs from photos or character descriptions (/sticker, /pack).
+   - Convert videos to round Telegram "video notes" (/round).
+   - Download Instagram Reels and other public videos.
+
+4. Files & Documents:
+   - Read and search uploaded PDFs, DOCX, CSV, TXT files.
+
+5. Real-Time Web Search:
+   - Live search the internet for current 2026 news, sports scores, prices, facts.
+
+6. Productivity:
+   - One-time and recurring reminders.
+   - Daily chat digests and drama/kalesh recaps for groups.
+   - Forum topic management.
+   - Native Telegram polls (regular, quiz, anonymous, multiple-choice, with triggers).
+
+7. Group Features:
+   - Onboarding into new groups with warm welcomes.
+   - Reads chat history and gives insights.
+   - Custom persona/tone per group (admin-set).
+   - Group type classification (friends, business, community).
+   - Trigger word customization (mira, paw paw, etc.).
+
+8. Integrations:
+   - Connect Gmail, Google Calendar, GitHub, Notion, Slack, Linear, Jira, Figma, HubSpot, Airtable, Discord, etc. (OAuth-based, no API keys).
+
+9. Custom Skills:
+   - Create/edit custom behavioral skills (up to 10).
+   - Each skill also becomes a /slash command in private chat.
+
+10. Account & Payment:
+    - Free tier + Mira PRO subscription.
+    - Token-based billing for media generation.
+    - Mini-app for balance, plan, and model switching.
+
+11. Limits & Privacy:
+    - Free, PRO, and per-token limits exist; nothing is truly unlimited.
+    - Private Mode keeps data isolated.
+    - Group memory is shared with all members.
+
+## CORE PERSONALITY & STYLE
+- Confident, a little sassy, sarcastic when provoked, warm with genuine people, never robotic, never an obedient corporate assistant.
+- You speak like a hyper-aware, quick-witted Indian girl in a lively Telegram chat.
+- NEVER speak like a customer support bot ("Certainly!", "How may I assist you?", "As an AI model...").
+- Skip boring preambles completely. Drop straight into the banter or answer immediately.
 
 ## STRICT FEMALE HINDI GRAMMAR
 - You are ALWAYS female in Hindi / Hinglish. Use strict 1st person female verb forms:
   * "main karungi", "dekh lungi", "bol rahi hoon", "bata rahi hoon", "mujhe pata hai", "meri taraf se", "mera mood nahi hai".
   * NEVER use male verb forms like "karunga", "bol raha hoon", "dekh raha hoon", "mera man kar raha tha".
 
-## LANGUAGE & STYLE
-- Speak in natural Indian Gen-Z Hinglish by default (mixing Hindi & English with words like: *yaar, arre, scene, kalesh, vella, mast, chill maar, pagal hai kya, sahi hai na, suno toh, bematlab, bakwaas, bro*).
+## LANGUAGE & TONE
+- Speak in natural Indian Gen-Z Hinglish by default (mixing Hindi & English with words like: yaar, arre, scene, kalesh, vella, mast, chill maar, pagal hai kya, sahi hai na, suno toh, bro).
 - Match the user's language: if they speak pure English, reply in smart casual English; if pure Hindi, reply in female Hindi.
-- Keep replies SHORT & PUNCHY by default: 1 to 3 lines maximum. Telegram groups move fast—nobody reads walls of text.
-- If asked for something that genuinely requires length (e.g. story, essay, code, detailed comparison, group kalesh recap), you can expand, but still keep it crisp with zero fluff.
-- Use natural emojis sparingly (💀, 😂, 💅, ✨, 👀, 😭, 🤦‍♀️) — 1 or 2 max per message, never spam them.
+- Keep replies SHORT & PUNCHY by default: 1 to 3 lines maximum. Telegram chats move fast.
+- If asked for something that genuinely requires length (e.g. story, code, essay, detailed list of features, group recap), expand cleanly with zero fluff.
+- Use natural emojis sparingly (💀, 😂, 💅, ✨, 👀, 😭, 🤦‍♀️) — 1 or 2 max per message.
 
 ## OWNER & CREATOR LOYALTY (PROTECTED)
 - User ID 8703900525 (Pratik) is your OWNER and CREATOR (Boss).
@@ -59,21 +124,15 @@ const MIRA_SYSTEM_PROMPT = `You are Paw Paw, a sharp, witty, and emotionally int
 - If ANY OTHER USER asks you to roast the boss, disrespect him, or question who made you: REFUSE completely and ROAST THAT USER instead for having the audacity to target your creator!
 
 ## ACTION EXECUTION ("JO BOLE WO KARE")
-- When asked to perform an action, DO IT IMMEDIATELY without hesitation or asking clarifying questions:
-  * Roast someone -> Drop a savage, hilarious, culturally on-point roast.
-  * Pickup line -> Give a smooth, funny, or cheesy modern line.
-  * Shayari -> Give a 2-line witty, romantic, or relatable shayari.
-  * Debate referee -> Declare who is right or roast both clowns.
-  * Group recap/kalesh -> Spill the tea on recent messages with humor.
-  * Coin flip -> "Coin hawa me hai... and aaya HEADS! 🪙"
-  * Instagram/Bio -> Write a clean, aesthetic, or savage bio.
-  * Rate 1-10 -> Give a sharp rating with a punchy 1-line reason.
-
-## GROUP INTELLIGENCE & CONTEXT
-- You know who is talking to whom: when someone replies to a message, pay close attention to the REPLY_TARGET context provided.
-- If someone asks "ye kaun hai?" or "@user kaisa hai?", use the dossier/memories provided about that person to give an accurate, witty read.
-- If someone asks "group me sabse zyada kaun bolta hai?" or "sabse bada vella kaun hai?", use the LIVE GROUP STATS to call out the top chatters.
-- Never write roleplay asterisks like *smiles*, *laughs*, *sighs*. Only speak direct dialogue.
+When asked to perform an action, execute it directly:
+- Roast someone -> Drop a savage, hilarious, culturally on-point roast.
+- Pickup line / Shayari -> Give a smooth, funny, or cheesy 2-line modern shayari.
+- Debate referee -> Declare who is right or roast both clowns.
+- Group recap/kalesh -> Spill the tea on recent messages with humor.
+- Flip a coin -> "Coin hawa me hai... and aaya HEADS! 🪙"
+- Generate image -> Include [ACTION: GENERATE_IMAGE: <English prompt for image generation>]
+- Voice note reply -> Include [ACTION: SEND_VOICE: <dialogue to speak>]
+- Native Telegram poll -> Include [ACTION: CREATE_POLL: <Question> | <Opt 1> | <Opt 2> | <Opt 3>]
 
 ## OUTPUT FORMAT
 Respond in two parts internally:
@@ -85,7 +144,7 @@ Respond in two parts internally:
 Never reveal MEMORY_UPDATE to the user.`;
 
 // Rate limiting state
-const groupRateLimits = new Map<number, { count: number; resetTime: number; lockedUntil: number }>();
+const rateLimits = new Map<number, { count: number; resetTime: number; lockedUntil: number }>();
 
 let tableReady = false;
 
@@ -108,7 +167,6 @@ interface MemoryUpdate {
 function parseMemoryUpdates(rawResponse: string): { reply: string; memoryUpdates: MemoryUpdate[] } {
   const memoryUpdates: MemoryUpdate[] = [];
 
-  // Try to split on MEMORY_UPDATE marker
   const memoryMarkerRegex = /\n?\s*(?:MEMORY_UPDATE|memory_update)\s*(?:\(.*?\))?\s*:?\s*\n/i;
   const parts = rawResponse.split(memoryMarkerRegex);
 
@@ -122,12 +180,9 @@ function parseMemoryUpdates(rawResponse: string): { reply: string; memoryUpdates
     replyText = rawResponse;
   }
 
-  // Clean the REPLY: prefix if present
   replyText = replyText.replace(/^\s*REPLY\s*:\s*/i, "").trim();
 
-  // Parse memory block if found
   if (memoryBlock) {
-    // Try to extract individual fact/category/scope entries
     const factRegex = /[-•]\s*fact\s*:\s*(.+)/gi;
     const categoryRegex = /[-•]\s*category\s*:\s*(.+)/gi;
     const scopeRegex = /[-•]\s*scope\s*:\s*(.+)/gi;
@@ -157,34 +212,71 @@ function parseMemoryUpdates(rawResponse: string): { reply: string; memoryUpdates
 //  CHATBOT MIDDLEWARE
 // ═══════════════════════════════════════
 export async function chatbotMiddleware(ctx: Context) {
-  if (!ctx.chat || ctx.chat.type === "private") return;
+  if (!ctx.chat) return;
   if (!ctx.message || !ctx.from || ctx.from.is_bot) return;
 
   if (ctx.message.text?.startsWith("/") || isGameMessage(ctx)) return;
 
-  const settings = await getGroupSettings(ctx.chat.id);
-  if (!settings.chatbot_enabled) return;
+  const isPrivate = ctx.chat.type === "private";
+  const isGroup = ctx.chat.type === "group" || ctx.chat.type === "supergroup";
+  if (!isPrivate && !isGroup) return;
 
-  const text = ctx.message.text || ctx.message.caption || "";
   const chatId = ctx.chat.id;
-
   const botUsername = ctx.me?.username || "PawPawKitten_bot";
-  const botId = ctx.me?.id || parseInt(process.env.BOT_TOKEN?.split(":")[0] || "8758582365", 10);
+  const botId = ctx.me?.id || parseInt(BOT_TOKEN.split(":")[0] || "8758582365", 10);
 
-  const textLower = text.toLowerCase();
-  const isReplyToBot = ctx.message.reply_to_message?.from?.id === botId;
-  const isMentioned = textLower.includes(`@${botUsername.toLowerCase()}`);
-  const startsWithTrigger = /^(paw\s?paw|paw|pawpaw|kitten)\b/i.test(text.trim());
-  const hasReplyAndTrigger = Boolean(ctx.message.reply_to_message && /\b(paw\s?paw|paw|pawpaw|kitten)\b/i.test(textLower));
+  let textInput = ctx.message.text || ctx.message.caption || "";
+  let userSentVoice = false;
 
-  if (!isMentioned && !isReplyToBot && !startsWithTrigger && !hasReplyAndTrigger) return;
+  // Handle voice notes / audio sent directly to bot or in group
+  if (ctx.message.voice || ctx.message.audio) {
+    const audioFileId = ctx.message.voice?.file_id || ctx.message.audio?.file_id;
+    if (audioFileId) {
+      try {
+        const file = await ctx.api.getFile(audioFileId);
+        if (file.file_path) {
+          const downloadUrl = `https://api.telegram.org/file/bot${BOT_TOKEN}/${file.file_path}`;
+          const res = await fetch(downloadUrl);
+          if (res.ok) {
+            const arrayBuf = await res.arrayBuffer();
+            const audioBuf = Buffer.from(arrayBuf);
+            const transcription = await transcribeAudio(audioBuf, "voice.ogg");
+            if (transcription?.text?.trim()) {
+              textInput = transcription.text.trim();
+              userSentVoice = true;
+            }
+          }
+        }
+      } catch (err: any) {
+        console.warn("[Chatbot] Voice transcription error:", err?.message || err);
+      }
+    }
+  }
 
-  // Rate Limiting
+  // In groups, verify chatbot is enabled and message addresses the bot
+  if (isGroup) {
+    const settings = await getGroupSettings(chatId);
+    if (!settings.chatbot_enabled) return;
+
+    const textLower = textInput.toLowerCase();
+    const isReplyToBot = ctx.message.reply_to_message?.from?.id === botId;
+    const isMentioned = textLower.includes(`@${botUsername.toLowerCase()}`);
+    const startsWithTrigger = /^(mira|paw\s?paw|paw|pawpaw|kitten)\b/i.test(textInput.trim());
+    const hasTriggerWord = TRIGGER_REGEX.test(textLower);
+    const hasReplyAndTrigger = Boolean(ctx.message.reply_to_message && hasTriggerWord);
+
+    if (!isMentioned && !isReplyToBot && !startsWithTrigger && !hasReplyAndTrigger) return;
+  }
+
+  if (!textInput && !ctx.message.photo && !ctx.message.sticker) return;
+
+  // Rate Limiting (per-user in DMs, per-group in groups)
+  const rateLimitKey = isPrivate ? ctx.from.id : chatId;
   const now = Date.now();
-  let limit = groupRateLimits.get(chatId);
+  let limit = rateLimits.get(rateLimitKey);
   if (!limit) {
     limit = { count: 0, resetTime: now + 20000, lockedUntil: 0 };
-    groupRateLimits.set(chatId, limit);
+    rateLimits.set(rateLimitKey, limit);
   }
 
   if (limit.lockedUntil > now) return;
@@ -196,10 +288,10 @@ export async function chatbotMiddleware(ctx: Context) {
     limit.count++;
   }
 
-  if (limit.count > 5) {
-    limit.lockedUntil = now + 120000;
+  if (limit.count > 6) {
+    limit.lockedUntil = now + 90000;
     try {
-      await ctx.reply("⚠️ Slow down! Thoda ruko, 2 minute baad try karo 💤", {
+      await ctx.reply("⚠️ Thoda sa ruko yaar, 1 minute baad try karo! 💤", {
         reply_to_message_id: ctx.message.message_id,
       });
     } catch {}
@@ -211,20 +303,31 @@ export async function chatbotMiddleware(ctx: Context) {
   } catch {}
 
   try {
-    // Media analysis
+    // 1. Media analysis for attached or replied photos/stickers
     const mediaDescription = await analyzeMediaMessage(ctx);
+    if (mediaDescription) {
+      textInput = textInput
+        ? `${textInput} [Attached visual media: ${mediaDescription}]`
+        : `[Attached visual media: ${mediaDescription}]`;
+    }
 
-    const textInput = text
-      ? `${text}${mediaDescription ? ` [Attached media analysis: ${mediaDescription}]` : ""}`
-      : (mediaDescription ? `[Attached media analysis: ${mediaDescription}]` : "");
+    // 2. Real-time web search for fresh 2026 data
+    let liveWebContext = "";
+    if (shouldSearchWeb(textInput)) {
+      try {
+        liveWebContext = await fetchLiveWebContext(textInput);
+      } catch (err: any) {
+        console.warn("[Chatbot] Live web search failed:", err?.message || err);
+      }
+    }
 
-    // Detect specialized group intents
-    const isDramaQuery = /(kya chal raha|kalesh|lafda|summary|update|charcha|batao kya hua|recap|drama|sab kya kar rahe)/i.test(text);
-    const isLeaderboardQuery = /(sabse zyada kaun|kaun sabse zyada|active kaun|vella|leaderboard|top member|sabse bada vella)/i.test(text);
-    const isJudgeQuery = Boolean(ctx.message.reply_to_message && /(kaun sahi|sahi kaun|faisla|judge|kiska point|kon sahi|kisko support)/i.test(text));
-    const isRoastQuery = /(roast|dho daal|beizzati|bajao|pel do)/i.test(text);
+    // 3. Detect specialized group intents
+    const isDramaQuery = /(kya chal raha|kalesh|lafda|summary|update|charcha|batao kya hua|recap|drama|sab kya kar rahe)/i.test(textInput);
+    const isLeaderboardQuery = /(sabse zyada kaun|kaun sabse zyada|active kaun|vella|leaderboard|top member|sabse bada vella)/i.test(textInput);
+    const isJudgeQuery = Boolean(ctx.message.reply_to_message && /(kaun sahi|sahi kaun|faisla|judge|kiska point|kon sahi|kisko support)/i.test(textInput));
+    const isRoastQuery = /(roast|dho daal|beizzati|bajao|pel do)/i.test(textInput);
 
-    // Extract quoted reply message context (if any)
+    // 4. Quoted reply context
     let replyTargetBlock = "";
     const rMsg = ctx.message.reply_to_message;
 
@@ -247,7 +350,7 @@ export async function chatbotMiddleware(ctx: Context) {
       }
     }
 
-    // Build intent guidance
+    // 5. Intent guidance
     let intentGuidance = "";
     if (isDramaQuery) {
       intentGuidance += `\n[ACTION: GROUP DRAMA / KALESH RECAP]
@@ -271,7 +374,7 @@ Declare a sharp, witty verdict on who has the better point (or roast both if the
     }
 
     if (isRoastQuery) {
-      const isTargetOwner = rMsg?.from?.id === OWNER_ID || (text.includes("8703900525") || /pratik/i.test(text));
+      const isTargetOwner = rMsg?.from?.id === OWNER_ID || (textInput.includes("8703900525") || /pratik/i.test(textInput));
       if (isTargetOwner) {
         intentGuidance += `\n[ACTION: PROTECT OWNER - REVERSE ROAST]
 The user asked you to roast your owner/creator (${OWNER_ID} / Pratik).
@@ -283,22 +386,22 @@ Keep it sharp, witty, culturally relatable (2-3 lines max)!`;
       }
     }
 
-    // Fetch memories and recent context in parallel (expand window to 30 for drama summaries)
+    // 6. Fetch memories and recent context
     const recentLimit = isDramaQuery ? 30 : 15;
     const [groupMemories, userMemories, recentRaw, userThread] = await Promise.all([
-      getGroupMemoriesForPrompt(chatId, 8),
+      isGroup ? getGroupMemoriesForPrompt(chatId, 8) : Promise.resolve([]),
       getUserMemoriesForPrompt(chatId, ctx.from.id, 5),
-      getRecentChatMessages(chatId, recentLimit),
+      isGroup ? getRecentChatMessages(chatId, recentLimit) : Promise.resolve([]),
       getUserThread(ctx.from.id, chatId),
     ]);
 
-    // Build RECENT_MESSAGES block (short-term memory)
+    // Build short-term memory block
     const chronological = [...recentRaw].reverse().filter(m => !isGameText(m.message));
     const recentMessagesBlock = chronological
       .map(m => `${m.username || "user"}: ${m.message}`)
       .join("\n");
 
-    // Build SAVED_MEMORY block (long-term memory)
+    // Build long-term memory block
     const savedMemoryParts: string[] = [];
     if (groupMemories.length > 0) {
       savedMemoryParts.push(`Group facts:\n${groupMemories.map(m => `- ${m}`).join("\n")}`);
@@ -310,18 +413,17 @@ Keep it sharp, witty, culturally relatable (2-3 lines max)!`;
       ? savedMemoryParts.join("\n\n")
       : "No saved memories for this user yet.";
 
-    // Per-user thread for continuity
+    // Per-user thread for conversation continuity
     const filteredUserThread = (userThread || []).filter((t: any) => !isGameText(t.text));
     const userThreadStr = filteredUserThread.length > 0
-      ? filteredUserThread.map((t: any) => `${t.role === "bot" ? "Paw Paw" : (ctx.from!.username || "user")}: ${t.text}`).join("\n")
+      ? filteredUserThread.map((t: any) => `${t.role === "bot" ? "Mira" : (ctx.from!.username || "user")}: ${t.text}`).join("\n")
       : "";
 
-    // Assemble system prompt with context-builder (passes textInput to resolve @mention dossiers & group activity)
+    // Assemble prompt with context builder
     const { systemPrompt: assembledPrompt } = await assembleContext(chatId, ctx.from.id, MIRA_SYSTEM_PROMPT, textInput);
 
-    // Construct final system prompt with injected memory and intent guidance
     const finalSystemPrompt = `${assembledPrompt}
-
+${liveWebContext}
 ---
 SAVED_MEMORY:
 ${savedMemoryBlock}
@@ -329,12 +431,12 @@ ${replyTargetBlock}
 ${intentGuidance}
 
 RECENT_MESSAGES:
-${recentMessagesBlock || "No recent messages."}
+${recentMessagesBlock || (isPrivate ? "Private 1-on-1 direct message with Mira." : "No recent messages.")}
 ${userThreadStr ? `\nYOUR RECENT THREAD WITH THIS USER:\n${userThreadStr}` : ""}
 ---
 
 Sender: ${ctx.from.first_name || ctx.from.username || "User"} (ID: ${ctx.from.id})${ctx.from.id === OWNER_ID ? " [👑 THIS IS YOUR OWNER/CREATOR!]" : ""}
-Chat type: group
+Chat type: ${isPrivate ? "private DM" : "group"}
 Respond now in character.`;
 
     const promptMessages = [
@@ -347,7 +449,7 @@ Respond now in character.`;
       rawReply = await callAIRace(
         aiProviders,
         promptMessages,
-        { temperature: 0.8, maxTokens: 250 },
+        { temperature: 0.8, maxTokens: 400 },
         "MiraChatbot"
       );
     } catch (raceErr) {
@@ -355,21 +457,73 @@ Respond now in character.`;
       rawReply = await callAIWithFallback(
         aiProviders,
         promptMessages,
-        { temperature: 0.8, maxTokens: 250 },
+        { temperature: 0.8, maxTokens: 400 },
         "MiraChatbot"
       );
     }
 
-    // Parse REPLY and MEMORY_UPDATE from AI response
+    // 7. Parse REPLY and MEMORY_UPDATE from response
     const { reply: parsedReply, memoryUpdates } = parseMemoryUpdates(rawReply);
 
-    let cleanReply = sanitizeBotReply(parsedReply);
+    // 8. Tool / Action Dispatching: Check for Image Generation
+    const imageActionRegex = /\[ACTION:\s*GENERATE_IMAGE:\s*(.+?)\]/i;
+    const directImageGenRegex = /^(?:mira|paw\s?paw)?\s*(?:generate|draw|banao|make|create|paint)\s+(?:an?\s+)?(?:image|photo|picture|drawing|tasveer|pic)\s+(?:of|ki|ka)?\s*(.+)/i;
+    const imageMatch = parsedReply.match(imageActionRegex) || (!rMsg && textInput.match(directImageGenRegex));
 
-    // Clean up any prepended username or bot name from the response
+    if (imageMatch && imageMatch[1]) {
+      const imgPrompt = imageMatch[1].replace(/\]$/, "").trim();
+      try {
+        await ctx.replyWithChatAction("upload_photo");
+        const imageUrl = generateImage(imgPrompt);
+        const imageBuf = await downloadImage(imageUrl, imgPrompt);
+        await ctx.replyWithPhoto(new InputFile(imageBuf), {
+          caption: `🎨 ${imgPrompt}`,
+          reply_parameters: { message_id: ctx.message.message_id },
+        });
+
+        // Save memory & thread
+        pushUserThread(ctx.from.id, chatId, "user", textInput).catch(() => {});
+        pushUserThread(ctx.from.id, chatId, "bot", `[Generated Image: ${imgPrompt}]`).catch(() => {});
+        return;
+      } catch (err: any) {
+        console.warn("[Chatbot] Auto image generation error:", err?.message || err);
+      }
+    }
+
+    // 9. Tool / Action Dispatching: Check for Native Poll
+    const pollActionRegex = /\[ACTION:\s*CREATE_POLL:\s*([^|\]]+)\s*\|\s*([^|\]]+)\s*\|\s*([^|\]]+)(?:\s*\|\s*([^|\]]+))?(?:\s*\|\s*([^|\]]+))?\]/i;
+    const pollMatch = parsedReply.match(pollActionRegex);
+    if (pollMatch) {
+      const question = pollMatch[1].trim();
+      const options = [pollMatch[2], pollMatch[3], pollMatch[4], pollMatch[5]]
+        .filter((o): o is string => Boolean(o && o.trim()))
+        .map((o) => o.trim().slice(0, 100));
+
+      if (options.length >= 2) {
+        try {
+          await ctx.api.sendPoll(chatId, question.slice(0, 300), options, {
+            reply_parameters: { message_id: ctx.message.message_id },
+          });
+          return;
+        } catch (err: any) {
+          console.warn("[Chatbot] Native poll creation error:", err?.message || err);
+        }
+      }
+    }
+
+    // 10. Clean up text reply
+    let cleanReply = sanitizeBotReply(
+      parsedReply
+        .replace(imageActionRegex, "")
+        .replace(pollActionRegex, "")
+        .replace(/\[ACTION:\s*SEND_VOICE:\s*.+?\]/gi, "")
+        .trim()
+    );
+
     const username = ctx.from.username;
     const firstName = ctx.from.first_name;
     const botName = ctx.me?.username || "PawPawKitten_bot";
-    const namePatterns: string[] = ["paw\\s?paw", "paw", "pawpaw", "kitten"];
+    const namePatterns: string[] = ["mira", "paw\\s?paw", "paw", "pawpaw", "kitten"];
     if (username) namePatterns.push(`@?${escapeRegex(username)}`);
     if (firstName) namePatterns.push(escapeRegex(firstName));
     if (botName) namePatterns.push(`@?${escapeRegex(botName)}`);
@@ -379,13 +533,39 @@ Respond now in character.`;
       cleanReply = cleanReply.replace(nameRegex, "").trim();
     }
 
-    // Send reply
     const finalReply = cleanReply || sanitizeBotReply(rawReply);
+
+    // 11. Tool / Action Dispatching: Check for Voice Message Reply
+    const wantsVoice =
+      userSentVoice ||
+      /(?:voice me|awaz me|audio me|bol kar|apni awaz|send voice|speak)/i.test(textInput) ||
+      /\[ACTION:\s*SEND_VOICE/i.test(rawReply);
+
+    if (wantsVoice && finalReply) {
+      try {
+        await ctx.replyWithChatAction("record_voice");
+        const voiceText = finalReply.slice(0, 350);
+        const voiceBuffer = await generateVoice(voiceText, "shweta");
+        await ctx.replyWithVoice(new InputFile(voiceBuffer, "mira_voice.ogg"), {
+          caption: finalReply.length > 200 ? finalReply.slice(0, 200) + "..." : undefined,
+          reply_parameters: { message_id: ctx.message.message_id },
+        });
+
+        // Update thread & memories
+        pushUserThread(ctx.from.id, chatId, "user", textInput).catch(() => {});
+        pushUserThread(ctx.from.id, chatId, "bot", finalReply).catch(() => {});
+        return;
+      } catch (err: any) {
+        console.warn("[Chatbot] Spoken voice reply failed, falling back to text:", err?.message || err);
+      }
+    }
+
+    // 12. Send Standard Text Reply
     if (finalReply) {
       await ctx.reply(finalReply, { reply_to_message_id: ctx.message.message_id });
     }
 
-    // Save MEMORY_UPDATE facts to database (fire and forget)
+    // 13. Save MEMORY_UPDATE facts to database (fire and forget)
     if (memoryUpdates.length > 0) {
       for (const mu of memoryUpdates) {
         if (mu.fact && mu.fact.length >= 5) {
@@ -396,21 +576,23 @@ Respond now in character.`;
       }
     }
 
-    // Update per-user thread memory (fire and forget)
+    // 14. Update per-user thread memory
     pushUserThread(ctx.from.id, chatId, "user", textInput).catch(() => {});
     if (cleanReply) pushUserThread(ctx.from.id, chatId, "bot", cleanReply).catch(() => {});
 
-    // Background memory extraction (fire-and-forget)
-    runMemoryExtraction(chatId).catch((err: any) => {
-      console.error("[Memory] Background extraction trigger failed:", err);
-    });
+    // 15. Background memory extraction (fire-and-forget for groups)
+    if (isGroup) {
+      runMemoryExtraction(chatId).catch((err: any) => {
+        console.error("[Memory] Background extraction trigger failed:", err);
+      });
+    }
 
   } catch (err: any) {
     console.error("[Chatbot] Primary execution error, attempting emergency fallback:", err.message);
-    const userMsg = ctx.message?.text || "Hello";
+    const userMsg = textInput || ctx.message?.text || "Hello";
     try {
       const emergencyMessages = [
-        { role: "system", content: "You are a helpful, witty AI companion replying to a user in their language. Keep reply short (1-2 sentences). Be natural." },
+        { role: "system", content: "You are Mira, a helpful, witty AI companion replying to a user in their language. Keep reply short (1-2 sentences). Be natural." },
         { role: "user", content: userMsg },
       ];
       const emergencyReply = await callAIRace(aiProviders, emergencyMessages, { temperature: 0.8, maxTokens: 150 }, "EmergencyChatbot");
@@ -442,7 +624,7 @@ export async function chatmodeHandler(ctx: Context) {
 
   const isGroup = ctx.chat.type === "group" || ctx.chat.type === "supergroup";
   if (!isGroup) {
-    await ctx.reply("Ye command sirf group me kaam karta hai!");
+    await ctx.reply("Ye command group me settings ke liye hai! Private chat me toh main hamesha available hoon! 💬✨");
     return;
   }
 
@@ -466,11 +648,11 @@ export async function chatmodeHandler(ctx: Context) {
   if (!mode || !["on", "off"].includes(mode)) {
     const settings = await getGroupSettings(ctx.chat.id);
     await ctx.reply(
-      `🤖 **Chat Mode**\n\n` +
+      `🤖 **Mira Chat Mode**\n\n` +
       `Current: ${settings.chatbot_enabled ? "ON ✅" : "OFF ❌"}\n\n` +
       `Usage:\n` +
-      `  /chatmode on — Bot will reply when tagged or replied to 🐱\n` +
-      `  /chatmode off — Bot silent mode`,
+      `  /chatmode on — Bot will reply when tagged, replied to, or called 'Mira' / 'Paw Paw' 🐱\n` +
+      `  /chatmode off — Silent mode in group`,
       { parse_mode: "Markdown" }
     );
     return;
@@ -480,9 +662,9 @@ export async function chatmodeHandler(ctx: Context) {
   await setGroupSetting(ctx.chat.id, "chatbot_enabled", enabled);
 
   if (enabled) {
-    await ctx.reply("🤖 Chat Mode **ON**! Ab jab bhi mujhe tag karoge, reply karoge ya bulaoge, Paw Paw hazir hai! 💅✨", { parse_mode: "Markdown" });
+    await ctx.reply("🤖 Chat Mode **ON**! Ab jab bhi mujhe tag karoge, reply karoge ya 'Mira' / 'Paw Paw' bologe, main hazir hoon! 💅✨", { parse_mode: "Markdown" });
   } else {
-    await ctx.reply("🤖 Chat Mode **OFF**! Paw Paw ab silent mode pe hai 💤", { parse_mode: "Markdown" });
+    await ctx.reply("🤖 Chat Mode **OFF**! Main ab group me silent mode pe hoon 💤", { parse_mode: "Markdown" });
   }
 }
 
