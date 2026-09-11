@@ -1,19 +1,25 @@
 import { Context, InputFile } from "grammy";
-import { generateTextSticker, getFontCount } from "../services/text-sticker.js";
+import { generateTextSticker, generateTextStickerPack, getFontCount } from "../services/text-sticker.js";
 import { getLangForContext } from "../utils/i18n.js";
 import { replyEphemeral } from "../utils/ephemeral.js";
 
-const MAX_TEXT_LENGTH = 100;
+const MAX_TEXT_LENGTH = 150;
 
 // Style Alias Map for easy commands like /txt:neon or /txt neon
 export const STYLE_ALIASES: Record<string, string> = {
   neon: "neon_glow",
   glitch: "cyberpunk_glitch",
+  glitch2: "chromatic_glitch",
+  chromatic: "chromatic_glitch",
   fire: "fire",
   flame: "fire",
+  fire2: "fire_inferno_v2",
+  inferno: "fire_inferno_v2",
   ice: "ice",
   frost: "ice",
   gold: "golden_glow",
+  gold2: "liquid_gold",
+  sheen: "liquid_gold",
   royal: "golden_glow",
   matrix: "matrix_hacker",
   hacker: "matrix_hacker",
@@ -39,14 +45,20 @@ export const STYLE_ALIASES: Record<string, string> = {
   candy: "candy",
   sweet: "candy",
   "3d": "extrude3d",
-  badge: "sticker_badge",
+  "3d2": "extrude3d_v2",
+  badge: "diecut_badge",
+  badge2: "diecut_badge",
+  sticker: "diecut_badge",
   pop: "pop_art_dots",
   glass: "glassmorphism",
+  glass2: "glassmorphism_v2",
   sunset: "sunset_vibes",
   gradient: "rainbow",
   magic: "cosmic_nebula",
   shadow: "extrude3d",
   bubble: "kawaii_pastel",
+  pack: "pack",
+  "4": "pack",
 };
 
 export async function txtHandler(ctx: Context) {
@@ -74,6 +86,13 @@ export async function txtHandler(ctx: Context) {
     }
   }
 
+  // 1. Quoted Message Auto-Detection!
+  // If user didn't type text in command, but replied to a message, extract that message's text!
+  if (!text && ctx.message?.reply_to_message) {
+    const rMsg = ctx.message.reply_to_message;
+    text = (rMsg.text || rMsg.caption || "").trim();
+  }
+
   if (!text) {
     await txtsHandler(ctx);
     return;
@@ -92,6 +111,20 @@ export async function txtHandler(ctx: Context) {
   }
 
   try {
+    await ctx.replyWithChatAction("choose_sticker").catch(() => {});
+
+    // Pack Mode: Send 4 distinct variation stickers
+    if (forcedStyle === "pack" || forcedStyle === "4") {
+      const stickerBuffers = await generateTextStickerPack(text, 4);
+      for (const buf of stickerBuffers) {
+        await ctx.replyWithSticker(new InputFile(buf, "sticker.webp"), {
+          reply_to_message_id: replyToId,
+        });
+      }
+      return;
+    }
+
+    // Direct pure sticker generation
     const stickerBuffer = await generateTextSticker(text, forcedStyle);
 
     await ctx.replyWithSticker(new InputFile(stickerBuffer, "sticker.webp"), {
@@ -109,40 +142,32 @@ export async function txtsHandler(ctx: Context) {
   const replyToId = ctx.message?.reply_to_message?.message_id;
 
   const catalogMsg = 
-    `🎨 *GOD-LEVEL TEXT STICKER STYLES CATALOG* 🌟\n` +
+    `🎨 *TEXT STICKER 2.0 — STYLES & SHORTCUTS* 🌟\n` +
     `━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
-    `👑 *Quick Usage:* \`/txt:<style> <text>\` or \`/txt <style>: <text>\`\n\n` +
+    `⚡ *God-Tier 2.0 Features:*\n` +
+    `• *Reply Mode:* Kisi bhi message ko reply karke \`/txt\` likho — instant sticker ban jayega!\n` +
+    `• *Pack Mode:* \`/txt:pack <text>\` (4 alag-alag top designs ek saath!)\n` +
+    `• *Hindi/Devanagari:* Automatic stylized Indian fonts (Modak, Kalam, Baloo2)!\n\n` +
+    `👑 *Quick Style Shortcuts:* \`/txt:<style> <text>\`\n\n` +
     `🌟 *1. NEON & CYBERPUNK:*\n` +
-    `• \`/txt:neon Hello\` (Electric Pink & Cyan Dual Glow)\n` +
-    `• \`/txt:glitch Matrix\` (Hyper RGB Split Glitch)\n` +
-    `• \`/txt:cyber Synth\` (Synthwave Cyan Violet Aura)\n` +
+    `• \`/txt:neon Hello\` (Electric Pink & Cyan Glow)\n` +
+    `• \`/txt:glitch2 Matrix\` (RGB Chromatic Split Glitch 🔥)\n` +
     `• \`/txt:matrix Hacker\` (Green Code Stream)\n` +
-    `• \`/txt:retro Arcade\` (80s Arcade Glow Wave)\n\n` +
-    `🏆 *2. LUXURY & METALLIC:*\n` +
-    `• \`/txt:gold Royal\` (24K Gold Metallic Foil)\n` +
+    `• \`/txt:retro Arcade\` (80s Synthwave Wave)\n\n` +
+    `🏆 *2. LUXURY & 3D:*\n` +
+    `• \`/txt:gold2 Royal\` (24K Liquid Gold Metallic Sheen 🔥)\n` +
+    `• \`/txt:3d2 Extrude\` (Deep Isometric Bevel Shadow 🔥)\n` +
     `• \`/txt:chrome Steel\` (High-Contrast Chrome Metal)\n` +
-    `• \`/txt:royal Crown\` (Royal Golden Gradient)\n` +
-    `• \`/txt:3d Extrude\` (3D Deep Layer Shadow)\n` +
-    `• \`/txt:glass Frosted\` (Glassmorphism Translucent)\n\n` +
-    `🔥 *3. ELEMENTAL & NATURE:*\n` +
-    `• \`/txt:fire Inferno\` (Blazing Flame Blast Text)\n` +
+    `• \`/txt:glass2 Frosted\` (Glassmorphism Frosted Acrylic 🔥)\n\n` +
+    `🔥 *3. ELEMENTAL & POP:*\n` +
+    `• \`/txt:fire2 Inferno\` (Molten Fire with Embers 🔥)\n` +
+    `• \`/txt:sticker Badge\` (Die-Cut White Sticker Border 🔥)\n` +
     `• \`/txt:ice Frost\` (Frozen Blue Ice Crystals)\n` +
-    `• \`/txt:toxic Acid\` (Neon Green Toxic Poison)\n` +
-    `• \`/txt:galaxy Star\` (Cosmic Space Galaxy Nebulae)\n` +
-    `• \`/txt:sunset Glow\` (Tropical Sunset Gradient)\n\n` +
-    `🌸 *4. CUTE & POP ART:*\n` +
     `• \`/txt:kawaii Cute\` (Pastel Pink Hearts & Clouds)\n` +
-    `• \`/txt:candy Sweet\` (Cotton Candy Swirl)\n` +
-    `• \`/txt:comic Hero\` (Superhero Pop Action Burst)\n` +
-    `• \`/txt:pop Dots\` (Comic Book Pop Art)\n` +
-    `• \`/txt:badge Pack\` (Sticker Diecut Badge)\n\n` +
-    `🔮 *5. HORROR & DARK:*\n` +
-    `• \`/txt:blood Vampire\` (Dripping Blood Dark Aura)\n` +
-    `• \`/txt:horror Shadow\` (Gothic Horror Shadows)\n` +
-    `• \`/txt:toxic Poison\` (Green Slime Poison)\n\n` +
+    `• \`/txt:blood Vampire\` (Dripping Blood Dark Aura)\n\n` +
     `━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-    `🔥 *${getFontCount()} Custom TTF Fonts Loaded!* (Auto-selected & Anti-Repeat)\n` +
-    `💡 *Tip:* Type \`/txt Hello World\` for auto AI design selection!`;
+    `🔥 *${getFontCount()} Custom TTF Fonts Loaded!* (Powered by Groq ~250ms AI)\n` +
+    `💡 *Tip:* Kisi ke bhi message ko reply karke \`/txt\` ya \`/txt:fire\` likho!`;
 
   await replyEphemeral(ctx, catalogMsg, {
     parse_mode: "Markdown",
