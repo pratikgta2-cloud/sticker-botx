@@ -1,164 +1,2166 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Paw Paw Bot — Premium 3D Anime AI Kitten Assistant</title>
-<meta name="description" content="Paw Paw Bot — 3D Anime AI Kitten Telegram Companion. 199+ TTF Fonts, Sticker FX Filters, Reels Downloader, Dudu & Bubu Stickers, & Group AI.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐾</text></svg>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Outfit:wght@500;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<style>
-:root{--bg:#0b0914;--panel:rgba(22,17,40,.75);--card:rgba(30,24,56,.65);--pink:#ff79c6;--pink-g:rgba(255,121,198,.4);--cyan:#8be9fd;--cyan-g:rgba(139,233,253,.35);--purple:#bd93f9;--gold:#f1fa8c;--text:#f8f8f2;--muted:#a0a6d0;--border:rgba(255,121,198,.3)}
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--text);font-family:'Plus Jakarta Sans',sans-serif;overflow-x:hidden;min-height:100vh;line-height:1.6}
-#canvas-bg{position:fixed;top:0;left:0;width:100%;height:100%;z-index:1;pointer-events:none}
-.app{position:relative;z-index:2;max-width:1300px;margin:0 auto;padding:1.5rem 1rem}
-.nav{display:flex;justify-content:space-between;align-items:center;padding:.9rem 2rem;background:rgba(18,14,34,.85);border:1px solid var(--border);border-radius:24px;backdrop-filter:blur(25px);box-shadow:0 0 30px var(--pink-g);margin-bottom:2.5rem}
-.brand{display:flex;align-items:center;gap:.8rem}
-.brand img{width:40px;height:40px;border-radius:50%;border:2px solid var(--pink);box-shadow:0 0 15px var(--pink-g);animation:float 3s ease-in-out infinite}
-.brand span{font-family:'Orbitron',sans-serif;font-weight:900;font-size:1.5rem;background:linear-gradient(135deg,var(--pink),var(--cyan),var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-.nav-r{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
-.btn{background:linear-gradient(135deg,var(--pink),var(--purple));color:#fff;border:none;padding:.6rem 1.4rem;font-family:'Outfit',sans-serif;font-weight:800;font-size:.9rem;border-radius:14px;cursor:pointer;box-shadow:0 0 20px var(--pink-g);transition:all .3s;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
-.btn:hover{transform:translateY(-3px) scale(1.03);box-shadow:0 0 30px var(--pink)}
-.btn-c{background:linear-gradient(135deg,var(--cyan),#6272a4);box-shadow:0 0 20px var(--cyan-g)}.btn-c:hover{box-shadow:0 0 30px var(--cyan)}
-.btn-g{background:linear-gradient(135deg,#ffb703,#fb8500);color:#0b0914}
-.btn-sm{padding:.5rem 1rem;font-size:.82rem}
-.hero{display:grid;grid-template-columns:1fr 1fr;gap:2rem;align-items:center;padding:3rem 2.5rem;background:rgba(22,17,40,.7);border:1px solid var(--border);border-radius:32px;backdrop-filter:blur(25px);box-shadow:0 20px 50px rgba(0,0,0,.6),0 0 35px var(--pink-g);margin-bottom:3rem}
-.hero h1{font-family:'Orbitron',sans-serif;font-size:2.8rem;font-weight:900;line-height:1.15;margin-bottom:1rem;background:linear-gradient(135deg,#fff 0%,var(--pink) 50%,var(--cyan) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-.hero p{font-size:1.1rem;color:var(--muted);margin-bottom:1.8rem}
-.hero-img{width:100%;max-width:380px;height:auto;border-radius:24px;filter:drop-shadow(0 0 30px var(--pink));animation:float 4s ease-in-out infinite;justify-self:center}
-.hero-btns{display:flex;gap:1rem;flex-wrap:wrap}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1.2rem;margin-bottom:3rem}
-.stat{background:rgba(22,17,40,.65);border:1px solid rgba(139,233,253,.25);border-radius:24px;padding:1.5rem;text-align:center;backdrop-filter:blur(20px);box-shadow:0 15px 35px rgba(0,0,0,.4);transition:all .3s}
-.stat:hover{transform:translateY(-5px);border-color:var(--pink);box-shadow:0 0 30px var(--pink-g)}
-.stat .num{font-family:'Orbitron',sans-serif;font-size:2rem;font-weight:900;background:linear-gradient(135deg,var(--cyan),var(--pink));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-.stat .lbl{color:var(--muted);font-size:.85rem;margin-top:.3rem}
-.sec-h{text-align:center;margin-bottom:2.5rem}
-.sec-t{font-family:'Orbitron',sans-serif;font-size:2.2rem;font-weight:900;color:#fff;margin-bottom:.5rem;text-shadow:0 0 20px var(--cyan)}
-.sec-s{color:var(--muted);font-size:1rem}
-.feat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:1.5rem;margin-bottom:3rem}
-.feat{background:rgba(22,17,40,.65);border:1px solid rgba(139,233,253,.25);border-radius:28px;padding:1.8rem;backdrop-filter:blur(20px);box-shadow:0 15px 35px rgba(0,0,0,.4);transition:all .35s;display:flex;flex-direction:column;justify-content:space-between}
-.feat:hover{transform:translateY(-6px) scale(1.01);border-color:var(--pink);box-shadow:0 0 35px var(--pink-g)}
-.feat img{width:100%;height:200px;object-fit:cover;border-radius:16px;margin-bottom:1.2rem;border:1px solid rgba(255,255,255,.1)}
-.feat h3{font-family:'Outfit',sans-serif;font-size:1.3rem;font-weight:800;color:var(--pink);margin-bottom:.4rem}
-.feat p{color:var(--muted);font-size:.9rem;margin-bottom:1rem}
-.badges{display:flex;flex-wrap:wrap;gap:6px}
-.badge{background:rgba(139,233,253,.12);border:1px solid rgba(139,233,253,.25);color:var(--cyan);font-family:monospace;font-size:.75rem;padding:3px 10px;border-radius:8px;font-weight:bold}
-.badge-p{background:rgba(255,121,198,.12);border-color:rgba(255,121,198,.3);color:var(--pink)}
-.badge-g{background:rgba(241,250,140,.12);border-color:rgba(241,250,140,.3);color:var(--gold)}
-.cta{text-align:center;padding:3.5rem 2rem;background:rgba(22,17,40,.7);border:1px solid var(--border);border-radius:32px;backdrop-filter:blur(25px);box-shadow:0 20px 50px rgba(0,0,0,.6),0 0 35px var(--pink-g);margin-bottom:2.5rem}
-.cta h2{font-family:'Orbitron',sans-serif;font-size:1.8rem;color:var(--pink);margin-bottom:.8rem}
-.cta p{color:var(--muted);margin-bottom:1.5rem;font-size:1rem}
-.cta-btns{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap}
-.foot{text-align:center;padding:1.5rem;color:var(--muted);font-size:.82rem;border-top:1px solid rgba(255,255,255,.06)}
-.foot a{color:var(--pink);text-decoration:none}
-@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
-@media(max-width:900px){
-  .nav{flex-direction:column;gap:.8rem;padding:.8rem 1rem}
-  .hero{grid-template-columns:1fr;padding:2rem 1.5rem;text-align:center}
-  .hero h1{font-size:2rem}
-  .hero-img{max-width:240px}
-  .hero-btns{justify-content:center}
-  .stats{grid-template-columns:repeat(2,1fr);gap:.8rem}
-  .stat .num{font-size:1.6rem}
-  .sec-t{font-size:1.6rem}
-  .feat-grid{grid-template-columns:1fr}
-  .feat img{height:180px}
-}
-@media(max-width:500px){
-  .app{padding:1rem .6rem}
-  .hero h1{font-size:1.5rem}
-  .brand span{font-size:1.1rem}
-  .brand img{width:32px;height:32px}
-  .btn{padding:.5rem 1rem;font-size:.8rem}
-  .stats{grid-template-columns:1fr 1fr;gap:.5rem}
-  .stat{padding:1rem}
-  .stat .num{font-size:1.3rem}
-  .stat .lbl{font-size:.75rem}
-  .feat{padding:1.2rem}
-  .feat img{height:150px}
-  .cta{padding:2rem 1rem}
-  .cta h2{font-size:1.3rem}
-}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Paw Paw AI — The Ultimate Telegram AI Chameleon & Companion</title>
+  <meta name="description" content="Paw Paw AI — The most feisty, witty, and group-chameleon Telegram AI companion. Sub-second multi-model AI racing, brutal custom roasts, 199+ fonts, and reels downloader.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐾</text></svg>">
+  
+  <!-- Modern Typography: Plus Jakarta Sans, Outfit, Orbitron -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  
+  <style>
+    /* ═══════════════════════════════════════════════════════════
+       CYBER-OBSIDIAN & NEON MINT DESIGN SYSTEM
+       ═══════════════════════════════════════════════════════════ */
+    :root {
+      --bg-base: #06070B;
+      --bg-surface: #0B0E17;
+      --bg-card: rgba(15, 20, 32, 0.72);
+      --bg-card-hover: rgba(22, 29, 48, 0.85);
+      
+      --accent-violet: #8B5CF6;
+      --accent-violet-glow: rgba(139, 92, 246, 0.35);
+      --accent-cyan: #06F7D2;
+      --accent-cyan-glow: rgba(6, 247, 210, 0.32);
+      --accent-pink: #F43F5E;
+      --accent-pink-glow: rgba(244, 63, 94, 0.3);
+      --accent-amber: #FBBF24;
+      
+      --text-primary: #F8FAFC;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+      
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-hover: rgba(6, 247, 210, 0.35);
+      --border-violet: rgba(139, 92, 246, 0.35);
+      
+      --radius-sm: 10px;
+      --radius-md: 16px;
+      --radius-lg: 24px;
+      --radius-xl: 32px;
+      --radius-full: 9999px;
+      
+      --transition-fast: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      --transition-smooth: 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+      line-height: 1.6;
+      background-image: 
+        radial-gradient(circle at 15% 10%, rgba(139, 92, 246, 0.15) 0%, transparent 45%),
+        radial-gradient(circle at 85% 25%, rgba(6, 247, 210, 0.12) 0%, transparent 45%),
+        radial-gradient(circle at 50% 70%, rgba(244, 63, 94, 0.08) 0%, transparent 55%),
+        linear-gradient(180deg, #06070B 0%, #090B12 50%, #06070B 100%);
+      background-attachment: fixed;
+    }
+
+    /* Ambient dynamic Canvas background */
+    #canvas-ambient {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.6;
+    }
+
+    /* Outer Wrapper */
+    .site-wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 4rem;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       HEADER & NAVIGATION
+       ═══════════════════════════════════════════════════════════ */
+    .navbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.85rem 1.6rem;
+      background: rgba(11, 14, 23, 0.78);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-full);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6), 0 0 20px -5px var(--accent-violet-glow);
+      position: sticky;
+      top: 1rem;
+      z-index: 50;
+      transition: var(--transition-smooth);
+    }
+
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      text-decoration: none;
+    }
+
+    .nav-brand-avatar {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-full);
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-violet));
+      padding: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .nav-brand-avatar img {
+      width: 100%;
+      height: 100%;
+      border-radius: var(--radius-full);
+      object-fit: cover;
+      background: #0B0E17;
+    }
+
+    .status-beacon {
+      position: absolute;
+      bottom: -1px;
+      right: -1px;
+      width: 12px;
+      height: 12px;
+      background: #10B981;
+      border: 2px solid #0B0E17;
+      border-radius: 50%;
+      box-shadow: 0 0 8px #10B981;
+      animation: pulseGlow 2s infinite;
+    }
+
+    .nav-brand-title {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 900;
+      font-size: 1.35rem;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #FFFFFF 20%, var(--accent-cyan) 65%, var(--accent-violet) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .nav-brand-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      background: rgba(6, 247, 210, 0.12);
+      border: 1px solid rgba(6, 247, 210, 0.28);
+      padding: 0.15rem 0.45rem;
+      border-radius: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+    }
+
+    .nav-link {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.92rem;
+      font-weight: 600;
+      transition: var(--transition-fast);
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .nav-link:hover {
+      color: var(--accent-cyan);
+      text-shadow: 0 0 12px var(--accent-cyan-glow);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      font-family: 'Outfit', sans-serif;
+      font-weight: 700;
+      font-size: 0.92rem;
+      padding: 0.65rem 1.35rem;
+      border-radius: var(--radius-full);
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: var(--transition-smooth);
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-cyan), #00B4D8);
+      color: #060B12;
+      box-shadow: 0 0 20px var(--accent-cyan-glow);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 32px rgba(6, 247, 210, 0.55);
+      color: #000;
+    }
+
+    .btn-secondary {
+      background: rgba(139, 92, 246, 0.14);
+      color: #E2E8F0;
+      border: 1px solid var(--border-violet);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(139, 92, 246, 0.25);
+      border-color: var(--accent-violet);
+      color: #FFF;
+      box-shadow: 0 0 24px var(--accent-violet-glow);
+      transform: translateY(-2px);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #FFF;
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       HERO SECTION
+       ═══════════════════════════════════════════════════════════ */
+    .hero {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 3.5rem;
+      align-items: center;
+      padding: 4rem 0 3.5rem;
+      min-height: 75vh;
+    }
+
+    .hero-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.35rem 0.95rem;
+      background: rgba(6, 247, 210, 0.08);
+      border: 1px solid rgba(6, 247, 210, 0.25);
+      border-radius: var(--radius-full);
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      margin-bottom: 1.5rem;
+      backdrop-filter: blur(12px);
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--accent-cyan);
+      border-radius: 50%;
+      box-shadow: 0 0 10px var(--accent-cyan);
+      animation: pulse 1.6s infinite;
+    }
+
+    .hero-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: 3.8rem;
+      font-weight: 900;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      margin-bottom: 1.4rem;
+    }
+
+    .hero-title .gradient-text {
+      background: linear-gradient(135deg, #FFFFFF 0%, var(--accent-cyan) 40%, var(--accent-violet) 85%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: block;
+    }
+
+    .hero-desc {
+      font-size: 1.15rem;
+      color: var(--text-secondary);
+      max-width: 580px;
+      margin-bottom: 2.2rem;
+      line-height: 1.65;
+    }
+
+    .hero-cta-group {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 2.5rem;
+    }
+
+    .hero-metrics-strip {
+      display: flex;
+      gap: 1.8rem;
+      padding-top: 1.6rem;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .metric-item {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+
+    .metric-val {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 0.2rem;
+    }
+
+    .metric-val .hl {
+      color: var(--accent-cyan);
+    }
+
+    .metric-lbl {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 600;
+    }
+
+    /* Hero Mascot Hologram */
+    .hero-visual {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .holo-glow-ring {
+      position: absolute;
+      width: 380px;
+      height: 380px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(139, 92, 246, 0.35) 0%, rgba(6, 247, 210, 0.18) 50%, transparent 70%);
+      filter: blur(40px);
+      z-index: 0;
+      animation: rotateGlow 14s linear infinite;
+    }
+
+    .mascot-frame {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 380px;
+      background: var(--bg-card);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: var(--radius-xl);
+      padding: 1.8rem;
+      backdrop-filter: blur(28px);
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.8), 0 0 40px -10px var(--accent-violet-glow);
+      text-align: center;
+      transition: var(--transition-smooth);
+      animation: floatSmooth 6s ease-in-out infinite;
+    }
+
+    .mascot-frame:hover {
+      transform: translateY(-8px) scale(1.02);
+      border-color: var(--accent-cyan);
+      box-shadow: 0 35px 80px -15px rgba(0, 0, 0, 0.9), 0 0 50px -5px var(--accent-cyan-glow);
+    }
+
+    .mascot-img {
+      width: 240px;
+      height: 240px;
+      object-fit: contain;
+      filter: drop-shadow(0 15px 30px rgba(0, 0, 0, 0.6));
+      margin-bottom: 1rem;
+    }
+
+    .mascot-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.35rem 0.85rem;
+      background: rgba(139, 92, 246, 0.18);
+      border: 1px solid var(--border-violet);
+      border-radius: var(--radius-full);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #D8B4FE;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       SECTION 2: LIVE CHAT FEED & INTERACTIVE AI SYSTEM
+       ═══════════════════════════════════════════════════════════ */
+    .section-title-wrap {
+      text-align: center;
+      max-width: 700px;
+      margin: 0 auto 3rem;
+    }
+
+    .section-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      margin-bottom: 0.6rem;
+      display: inline-block;
+    }
+
+    .section-heading {
+      font-family: 'Outfit', sans-serif;
+      font-size: 2.6rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      margin-bottom: 0.8rem;
+    }
+
+    .section-sub {
+      color: var(--text-secondary);
+      font-size: 1.05rem;
+    }
+
+    /* Terminal Window Container */
+    .terminal-window {
+      background: var(--bg-card);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-xl);
+      backdrop-filter: blur(32px);
+      -webkit-backdrop-filter: blur(32px);
+      box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.8), 0 0 50px -15px var(--accent-violet-glow);
+      overflow: hidden;
+      margin-bottom: 5rem;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .terminal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 1.6rem;
+      background: rgba(11, 14, 23, 0.85);
+      border-bottom: 1px solid var(--border-subtle);
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .terminal-dots {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+    .dot.red { background: #EF4444; }
+    .dot.yellow { background: #F59E0B; }
+    .dot.green { background: #10B981; }
+
+    /* Feed Navigation Tabs */
+    .terminal-tabs {
+      display: flex;
+      background: rgba(0, 0, 0, 0.35);
+      padding: 0.3rem;
+      border-radius: var(--radius-full);
+      border: 1px solid var(--border-subtle);
+      gap: 0.25rem;
+    }
+
+    .terminal-tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 700;
+      font-size: 0.86rem;
+      padding: 0.45rem 1.15rem;
+      border-radius: var(--radius-full);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      transition: var(--transition-fast);
+    }
+
+    .terminal-tab-btn:hover {
+      color: #FFF;
+    }
+
+    .terminal-tab-btn.active {
+      background: linear-gradient(135deg, rgba(6, 247, 210, 0.2), rgba(139, 92, 246, 0.25));
+      color: var(--accent-cyan);
+      border: 1px solid rgba(6, 247, 210, 0.35);
+      box-shadow: 0 0 16px rgba(6, 247, 210, 0.2);
+    }
+
+    .terminal-live-badge {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #10B981;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Terminal Body Area */
+    .terminal-content {
+      min-height: 480px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .tab-pane {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .tab-pane.active {
+      display: flex;
+    }
+
+    /* ─── TAB 1: INTERACTIVE WEB CHAT ─── */
+    .chat-pane {
+      display: flex;
+      flex-direction: column;
+      height: 520px;
+    }
+
+    .chat-messages-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.2rem;
+      scroll-behavior: smooth;
+    }
+
+    .chat-msg {
+      display: flex;
+      gap: 0.85rem;
+      max-width: 80%;
+      animation: fadeIn 0.3s ease-out;
+    }
+
+    .chat-msg.bot {
+      align-self: flex-start;
+    }
+
+    .chat-msg.user {
+      align-self: flex-end;
+      flex-direction: row-reverse;
+    }
+
+    .chat-msg-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-full);
+      object-fit: cover;
+      flex-shrink: 0;
+      background: #111625;
+      border: 1.5px solid var(--border-subtle);
+    }
+
+    .chat-msg.bot .chat-msg-avatar {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 12px var(--accent-cyan-glow);
+    }
+
+    .chat-bubble {
+      padding: 0.9rem 1.25rem;
+      border-radius: 20px;
+      font-size: 0.94rem;
+      line-height: 1.55;
+      position: relative;
+    }
+
+    .chat-msg.bot .chat-bubble {
+      background: rgba(22, 29, 48, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #F8FAFC;
+      border-top-left-radius: 4px;
+    }
+
+    .chat-msg.user .chat-bubble {
+      background: linear-gradient(135deg, #7C3AED, #4F46E5);
+      color: #FFF;
+      border-top-right-radius: 4px;
+      box-shadow: 0 5px 20px -5px rgba(124, 58, 237, 0.45);
+    }
+
+    .bubble-author {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      margin-bottom: 0.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .bubble-tag {
+      font-size: 0.65rem;
+      background: rgba(6, 247, 210, 0.15);
+      color: var(--accent-cyan);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .bubble-time {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      margin-top: 0.4rem;
+      text-align: right;
+    }
+
+    /* Quick Prompt Chips */
+    .quick-chips-bar {
+      padding: 0.75rem 1.5rem;
+      background: rgba(7, 9, 15, 0.7);
+      border-top: 1px solid var(--border-subtle);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      gap: 0.6rem;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .chip-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.4rem 0.85rem;
+      border-radius: var(--radius-full);
+      cursor: pointer;
+      transition: var(--transition-fast);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .chip-btn:hover {
+      background: rgba(6, 247, 210, 0.12);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+      transform: translateY(-1px);
+    }
+
+    /* Chat Input Form */
+    .chat-input-bar {
+      padding: 1rem 1.5rem;
+      background: rgba(11, 14, 23, 0.95);
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    .chat-input {
+      flex: 1;
+      background: rgba(22, 29, 48, 0.85);
+      border: 1px solid var(--border-subtle);
+      color: #FFF;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.95rem;
+      padding: 0.85rem 1.25rem;
+      border-radius: var(--radius-full);
+      outline: none;
+      transition: var(--transition-fast);
+    }
+
+    .chat-input:focus {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 16px var(--accent-cyan-glow);
+    }
+
+    .chat-send-btn {
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-violet));
+      border: none;
+      color: #060B12;
+      font-weight: 800;
+      font-size: 1rem;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: var(--transition-fast);
+      box-shadow: 0 0 20px var(--accent-cyan-glow);
+      flex-shrink: 0;
+    }
+
+    .chat-send-btn:hover {
+      transform: scale(1.08);
+      box-shadow: 0 0 28px rgba(6, 247, 210, 0.6);
+    }
+
+    /* ─── TAB 2: LIVE DRAMA & ROAST FEED STREAM ─── */
+    .stream-feed-pane {
+      height: 520px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .feed-controls {
+      padding: 0.75rem 1.5rem;
+      background: rgba(7, 9, 15, 0.7);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .feed-items-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .feed-item-card {
+      background: rgba(18, 24, 38, 0.7);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 1rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      transition: var(--transition-fast);
+      position: relative;
+    }
+
+    .feed-item-card:hover {
+      border-color: rgba(255, 255, 255, 0.2);
+      background: rgba(24, 32, 50, 0.85);
+    }
+
+    .feed-item-card.highlight-roast {
+      border-left: 4px solid var(--accent-pink);
+    }
+
+    .feed-item-card.highlight-action {
+      border-left: 4px solid var(--accent-cyan);
+    }
+
+    .feed-item-card.highlight-boss {
+      border-left: 4px solid var(--accent-amber);
+    }
+
+    .feed-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .feed-sender-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .feed-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .badge-roast { background: rgba(244, 63, 94, 0.2); color: #FB7185; border: 1px solid rgba(244, 63, 94, 0.35); }
+    .badge-action { background: rgba(6, 247, 210, 0.2); color: var(--accent-cyan); border: 1px solid rgba(6, 247, 210, 0.35); }
+    .badge-boss { background: rgba(251, 191, 36, 0.2); color: #FCD34D; border: 1px solid rgba(251, 191, 36, 0.35); }
+
+    .feed-body {
+      font-size: 0.92rem;
+      color: #E2E8F0;
+      line-height: 1.5;
+    }
+
+    .feed-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-top: 0.2rem;
+    }
+
+    /* ─── TAB 3: CHAMELEON VIBE RADAR ─── */
+    .radar-pane {
+      padding: 2.5rem 2rem;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2.5rem;
+      align-items: center;
+    }
+
+    .radar-modes-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    .radar-mode-card {
+      background: rgba(22, 29, 48, 0.7);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 1.25rem;
+      cursor: pointer;
+      transition: var(--transition-fast);
+      position: relative;
+    }
+
+    .radar-mode-card:hover, .radar-mode-card.active {
+      border-color: var(--accent-cyan);
+      background: rgba(6, 247, 210, 0.08);
+      transform: translateY(-2px);
+    }
+
+    .radar-mode-card h4 {
+      font-size: 1rem;
+      color: #FFF;
+      margin-bottom: 0.3rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .radar-mode-card p {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .radar-preview-box {
+      background: rgba(14, 18, 30, 0.9);
+      border: 1px solid var(--border-violet);
+      border-radius: var(--radius-lg);
+      padding: 1.8rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      box-shadow: 0 0 30px var(--accent-violet-glow);
+    }
+
+    .vibe-meter {
+      height: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 0.4rem;
+    }
+
+    .vibe-meter-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-cyan), var(--accent-violet));
+      border-radius: 4px;
+      transition: width 0.6s ease;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       SECTION 3: 6 GOD-LEVEL AI FEATURES
+       ═══════════════════════════════════════════════════════════ */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.8rem;
+      margin-bottom: 6rem;
+    }
+
+    .feature-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: 2rem 1.6rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      backdrop-filter: blur(24px);
+      transition: var(--transition-smooth);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .feature-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent-cyan), transparent);
+      opacity: 0;
+      transition: var(--transition-fast);
+    }
+
+    .feature-card:hover {
+      transform: translateY(-8px);
+      border-color: rgba(6, 247, 210, 0.35);
+      box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.7), 0 0 30px -5px var(--accent-cyan-glow);
+    }
+
+    .feature-card:hover::before {
+      opacity: 1;
+    }
+
+    .feature-card-img {
+      width: 100%;
+      height: 180px;
+      object-fit: cover;
+      border-radius: var(--radius-md);
+      margin-bottom: 1.4rem;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: #0B0E17;
+    }
+
+    .feature-icon-badge {
+      font-size: 1.6rem;
+      margin-bottom: 0.8rem;
+    }
+
+    .feature-card h3 {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: #FFF;
+      margin-bottom: 0.5rem;
+    }
+
+    .feature-card p {
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+      line-height: 1.6;
+      margin-bottom: 1.2rem;
+      flex-grow: 1;
+    }
+
+    .feature-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .ft-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text-secondary);
+      padding: 0.2rem 0.6rem;
+      border-radius: 6px;
+    }
+
+    .ft-tag.cyan { color: var(--accent-cyan); border-color: rgba(6, 247, 210, 0.3); background: rgba(6, 247, 210, 0.08); }
+    .ft-tag.pink { color: #FB7185; border-color: rgba(244, 63, 94, 0.3); background: rgba(244, 63, 94, 0.08); }
+    .ft-tag.violet { color: #C084FC; border-color: rgba(139, 92, 246, 0.3); background: rgba(139, 92, 246, 0.08); }
+
+    /* ═══════════════════════════════════════════════════════════
+       SECTION 4: COMMAND DIRECTORY (INTERACTIVE)
+       ═══════════════════════════════════════════════════════════ */
+    .command-explorer {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: 2.5rem 2rem;
+      margin-bottom: 6rem;
+      backdrop-filter: blur(28px);
+    }
+
+    .cmd-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+      flex-wrap: wrap;
+    }
+
+    .cmd-filters {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .cmd-filter-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      padding: 0.45rem 1rem;
+      border-radius: var(--radius-full);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: var(--transition-fast);
+    }
+
+    .cmd-filter-btn.active, .cmd-filter-btn:hover {
+      background: rgba(6, 247, 210, 0.15);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+
+    .cmd-search-input {
+      background: rgba(11, 14, 23, 0.85);
+      border: 1px solid var(--border-subtle);
+      color: #FFF;
+      padding: 0.55rem 1.2rem;
+      border-radius: var(--radius-full);
+      font-size: 0.86rem;
+      outline: none;
+      min-width: 240px;
+    }
+
+    .cmd-search-input:focus {
+      border-color: var(--accent-cyan);
+    }
+
+    .cmd-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+    }
+
+    .cmd-item {
+      background: rgba(18, 24, 38, 0.65);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 1rem 1.2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      transition: var(--transition-fast);
+    }
+
+    .cmd-item:hover {
+      border-color: var(--accent-cyan);
+      background: rgba(24, 32, 50, 0.85);
+      transform: translateY(-2px);
+    }
+
+    .cmd-syntax {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+    }
+
+    .cmd-desc {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 0.2rem;
+    }
+
+    .cmd-copy-icon {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      transition: var(--transition-fast);
+    }
+
+    .cmd-item:hover .cmd-copy-icon {
+      color: #FFF;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       SECTION 5: TELEMETRY STATS BANNER
+       ═══════════════════════════════════════════════════════════ */
+    .stats-banner {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.5rem;
+      margin-bottom: 6rem;
+    }
+
+    .stat-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 2rem 1.5rem;
+      text-align: center;
+      backdrop-filter: blur(24px);
+      transition: var(--transition-smooth);
+    }
+
+    .stat-box:hover {
+      border-color: var(--accent-violet);
+      box-shadow: 0 0 35px var(--accent-violet-glow);
+      transform: translateY(-5px);
+    }
+
+    .stat-num {
+      font-family: 'Outfit', sans-serif;
+      font-size: 2.8rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #FFF, var(--accent-cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1;
+      margin-bottom: 0.4rem;
+    }
+
+    .stat-label {
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       SECTION 6: BOTTOM CTA & FOOTER
+       ═══════════════════════════════════════════════════════════ */
+    .cta-banner {
+      background: linear-gradient(135deg, rgba(22, 29, 48, 0.85), rgba(16, 12, 36, 0.95));
+      border: 1px solid var(--border-violet);
+      border-radius: var(--radius-xl);
+      padding: 4rem 2rem;
+      text-align: center;
+      backdrop-filter: blur(32px);
+      box-shadow: 0 30px 70px -15px rgba(0, 0, 0, 0.8), 0 0 50px -10px var(--accent-violet-glow);
+      margin-bottom: 4rem;
+    }
+
+    .cta-banner h2 {
+      font-family: 'Outfit', sans-serif;
+      font-size: 2.8rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      margin-bottom: 1rem;
+    }
+
+    .cta-banner p {
+      color: var(--text-secondary);
+      font-size: 1.15rem;
+      max-width: 620px;
+      margin: 0 auto 2rem;
+    }
+
+    .footer {
+      border-top: 1px solid var(--border-subtle);
+      padding: 2.5rem 0 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--text-muted);
+      font-size: 0.86rem;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .footer a {
+      color: var(--accent-cyan);
+      text-decoration: none;
+      transition: var(--transition-fast);
+    }
+
+    .footer a:hover {
+      text-decoration: underline;
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      background: rgba(11, 14, 23, 0.95);
+      border: 1px solid var(--accent-cyan);
+      color: #FFF;
+      padding: 0.85rem 1.4rem;
+      border-radius: var(--radius-full);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8), 0 0 20px var(--accent-cyan-glow);
+      font-size: 0.88rem;
+      font-weight: 600;
+      z-index: 100;
+      opacity: 0;
+      transform: translateY(15px);
+      pointer-events: none;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Animations */
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 6px #10B981; }
+      50% { box-shadow: 0 0 16px #10B981; }
+    }
+    @keyframes floatSmooth {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-12px); }
+    }
+    @keyframes rotateGlow {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       RESPONSIVE BREAKPOINTS
+       ═══════════════════════════════════════════════════════════ */
+    @media (max-width: 1024px) {
+      .hero { grid-template-columns: 1fr; text-align: center; gap: 2.5rem; }
+      .hero-desc { margin: 0 auto 2rem; }
+      .hero-cta-group { justify-content: center; }
+      .hero-metrics-strip { justify-content: center; }
+      .features-grid { grid-template-columns: repeat(2, 1fr); }
+      .cmd-grid { grid-template-columns: repeat(2, 1fr); }
+      .stats-banner { grid-template-columns: repeat(2, 1fr); }
+      .radar-pane { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      .navbar { padding: 0.75rem 1rem; }
+      .nav-links { display: none; }
+      .hero-title { font-size: 2.6rem; }
+      .section-heading { font-size: 2rem; }
+      .features-grid { grid-template-columns: 1fr; }
+      .cmd-grid { grid-template-columns: 1fr; }
+      .stats-banner { grid-template-columns: 1fr 1fr; gap: 0.85rem; }
+      .stat-num { font-size: 2rem; }
+      .mascot-frame { max-width: 300px; padding: 1.4rem; }
+      .mascot-img { width: 180px; height: 180px; }
+      .terminal-header { flex-direction: column; align-items: flex-start; }
+      .terminal-tabs { width: 100%; justify-content: space-between; }
+      .terminal-tab-btn { font-size: 0.78rem; padding: 0.4rem 0.75rem; }
+      .footer { flex-direction: column; text-align: center; }
+    }
+  </style>
 </head>
 <body>
-<div id="canvas-bg"></div>
-<div class="app">
-  <nav class="nav">
-    <div class="brand"><img src="/mascot.png" alt="Paw Paw"><span>PAW PAW AI</span></div>
-    <div class="nav-r">
-      <a href="https://t.me/PawPawKitten_bot" target="_blank" class="btn btn-sm">⚡ Add to Telegram</a>
-      <a href="/admin" class="btn btn-c btn-sm">🔑 Admin Panel</a>
-    </div>
-  </nav>
-  <section class="hero">
-    <div>
-      <h1>MEET PAW PAW KITTEN 🐾</h1>
-      <p>The ultimate 3D Anime AI Bot companion for Telegram. Generate custom TTF text stickers, apply FX filters, download reels at max speed, generate memes, & engage group chats.</p>
-      <div class="hero-btns">
-        <a href="https://t.me/PawPawKitten_bot" target="_blank" class="btn">⚡ Launch Bot</a>
-        <a href="#features" class="btn btn-c">✨ Features</a>
+
+  <!-- Background Canvas for Ambient Cyber Dust -->
+  <canvas id="canvas-ambient"></canvas>
+
+  <div class="site-wrapper">
+    
+    <!-- Navigation Bar -->
+    <header>
+      <nav class="navbar" aria-label="Main Navigation">
+        <a href="/" class="nav-brand">
+          <div class="nav-brand-avatar">
+            <img src="/mascot.png" alt="Paw Paw AI Mascot">
+            <div class="status-beacon"></div>
+          </div>
+          <div class="nav-brand-title">
+            PAW PAW AI
+            <span class="nav-brand-tag">v2.5</span>
+          </div>
+        </a>
+
+        <div class="nav-links">
+          <a href="#live-system" class="nav-link">💬 Live Chat Feed</a>
+          <a href="#features" class="nav-link">✨ AI Powers</a>
+          <a href="#commands" class="nav-link">⌨️ Commands</a>
+          <a href="#stats" class="nav-link">📊 Live Stats</a>
+        </div>
+
+        <div class="nav-actions">
+          <a href="/live-chat" class="btn btn-secondary" title="Open Real-time Admin & Chat Control Center">
+            📡 Live Feed Center
+          </a>
+          <a href="https://t.me/PawPawKitten_bot" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+            ⚡ Add to Telegram
+          </a>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Hero Section -->
+    <main>
+      <section class="hero" id="hero">
+        <div class="hero-text-content">
+          <div class="hero-pill">
+            <span class="pulse-dot"></span>
+            <span>MULTI-MODEL RACING · &lt;650ms TTFT · 200+ GROUPS</span>
+          </div>
+
+          <h1 class="hero-title">
+            THE SAVAGE
+            <span class="gradient-text">GROUP CHAT CHAMELEON.</span>
+          </h1>
+
+          <p class="hero-desc">
+            Paw Paw (Kitten AI) is Telegram's most feisty, witty, and loyal AI companion. She mirrors your group's live dialect and slangs, weaponizes past chat history into speechlessly brutal burns, and profiles members like Mira.
+          </p>
+
+          <div class="hero-cta-group">
+            <a href="https://t.me/PawPawKitten_bot" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="font-size: 1.05rem; padding: 0.85rem 1.8rem;">
+              ⚡ Launch on Telegram
+            </a>
+            <a href="#live-system" class="btn btn-secondary" style="font-size: 1.05rem; padding: 0.85rem 1.8rem;">
+              💬 Test Live Web Chat
+            </a>
+          </div>
+
+          <div class="hero-metrics-strip">
+            <div class="metric-item">
+              <div class="metric-val">&lt;<span class="hl">650</span>ms</div>
+              <div class="metric-lbl">Sub-second Latency</div>
+            </div>
+            <div class="metric-item">
+              <div class="metric-val"><span class="hl">5</span> AI</div>
+              <div class="metric-lbl">Raced Providers</div>
+            </div>
+            <div class="metric-item">
+              <div class="metric-val"><span class="hl">100%</span></div>
+              <div class="metric-lbl">Boss Loyalty Shield</div>
+            </div>
+            <div class="metric-item">
+              <div class="metric-val"><span class="hl">199+</span></div>
+              <div class="metric-lbl">God-Level Fonts</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="holo-glow-ring"></div>
+          <div class="mascot-frame">
+            <img src="/mascot.png" alt="3D Paw Paw Anime Kitten" class="mascot-img">
+            <div class="mascot-badge">
+              <span>👑 Kitten AI Companion · Active 24/7</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: Real-Time Live Chat Feed & AI Playground -->
+      <section id="live-system">
+        <div class="section-title-wrap">
+          <span class="section-tag">LIVE ENGINE DEMO</span>
+          <h2 class="section-heading">Experience Paw Paw in Real-Time</h2>
+          <p class="section-sub">Interact directly with Paw Paw AI right here, or watch live simulated group banter stream as it happens.</p>
+        </div>
+
+        <div class="terminal-window">
+          <!-- Terminal Header with Tabs -->
+          <div class="terminal-header">
+            <div class="terminal-dots">
+              <span class="dot red"></span>
+              <span class="dot yellow"></span>
+              <span class="dot green"></span>
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; color: var(--text-muted); margin-left: 0.4rem;">
+                pawpaw://live-stream-engine
+              </span>
+            </div>
+
+            <div class="terminal-tabs" role="tablist">
+              <button class="terminal-tab-btn active" id="tab-btn-chat" onclick="switchTerminalTab('chat')">
+                💬 Web AI Playground
+              </button>
+              <button class="terminal-tab-btn" id="tab-btn-stream" onclick="switchTerminalTab('stream')">
+                🔥 Live Group Drama Feed
+              </button>
+              <button class="terminal-tab-btn" id="tab-btn-radar" onclick="switchTerminalTab('radar')">
+                📊 Chameleon Radar
+              </button>
+            </div>
+
+            <div class="terminal-live-badge">
+              <span class="pulse-dot"></span>
+              <span>ONLINE</span>
+            </div>
+          </div>
+
+          <!-- Terminal Content Area -->
+          <div class="terminal-content">
+            
+            <!-- ── TAB 1: INTERACTIVE WEB CHAT PLAYGROUND ── -->
+            <div class="tab-pane active" id="pane-chat">
+              <div class="chat-pane">
+                <div class="chat-messages-container" id="chat-messages-container">
+                  <!-- Bot Intro Message -->
+                  <div class="chat-msg bot">
+                    <img src="/mascot.png" alt="Paw Paw" class="chat-msg-avatar">
+                    <div>
+                      <div class="bubble-author">
+                        Paw Paw (Kitten AI)
+                        <span class="bubble-tag">BOT</span>
+                      </div>
+                      <div class="chat-bubble">
+                        Heyyy! Main hoon Paw Paw 🐾 Group chat ki rani aur full kaleshi AI! Kuch bhi bolo—kisi ko roast karwana ho, badmash roster nikalna ho, ya killer rizz sunna ho, hukum kijiye! ✨
+                        <div class="bubble-time" id="intro-time">Just now</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Quick Prompt Chips -->
+                <div class="quick-chips-bar">
+                  <button class="chip-btn" onclick="sendQuickPrompt('Paw paw isko roast kar, bolta hai 150kg bench press karta hai aur shakal se 10 rupaye ka recharge nahi kar pata')">
+                    🌶️ Brutal Gym Flex Roast
+                  </button>
+                  <button class="chip-btn" onclick="sendQuickPrompt('Paw paw group ke top 5 badmash kaun hai sab ka naam tag karke batao')">
+                    👑 Top 5 Badmash Kaun Hai?
+                  </button>
+                  <button class="chip-btn" onclick="sendQuickPrompt('Paw paw ek killer modern shayari ya pickup line sunao')">
+                    💘 Modern Rizz Shayari
+                  </button>
+                  <button class="chip-btn" onclick="sendQuickPrompt('Paw paw toss kar heads or tails dekhna hai')">
+                    🪙 Coin Toss Drama
+                  </button>
+                  <button class="chip-btn" onclick="sendQuickPrompt('Paw paw Pratik ko roast kar do')">
+                    🛡️ Test Boss Loyalty Shield
+                  </button>
+                </div>
+
+                <!-- Chat Input Form -->
+                <form class="chat-input-bar" id="chat-form" onsubmit="handleChatSubmit(event)">
+                  <input type="text" id="chat-input-field" class="chat-input" placeholder="Message Paw Paw AI... (e.g. 'isko roast kar', 'top badmash batao')" autocomplete="off">
+                  <button type="submit" class="chat-send-btn" title="Send Message">
+                    ➔
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            <!-- ── TAB 2: LIVE GROUP DRAMA FEED STREAM ── -->
+            <div class="tab-pane" id="pane-stream">
+              <div class="stream-feed-pane">
+                <div class="feed-controls">
+                  <div>
+                    <span>📡 Live Stream Feed: </span>
+                    <strong style="color: #FFF;">Delhi-NCR VIP Kalesh Group (240 Members)</strong>
+                  </div>
+                  <div style="display: flex; gap: 1rem; align-items: center;">
+                    <span id="feed-counter">Streaming updates every 3.5s</span>
+                    <button class="chip-btn" id="feed-pause-btn" onclick="toggleFeedStream()">⏸️ Pause</button>
+                  </div>
+                </div>
+
+                <div class="feed-items-list" id="feed-stream-container">
+                  <!-- Stream Items will be injected dynamically -->
+                </div>
+              </div>
+            </div>
+
+            <!-- ── TAB 3: CHAMELEON VIBE RADAR ── -->
+            <div class="tab-pane" id="pane-radar">
+              <div class="radar-pane">
+                <div>
+                  <h3 style="font-family: 'Outfit'; font-size: 1.6rem; margin-bottom: 0.8rem;">Group Chameleon Mode Selector</h3>
+                  <p style="color: var(--text-secondary); font-size: 0.92rem; margin-bottom: 1.5rem;">
+                    Paw Paw automatically identifies the group's dialect, slangs, and energy level to blend in 100% as an insider. Click a mode to see live personality adaptation:
+                  </p>
+
+                  <div class="radar-modes-grid">
+                    <div class="radar-mode-card active" onclick="selectRadarMode('kaleshi', this)">
+                      <h4>🔥 Kaleshi / Savage</h4>
+                      <p>Raw Hinglish banter, brutal burns, and desi slang.</p>
+                    </div>
+                    <div class="radar-mode-card" onclick="selectRadarMode('chill', this)">
+                      <h4>✨ Gen-Z Cozy</h4>
+                      <p>Memes, warm peer vibe, low drama, casual talk.</p>
+                    </div>
+                    <div class="radar-mode-card" onclick="selectRadarMode('tech', this)">
+                      <h4>🎮 Gaming & Logic</h4>
+                      <p>Zero cringe, high FPS gameplay & sharp refereeing.</p>
+                    </div>
+                    <div class="radar-mode-card" onclick="selectRadarMode('loyal', this)">
+                      <h4>👑 Boss Shield</h4>
+                      <p>Full loyalty to creator (Pratik / 8703900525).</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="radar-preview-box">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span id="radar-mode-title" style="font-family: 'Outfit'; font-weight: 800; font-size: 1.2rem; color: var(--accent-cyan);">
+                      🔥 Kaleshi / Savage Banter Mode
+                    </span>
+                    <span id="radar-mode-match" style="font-family: 'JetBrains Mono'; font-size: 0.8rem; color: #10B981;">
+                      99% Vibe Match
+                    </span>
+                  </div>
+
+                  <p id="radar-mode-dialogue" style="font-size: 0.96rem; color: #F1F5F9; line-height: 1.6; background: rgba(0,0,0,0.3); padding: 1rem; border-radius: 12px; border-left: 3px solid var(--accent-cyan);">
+                    "Admin banta hai toh vella hona hi padta hai. Rohit ka ego aasman chhu raha hai par pocket money mummy se mangta hai. Aise logo ki bezzati karna mera national hobby hai!"
+                  </p>
+
+                  <div>
+                    <div style="display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--text-muted);">
+                      <span>Detected Slangs: <strong id="radar-slangs" style="color: var(--accent-cyan);">bhai, kalesh, vella, abe, noob</strong></span>
+                      <span>Latency: <strong style="color: #10B981;">612ms</strong></span>
+                    </div>
+                    <div class="vibe-meter">
+                      <div class="vibe-meter-fill" id="radar-meter-fill" style="width: 96%;"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 3: 6 God-Level AI Features -->
+      <section id="features">
+        <div class="section-title-wrap">
+          <span class="section-tag">SUPERPOWERS</span>
+          <h2 class="section-heading">Packed With God-Level Capabilities</h2>
+          <p class="section-sub">Engineered from ground up with specialized Telegram group features, sub-second AI racing, and media tooling.</p>
+        </div>
+
+        <div class="features-grid">
+          
+          <!-- Card 1 -->
+          <div class="feature-card">
+            <div>
+              <div class="feature-icon-badge">🎭</div>
+              <h3>Group Chameleon Engine</h3>
+              <p>Mirrors the exact dialect, slangs, and energy of any group. If the group is trolling, she roasts; if they are chill, she provides cozy companionship.</p>
+            </div>
+            <div class="feature-tags">
+              <span class="ft-tag cyan">Auto Vibe Mirror</span>
+              <span class="ft-tag">Slang Extraction</span>
+              <span class="ft-tag violet">Natural Hinglish</span>
+            </div>
+          </div>
+
+          <!-- Card 2 -->
+          <div class="feature-card">
+            <div>
+              <div class="feature-icon-badge">🔥</div>
+              <h3>Target-Weaponized Roast</h3>
+              <p>Roasts the exact message sent, weaponizing the user's past 50+ messages from the database to expose contradictions, failed flexes, and leave them speechlessly roasted.</p>
+            </div>
+            <div class="feature-tags">
+              <span class="ft-tag pink">Direct Target Reply</span>
+              <span class="ft-tag">DB Ammo Digging</span>
+              <span class="ft-tag">Zero Cliche</span>
+            </div>
+          </div>
+
+          <!-- Card 3 -->
+          <div class="feature-card">
+            <div>
+              <div class="feature-icon-badge">👥</div>
+              <h3>Member Profiling & Tagging</h3>
+              <p>Profiles active chatters like Mira! Ask "top 10 badmash kaun hai" and she tags members with @username, assigning funny badges and quoting their actual chats.</p>
+            </div>
+            <div class="feature-tags">
+              <span class="ft-tag cyan">Leaderboard Sync</span>
+              <span class="ft-tag">@Username Mentions</span>
+              <span class="ft-tag">Custom Badges</span>
+            </div>
+          </div>
+
+          <!-- Card 4 -->
+          <div class="feature-card">
+            <div>
+              <div class="feature-icon-badge">🎨</div>
+              <h3>199+ TTF Fonts & Sticker FX</h3>
+              <p>Turn any text into glowing Neon, Calligraphy, Gothic, Horror, or Gold stickers. Reply to any photo to apply instant WebP FX filters.</p>
+            </div>
+            <div class="feature-tags">
+              <span class="ft-tag violet">/txt:neon</span>
+              <span class="ft-tag">/fx glitch</span>
+              <span class="ft-tag">512x512 WebP</span>
+            </div>
+          </div>
+
+          <!-- Card 5 -->
+          <div class="feature-card">
+            <div>
+              <div class="feature-icon-badge">🚀</div>
+              <h3>Lightning Reels Downloader</h3>
+              <p>RapidCDN user-agent bypass engine downloads Instagram Reels and media directly into Telegram chats at maximum bandwidth with zero watermarks.</p>
+            </div>
+            <div class="feature-tags">
+              <span class="ft-tag cyan">/reel</span>
+              <span class="ft-tag">Instant Stream</span>
+              <span class="ft-tag">Group Mode</span>
+            </div>
+          </div>
+
+          <!-- Card 6 -->
+          <div class="feature-card">
+            <div>
+              <div class="feature-icon-badge">⚡</div>
+              <h3>Multi-Model Sub-Second Race</h3>
+              <p>Races Qwen 3.8-27B, GPT-OSS, Mistral, and Gemini simultaneously with anti-repetition guards and refusal interceptors for sub-700ms response time.</p>
+            </div>
+            <div class="feature-tags">
+              <span class="ft-tag cyan">&lt;700ms TTFT</span>
+              <span class="ft-tag">Anti-Repeat</span>
+              <span class="ft-tag violet">Zero Refusal</span>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- Section 4: Interactive Commands Explorer -->
+      <section id="commands">
+        <div class="command-explorer">
+          <div class="cmd-toolbar">
+            <div>
+              <h3 style="font-family: 'Outfit'; font-size: 1.8rem; font-weight: 800; margin-bottom: 0.2rem;">Command Directory</h3>
+              <p style="color: var(--text-muted); font-size: 0.88rem;">Click any command to copy syntax directly to clipboard.</p>
+            </div>
+
+            <div class="cmd-filters">
+              <button class="cmd-filter-btn active" onclick="filterCommands('all', this)">All</button>
+              <button class="cmd-filter-btn" onclick="filterCommands('ai', this)">🤖 AI & Banter</button>
+              <button class="cmd-filter-btn" onclick="filterCommands('stickers', this)">🎨 Stickers & Fonts</button>
+              <button class="cmd-filter-btn" onclick="filterCommands('fun', this)">🔥 Roasts & Fun</button>
+              <button class="cmd-filter-btn" onclick="filterCommands('tools', this)">📥 Tools</button>
+            </div>
+
+            <input type="text" id="cmd-search" class="cmd-search-input" placeholder="Search commands (e.g. /roast, /txt)..." oninput="searchCommands(this.value)">
+          </div>
+
+          <div class="cmd-grid" id="cmd-grid-container">
+            <!-- Command Cards -->
+            <div class="cmd-item" data-category="fun" onclick="copyCommand('/roast')">
+              <div>
+                <div class="cmd-syntax">/roast [reply or @user]</div>
+                <div class="cmd-desc">Deliver speechlessly savage combinatorial roast with past history</div>
+              </div>
+              <span class="cmd-copy-icon">📋</span>
+            </div>
+
+            <div class="cmd-item" data-category="ai" onclick="copyCommand('/chatmode on')">
+              <div>
+                <div class="cmd-syntax">/chatmode on</div>
+                <div class="cmd-desc">Activate Paw Paw AI companion in Telegram group</div>
+              </div>
+              <span class="cmd-copy-icon">📋</span>
+            </div>
+
+            <div class="cmd-item" data-category="stickers" onclick="copyCommand('/txt:neon [text]')">
+              <div>
+                <div class="cmd-syntax">/txt:neon [text]</div>
+                <div class="cmd-desc">Create vibrant Cyberpunk neon sticker with text auto-fit</div>
+              </div>
+              <span class="cmd-copy-icon">📋</span>
+            </div>
+
+            <div class="cmd-item" data-category="stickers" onclick="copyCommand('/fx glitch')">
+              <div>
+                <div class="cmd-syntax">/fx glitch [reply to pic]</div>
+                <div class="cmd-desc">Apply high-voltage digital glitch filter to image or sticker</div>
+              </div>
+              <span class="cmd-copy-icon">📋</span>
+            </div>
+
+            <div class="cmd-item" data-category="tools" onclick="copyCommand('/reel [url]')">
+              <div>
+                <div class="cmd-syntax">/reel [Instagram Link]</div>
+                <div class="cmd-desc">Ultra-fast Instagram Reel download directly into chat</div>
+              </div>
+              <span class="cmd-copy-icon">📋</span>
+            </div>
+
+            <div class="cmd-item" data-category="fun" onclick="copyCommand('/kalesh')">
+              <div>
+                <div class="cmd-syntax">/kalesh</div>
+                <div class="cmd-desc">Simulate a spicy group drama recap with witty verdicts</div>
+              </div>
+              <span class="cmd-copy-icon">📋</span>
+            </div>
+
+            <div class="cmd-item" data-category="ai" onclick="copyCommand('paw isko roast kar')">
+              <div>
+                <div class="cmd-syntax">paw isko roast kar</div>
+                <div class="cmd-desc">Natural language reply roast without typing slashes</div>
+              </div>
+              <span class="cmd-copy-icon">📋</span>
+            </div>
+
+            <div class="cmd-item" data-category="ai" onclick="copyCommand('gc me badmash kaun hai')">
+              <div>
+                <div class="cmd-syntax">gc me badmash kaun hai</div>
+                <div class="cmd-desc">Mira-style active member ranking and @username tagging</div>
+              </div>
+              <span class="cmd-copy-icon">📋</span>
+            </div>
+
+            <div class="cmd-item" data-category="tools" onclick="copyCommand('/tagall')">
+              <div>
+                <div class="cmd-syntax">/tagall [optional msg]</div>
+                <div class="cmd-desc">Mention group members with AI commentary</div>
+              </div>
+              <span class="cmd-copy-icon">📋</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 5: Live Global Telemetry Stats -->
+      <section id="stats">
+        <div class="stats-banner">
+          <div class="stat-box">
+            <div class="stat-num" id="telemetry-users">14.8K+</div>
+            <div class="stat-label">Active Users</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="telemetry-groups">380+</div>
+            <div class="stat-label">Connected Groups</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="telemetry-gens">92K+</div>
+            <div class="stat-label">Stickers & AI Gens</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="telemetry-latency">620ms</div>
+            <div class="stat-label">Average Response Time</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 6: Call To Action Banner -->
+      <section class="cta-banner">
+        <h2>Bring Paw Paw to Your Groups Today</h2>
+        <p>Unlock hilarious AI banters, group chameleon adaptations, reels downloads, and fonts in seconds.</p>
+        <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+          <a href="https://t.me/PawPawKitten_bot" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="font-size: 1.1rem; padding: 0.9rem 2.2rem;">
+            ⚡ Add Paw Paw to Telegram
+          </a>
+          <a href="/live-chat" class="btn btn-secondary" style="font-size: 1.1rem; padding: 0.9rem 2.2rem;">
+            📡 Open Live Chat Center
+          </a>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <div>
+        <strong>Paw Paw AI Companion</strong> © 2026. Built with high wit, female Hindi grammar, and sub-second multi-model racing.
       </div>
-    </div>
-    <img src="/mascot.png" class="hero-img" alt="3D Paw Paw Kitten">
-  </section>
-  <section class="stats" id="stats">
-    <div class="stat"><div class="num" id="s-users">—</div><div class="lbl">Total Users</div></div>
-    <div class="stat"><div class="num" id="s-groups">—</div><div class="lbl">Active Groups</div></div>
-    <div class="stat"><div class="num" id="s-gens">—</div><div class="lbl">Generations</div></div>
-    <div class="stat"><div class="num" id="s-cmds">—</div><div class="lbl">Commands Used</div></div>
-  </section>
-  <section id="features">
-    <div class="sec-h">
-      <h2 class="sec-t">✨ GOD-LEVEL BOT FEATURES</h2>
-      <p class="sec-s">Everything packed into Paw Paw Bot for maximum fun and group entertainment</p>
-    </div>
-    <div class="feat-grid">
-      <div class="feat"><div><img src="/pawpaw_fonts.png" alt="Fonts"><h3>🎨 199+ God-Level TTF Fonts</h3><p>140+ loaded TTF fonts (Calligraphy, Cursive, Gothic, Horror, Neon, Cartoon, Metallic, Pixel) with dynamic text auto-fit.</p></div><div class="badges"><span class="badge badge-p">/txt:neon</span><span class="badge badge-p">/txt:fire</span><span class="badge badge-p">/txt:glitch</span><span class="badge badge-p">/txt:gold</span><span class="badge badge-p">/txt:kawaii</span></div></div>
-      <div class="feat"><div><img src="/cat_tech.png" alt="FX Filters"><h3>🔮 Sticker FX Filter Engine</h3><p>Reply to ANY photo or sticker to apply instant FX filters. Returns crystal-clear 512x512 transparent WebP stickers.</p></div><div class="badges"><span class="badge badge-p">/fx glitch</span><span class="badge badge-p">/fx neon</span><span class="badge badge-p">/fx pixelate</span><span class="badge badge-p">/fx gold</span><span class="badge badge-p">/fx outline</span></div></div>
-      <div class="feat"><div><img src="/pawpaw_reels.png" alt="Reels"><h3>🚀 Max Speed Reels Downloader</h3><p>RapidCDN user-agent bypass fix — download Instagram Reels at maximum speed directly into video or sticker format.</p></div><div class="badges"><span class="badge badge-g">/reel</span><span class="badge badge-g">/insta</span><span class="badge badge-g">/ig</span><span class="badge badge-g">Group Privacy Mode</span></div></div>
-      <div class="feat"><div><img src="/mascot.png" alt="Dudu Bubu"><h3>🐱 Dudu & Bubu Kitten Stickers</h3><p>Generate cute animated Dudu & Bubu kitten stickers with your custom text captions!</p></div><div class="badges"><span class="badge">/dubu</span><span class="badge">/emoji</span><span class="badge">/tnr</span><span class="badge">/wanted</span></div></div>
-      <div class="feat"><div><img src="/cat_stats.png" alt="Memes"><h3>🎭 Photo Meme & Cutout Maker</h3><p>Reply to any picture to add top & bottom meme captions, make sticker cutouts, or create wanted posters.</p></div><div class="badges"><span class="badge">/mmf</span><span class="badge">/mms</span><span class="badge">/meme</span><span class="badge">/kang</span></div></div>
-      <div class="feat"><div><img src="/mascot.png" alt="IPL"><h3>🏆 IPL Commentary & Kalesh Solver</h3><p>Live IPL cricket AI commentary, group drama & kalesh settlement officer, roulette reaction bot, and voice chats.</p></div><div class="badges"><span class="badge badge-g">/ipl</span><span class="badge badge-g">/kalesh</span><span class="badge badge-g">/roulette</span><span class="badge badge-g">/voices</span></div></div>
-    </div>
-  </section>
-  <section class="cta">
-    <h2>🚀 READY TO EXPERIENCE PAW PAW?</h2>
-    <p>Add the bot to your Telegram groups and unlock god-level features</p>
-    <div class="cta-btns">
-      <a href="https://t.me/PawPawKitten_bot" target="_blank" class="btn" style="font-size:1rem;padding:.9rem 2rem">⚡ Add to Telegram</a>
-      <a href="/admin" class="btn btn-g" style="font-size:1rem;padding:.9rem 2rem">🔑 Admin Panel</a>
-    </div>
-  </section>
-  <footer class="foot"><p>Paw Paw Bot &copy; 2025 — Built with 💗 by <a href="https://t.me/PawPawKitten_bot" target="_blank">PawPawKitten</a></p></footer>
-</div>
-<script>
-var c=document.getElementById('canvas-bg'),scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,1000);
-cam.position.z=15;
-var ren=new THREE.WebGLRenderer({alpha:true,antialias:true});
-ren.setSize(innerWidth,innerHeight);ren.setPixelRatio(Math.min(devicePixelRatio,2));
-c.appendChild(ren.domElement);
-var objs=[],g1=new THREE.OctahedronGeometry(.5,0),g2=new THREE.TetrahedronGeometry(.4,0);
-var mP=new THREE.MeshBasicMaterial({color:0xff79c6,wireframe:true}),mC=new THREE.MeshBasicMaterial({color:0x8be9fd,wireframe:true}),mG=new THREE.MeshBasicMaterial({color:0xf1fa8c,wireframe:true});
-for(var i=0;i<30;i++){var m=i%3===0?mP:i%3===1?mC:mG,o=new THREE.Mesh(i%2===0?g1:g2,m);
-o.position.set((Math.random()-.5)*32,(Math.random()-.5)*32,(Math.random()-.5)*20);
-o.rotation.set(Math.random()*Math.PI,Math.random()*Math.PI,0);scene.add(o);
-objs.push({m:o,rx:(Math.random()-.5)*.02,ry:(Math.random()-.5)*.02,sy:(Math.random()+.5)*.012});}
-var mx=0,my=0;onmousemove=function(e){mx=(e.clientX/innerWidth-.5)*2;my=(e.clientY/innerHeight-.5)*2};
-function anim(){requestAnimationFrame(anim);objs.forEach(function(o){o.m.rotation.x+=o.rx;o.m.rotation.y+=o.ry;o.m.position.y+=o.sy;if(o.m.position.y>16)o.m.position.y=-16});
-cam.position.x+=(mx*3-cam.position.x)*.05;cam.position.y+=(-my*3-cam.position.y)*.05;cam.lookAt(0,0,0);ren.render(scene,cam);}
-anim();onresize=function(){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)};
-fetch('/api/admin/stats?key=Pratik8901').then(function(r){return r.json()}).then(function(d){
-if(d.totalUsers!==undefined)document.getElementById('s-users').textContent=d.totalUsers.toLocaleString();
-if(d.totalGroups!==undefined)document.getElementById('s-groups').textContent=d.totalGroups.toLocaleString();
-if(d.totalGens!==undefined)document.getElementById('s-gens').textContent=d.totalGens.toLocaleString();
-if(d.totalCommands!==undefined)document.getElementById('s-cmds').textContent=d.totalCommands.toLocaleString();
-}).catch(function(){});
-document.querySelectorAll('a[href^="#"]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var t=document.querySelector(a.getAttribute('href'));if(t)t.scrollIntoView({behavior:'smooth'})})});
-</script>
+      <div style="display: flex; gap: 1.5rem;">
+        <a href="https://t.me/PawPawKitten_bot" target="_blank">Telegram Bot</a>
+        <a href="/live-chat">Live Chat Control</a>
+        <a href="/admin">Admin Panel</a>
+        <a href="#hero">Back to Top ↑</a>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Toast Element -->
+  <div class="toast" id="toast">Copied to clipboard!</div>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       INTERACTIVE LOGIC & SCRIPTS
+       ═══════════════════════════════════════════════════════════ -->
+  <script>
+    // 1. Ambient Dynamic Cyber Dust Canvas
+    (function initCanvas() {
+      const canvas = document.getElementById('canvas-ambient');
+      const ctx = canvas.getContext('2d');
+      let w, h, particles = [];
+
+      function resize() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      class Particle {
+        constructor() {
+          this.reset();
+        }
+        reset() {
+          this.x = Math.random() * w;
+          this.y = Math.random() * h;
+          this.size = Math.random() * 2 + 0.5;
+          this.vx = (Math.random() - 0.5) * 0.4;
+          this.vy = (Math.random() - 0.5) * 0.4;
+          this.alpha = Math.random() * 0.6 + 0.2;
+          this.color = Math.random() > 0.5 ? '6, 247, 210' : '139, 92, 246';
+        }
+        update() {
+          this.x += this.vx;
+          this.y += this.vy;
+          if (this.x < 0 || this.x > w || this.y < 0 || this.y > h) this.reset();
+        }
+        draw() {
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${this.color}, ${this.alpha})`;
+          ctx.fill();
+        }
+      }
+
+      for (let i = 0; i < 45; i++) {
+        particles.push(new Particle());
+      }
+
+      function loop() {
+        ctx.clearRect(0, 0, w, h);
+        particles.forEach(p => {
+          p.update();
+          p.draw();
+        });
+        requestAnimationFrame(loop);
+      }
+      loop();
+    })();
+
+    // 2. Terminal Tab Switcher
+    function switchTerminalTab(tabId) {
+      document.querySelectorAll('.terminal-tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+
+      const btn = document.getElementById(`tab-btn-${tabId}`);
+      const pane = document.getElementById(`pane-${tabId}`);
+      if (btn) btn.classList.add('active');
+      if (pane) pane.classList.add('active');
+    }
+
+    // 3. Interactive Web Chat Logic
+    const chatContainer = document.getElementById('chat-messages-container');
+    const chatInput = document.getElementById('chat-input-field');
+
+    function formatTime() {
+      const now = new Date();
+      return now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function appendUserMessage(text) {
+      const msg = document.createElement('div');
+      msg.className = 'chat-msg user';
+      msg.innerHTML = `
+        <img src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='50' fill='%237C3AED'/><text x='50%' y='55%' font-size='45' text-anchor='middle' fill='%23FFF' dominant-baseline='middle'>👤</text></svg>" class="chat-msg-avatar" alt="User">
+        <div>
+          <div class="chat-bubble">
+            ${escapeHtml(text)}
+            <div class="bubble-time">${formatTime()}</div>
+          </div>
+        </div>
+      `;
+      chatContainer.appendChild(msg);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
+    function appendBotMessage(text, isTyping = false) {
+      const msg = document.createElement('div');
+      msg.className = 'chat-msg bot';
+      const id = 'bot-msg-' + Date.now();
+      msg.id = id;
+      msg.innerHTML = `
+        <img src="/mascot.png" class="chat-msg-avatar" alt="Paw Paw">
+        <div>
+          <div class="bubble-author">
+            Paw Paw (Kitten AI)
+            <span class="bubble-tag">⚡ &lt;700ms</span>
+          </div>
+          <div class="chat-bubble">
+            ${isTyping ? '<span class="pulse-dot"></span> <em>Paw Paw soch rahi hai...</em>' : escapeHtml(text)}
+            <div class="bubble-time">${formatTime()}</div>
+          </div>
+        </div>
+      `;
+      chatContainer.appendChild(msg);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      return id;
+    }
+
+    async function handleChatSubmit(e) {
+      if (e) e.preventDefault();
+      const text = chatInput.value.trim();
+      if (!text) return;
+      chatInput.value = '';
+      appendUserMessage(text);
+
+      const typingId = appendBotMessage("", true);
+      const typingEl = document.getElementById(typingId);
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text, mode: 'savage' })
+        });
+        const data = await res.json();
+        if (data.ok && data.reply) {
+          updateBotMessage(typingEl, data.reply);
+          return;
+        }
+      } catch (err) {
+        console.warn('Backend chat API failed, using intelligent client fallback:', err);
+      }
+
+      // Intelligent Client Fallback generator
+      setTimeout(() => {
+        const reply = generateSmartFallbackReply(text);
+        updateBotMessage(typingEl, reply);
+      }, 550);
+    }
+
+    function updateBotMessage(el, text) {
+      if (!el) return;
+      const bubble = el.querySelector('.chat-bubble');
+      if (bubble) {
+        bubble.innerHTML = `${escapeHtml(text)}<div class="bubble-time">${formatTime()}</div>`;
+      }
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
+    function sendQuickPrompt(prompt) {
+      chatInput.value = prompt;
+      handleChatSubmit();
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+    }
+
+    function generateSmartFallbackReply(userText) {
+      const lower = userText.toLowerCase();
+      if (lower.includes('pratik')) {
+        return "Arre sarkar! Malik Pratik ko fry karun?! Unhi ke diye huye code aur ration se mera kitchen chalta hai! 🐱🫡 Unko chhedna mat, unki jagah tujhe dho daalungi!";
+      }
+      if (lower.includes('roast') || lower.includes('bench') || lower.includes('gym')) {
+        return "Bhai, jo insaan subah 10 rupaye ke Paytm recharge ke liye dosto ke aage ro raha tha, wahi aaj 150kg bench press ka flex maar raha hai? 😂 Teri aukaat aur tera dumbell dono hawa me rehte hain, ja kone me baith ke protein shake ki jagah paani pi!";
+      }
+      if (lower.includes('badmash') || lower.includes('top 5') || lower.includes('top 10')) {
+        return "1. @kaleshi_don — 'Jo ladega account uddwa dunga' (Bas dhamki deta hai, phone recharge mummy karti hai)\n2. @rahul_007 — 'Admin ko hatao main banunga' (Din bhar vella baithe rehne ka gold medalist)\n3. @sneha_vibes — 'Padhai kar lo sab' (Group ki unpaid mohalle wali aunty)\n4. @aman_gamer — 'Sab noob hain' (BGMI me sabse pehle knock hota hai)\n5. @silent_boy — 'Ok' (Silent but deadly lurker) 😼🔥";
+      }
+      if (lower.includes('shayari') || lower.includes('rizz') || lower.includes('pickup')) {
+        return "Tere aane se group me kalesh ka level badh gaya, aur tere na hone se sabka Wi-Fi tez chalne laga! 💅✨ Zyada shayar mat ban, padhai likhai me dhyan do!";
+      }
+      if (lower.includes('coin') || lower.includes('toss')) {
+        const res = Math.random() > 0.5 ? 'HEADS 🪙' : 'TAILS 🪙';
+        return `Sikka hawa me uchhal diya hai... Aur ye aaya ${res}! Jo hara hai usko group me 50 rs ka samosa khilana padega!`;
+      }
+      return "Main toh hamesha hazir hoon! Group me jab bhi koi zyada hero bane toh bas reply karke bolna 'Paw isko dho daal'—dekhna uski aatma hil jayegi! 💅🔥";
+    }
+
+    // 4. Live Group Drama Feed Simulator
+    const feedContainer = document.getElementById('feed-stream-container');
+    const mockFeedEvents = [
+      { sender: '@rahul_007', text: 'Bhai kal se pakka subah 5 baje gym jaunga, koi challenge karega?', badge: 'CHALLENGE', type: 'normal' },
+      { sender: '@PawPawKitten_bot', text: 'Rahul bhai pichle 6 mahine se tu subah 5 baje bas phone ka alarm snooze karta hai, gym ka gate bhi tujhe dekh ke band ho jata hai! 💀', badge: '🔥 SAVAGE ROAST', type: 'roast' },
+      { sender: '@sneha_vibes', text: 'LMAOOO Paw Paw ne dho diya Rahul ko 😂😭', badge: 'REACTION', type: 'normal' },
+      { sender: '@kaleshi_don', text: 'Paw Paw bata is group ka asli badmash kaun hai?', badge: 'QUERY', type: 'normal' },
+      { sender: '@PawPawKitten_bot', text: 'Is group me @kaleshi_don bas naam ka gunda hai, kal mummy ne daant diya toh 2 ghante offline baitha tha! 🤡', badge: '🔥 SAVAGE ROAST', type: 'roast' },
+      { sender: '@aman_gamer', text: 'Koi Pratik bhai ko roast kar ke dikhao himmat hai toh', badge: 'BAIT', type: 'normal' },
+      { sender: '@PawPawKitten_bot', text: 'Mere boss Pratik (8703900525) ko fry karun?! Sarkar hain wo mere! Aman tu chup kar, tera BGMI ka K/D 0.8 hai 😼🫡', badge: '👑 BOSS SHIELD', type: 'boss' },
+    ];
+
+    let feedIdx = 0;
+    let feedInterval = null;
+    let feedRunning = true;
+
+    function addFeedItem(item) {
+      if (!feedContainer) return;
+      const card = document.createElement('div');
+      card.className = `feed-item-card ${item.type === 'roast' ? 'highlight-roast' : (item.type === 'boss' ? 'highlight-boss' : 'highlight-action')}`;
+      
+      let badgeClass = 'badge-action';
+      if (item.type === 'roast') badgeClass = 'badge-roast';
+      if (item.type === 'boss') badgeClass = 'badge-boss';
+
+      card.innerHTML = `
+        <div class="feed-header">
+          <div class="feed-sender-meta">
+            <strong style="color: #FFF; font-size: 0.88rem;">${item.sender}</strong>
+            <span class="feed-badge ${badgeClass}">${item.badge}</span>
+          </div>
+          <span style="font-size: 0.72rem; color: var(--text-muted); font-family: monospace;">${formatTime()}</span>
+        </div>
+        <div class="feed-body">${item.text}</div>
+        <div class="feed-footer">
+          <span>Delhi VIP Chat</span>
+          <span>⚡ Live Telegram Relay</span>
+        </div>
+      `;
+
+      feedContainer.prepend(card);
+      if (feedContainer.children.length > 12) {
+        feedContainer.removeChild(feedContainer.lastChild);
+      }
+    }
+
+    function startFeedStream() {
+      // Preload 3 initial items
+      for (let i = 0; i < 3; i++) {
+        addFeedItem(mockFeedEvents[feedIdx % mockFeedEvents.length]);
+        feedIdx++;
+      }
+      feedInterval = setInterval(() => {
+        addFeedItem(mockFeedEvents[feedIdx % mockFeedEvents.length]);
+        feedIdx++;
+      }, 3500);
+    }
+
+    function toggleFeedStream() {
+      const btn = document.getElementById('feed-pause-btn');
+      if (feedRunning) {
+        clearInterval(feedInterval);
+        feedRunning = false;
+        if (btn) btn.textContent = '▶️ Resume';
+      } else {
+        startFeedStream();
+        feedRunning = true;
+        if (btn) btn.textContent = '⏸️ Pause';
+      }
+    }
+    startFeedStream();
+
+    // 5. Chameleon Radar Mode Selector
+    const radarData = {
+      kaleshi: {
+        title: "🔥 Kaleshi / Savage Banter Mode",
+        match: "99% Vibe Match",
+        dialogue: "\"Admin banta hai toh vella hona hi padta hai. Rohit ka ego aasman chhu raha hai par pocket money mummy se mangta hai. Aise logo ki bezzati karna mera national hobby hai!\"",
+        slangs: "bhai, kalesh, vella, abe, noob, scene",
+        fill: "98%"
+      },
+      chill: {
+        title: "✨ Gen-Z Cozy & Aesthetic Mode",
+        match: "95% Vibe Match",
+        dialogue: "\"Awww koi na, sabka din kabhi kabhi off ho sakta hai! Thoda coffee piyo, mast chill karo aur mujhe batao aaj kaisa chal raha hai sab! ☕✨\"",
+        slangs: "cozy, luv, scene sort, vibe, chill, mast",
+        fill: "94%"
+      },
+      tech: {
+        title: "🎮 Gaming & High-FPS Mode",
+        match: "97% Vibe Match",
+        dialogue: "\"Loadout check kar lo pehle, bina armor ke rush karoge toh lobby me wapas aana hi padega. Frame drops fix karo fir bolna! 🎯\"",
+        slangs: "clutch, fps, ping, rush, bot lobby, gg",
+        fill: "92%"
+      },
+      loyal: {
+        title: "👑 Boss Protection Shield",
+        match: "100% Locked",
+        dialogue: "\"Malik Pratik (8703900525) ne mujhe banaya hai. Agar unke khilaaf ek shabd bhi bola toh poora group roster expose kar dungi! Hukum kijiye sarkar ✨\"",
+        slangs: "sarkar, malik, loyalty 100%, boss shield",
+        fill: "100%"
+      }
+    };
+
+    function selectRadarMode(modeKey, el) {
+      document.querySelectorAll('.radar-mode-card').forEach(c => c.classList.remove('active'));
+      if (el) el.classList.add('active');
+      const d = radarData[modeKey];
+      if (!d) return;
+      document.getElementById('radar-mode-title').textContent = d.title;
+      document.getElementById('radar-mode-match').textContent = d.match;
+      document.getElementById('radar-mode-dialogue').textContent = d.dialogue;
+      document.getElementById('radar-slangs').textContent = d.slangs;
+      document.getElementById('radar-meter-fill').style.width = d.fill;
+    }
+
+    // 6. Command Explorer Copy & Filter
+    function copyCommand(cmd) {
+      navigator.clipboard.writeText(cmd).then(() => {
+        showToast(`Copied "${cmd}" to clipboard!`);
+      }).catch(() => {
+        showToast(`Command: ${cmd}`);
+      });
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2400);
+    }
+
+    function filterCommands(cat, el) {
+      document.querySelectorAll('.cmd-filter-btn').forEach(b => b.classList.remove('active'));
+      if (el) el.classList.add('active');
+      const items = document.querySelectorAll('.cmd-item');
+      items.forEach(item => {
+        if (cat === 'all' || item.getAttribute('data-category') === cat) {
+          item.style.display = 'flex';
+        } else {
+          item.style.display = 'none';
+        }
+      });
+    }
+
+    function searchCommands(query) {
+      const q = query.toLowerCase().trim();
+      const items = document.querySelectorAll('.cmd-item');
+      items.forEach(item => {
+        const text = item.textContent.toLowerCase();
+        item.style.display = text.includes(q) ? 'flex' : 'none';
+      });
+    }
+
+    // 7. Dynamic Stats Telemetry Fetch
+    fetch('/api/admin/stats?key=Pratik8901')
+      .then(res => res.json())
+      .then(d => {
+        if (d.totalUsers) document.getElementById('telemetry-users').textContent = Number(d.totalUsers).toLocaleString();
+        if (d.totalGroups) document.getElementById('telemetry-groups').textContent = Number(d.totalGroups).toLocaleString();
+        if (d.totalGens) document.getElementById('telemetry-gens').textContent = Number(d.totalGens).toLocaleString();
+      })
+      .catch(() => {});
+  </script>
 </body>
 </html>
