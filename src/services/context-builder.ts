@@ -44,6 +44,17 @@ export async function assembleContext(
     const isGenreModeOn = settings ? settings.genre_mode !== false : true;
     const lang: Lang = (settings?.lang === "en" ? "en" : "hi") as Lang;
 
+    // Temporal reality anchor (keeps bot strictly in 2026 present)
+    const now = new Date();
+    const currentDateStr = now.toLocaleDateString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+    contextBlock += `\n[CURRENT REALITY & TEMPORAL CONTEXT]:\n- Current Date: ${currentDateStr} (Year: 2026).\n- You are in the year 2026. All real-world events through 2024, 2025, and 2026 are already present or past history.\n- Never claim your knowledge is cut off in 2023 or 2024. Always answer with up-to-date reality.\n`;
+
     // 1. Primary Operating Persona
     contextBlock += `\n[ACTIVE OPERATING PERSONA: ${activeMode.name}]\n${activeMode.core_prompt}\n`;
 

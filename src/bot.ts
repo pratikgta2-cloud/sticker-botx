@@ -22,7 +22,7 @@ import { judgeHandler } from "./handlers/judge.js";
 
 import { memeHandler } from "./handlers/meme.js";
 import { mmgHandler, mmsHandler, mmgsHandler, mmfHandler, mmfsHandler, memeWizardCallbackHandler, handleMemeTextReply } from "./handlers/meme-maker.js";
-import { gptHandler } from "./handlers/gpt.js";
+import { gptHandler, gptCallbackHandler } from "./handlers/gpt.js";
 import { roastHandler } from "./handlers/roast.js";
 import { clearHandler } from "./handlers/clear.js";
 import { txtHandler, txtsHandler } from "./handlers/txt.js";
@@ -1123,7 +1123,7 @@ bot.command("help", async (ctx) => {
     `  • <code>/mms &lt;text&gt;</code> — Bottom caption meme text on photo\n` +
     `  • <code>/meme</code> — AI generated meme punchlines from chat\n\n` +
     `🗣️ <b>AI CHAT & NEURAL BRAIN</b>\n` +
-    `  • <code>/gpt &lt;msg&gt;</code> — Chat with Paw Paw thinking brain\n` +
+    `  • <code>/gpt &lt;msg&gt;</code> — Multi-Model AI Council & Visualizer (Cerebras + Gemini + SambaNova + Flux)\n` +
     `  • <code>/solve [question]</code> — 🧩 Game & puzzle solver from photo or text\n` +
     `  • <code>/chatmode [mode]</code> — Switch among 21 AI personas\n` +
     `  • <code>/chatmode on|off</code> — Toggle automatic group reply (Admin)\n` +
@@ -1554,6 +1554,12 @@ bot.command("on", async (ctx) => {
 // ═══════════════════════════════════════
 bot.on("callback_query:data", async (ctx) => {
   const data = ctx.callbackQuery.data;
+
+  // ── GPT Multi-Model & Visualizer callback router ──
+  if (data.startsWith("gpt:")) {
+    await gptCallbackHandler(ctx);
+    return;
+  }
 
   // ── Website Screenshot callback router ──
   if (data.startsWith("ss:")) {

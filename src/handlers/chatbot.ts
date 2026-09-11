@@ -9,7 +9,7 @@ import {
   getUserThread,
   pushUserThread,
 } from "../db/index.js";
-import { callAIWithFallback, PROVIDERS } from "../services/ai-client.js";
+import { callAIRace, callAIWithFallback, PROVIDERS } from "../services/ai-client.js";
 import { assembleContext } from "../services/context-builder.js";
 import { runMemoryExtraction, saveUserMemory } from "../services/memory-engine.js";
 import { getGroupMemoriesForPrompt, getUserMemoriesForPrompt } from "../services/memory-engine.js";
@@ -21,11 +21,10 @@ const OWNER_ID = 8703900525;
 
 const aiProviders = [
   PROVIDERS.groq("qwen/qwen3.8-27b"),
-  PROVIDERS.groq("groq/compound-mini"),
-  PROVIDERS.groq("openai/gpt-oss-120b"),
   PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
-  PROVIDERS.openrouter("nex-agi/nex-n2.5-mini:free"),
-  PROVIDERS.gemini("gemini-3.1-flash-lite"),
+  PROVIDERS.groq("llama-3.3-70b-versatile"),
+  PROVIDERS.mistral("open-mistral-nemo"),
+  PROVIDERS.groq("llama-3.1-8b-instant"),
 ];
 
 const TRIGGER_REGEX = /\b(paw\s?paw|paw|kitten\s?bot|cat\s?bot|meow\s?bot)\b/i;
@@ -343,12 +342,23 @@ Respond now in character.`;
       { role: "user", content: `${ctx.from.username || ctx.from.first_name || "User"}: ${textInput}` },
     ];
 
-    const rawReply = await callAIWithFallback(
-      aiProviders,
-      promptMessages,
-      { temperature: 0.8, maxTokens: 350 },
-      "MiraChatbot"
-    );
+    let rawReply = "";
+    try {
+      rawReply = await callAIRace(
+        aiProviders,
+        promptMessages,
+        { temperature: 0.8, maxTokens: 250 },
+        "MiraChatbot"
+      );
+    } catch (raceErr) {
+      console.warn("[Chatbot] Race failed, falling back to sequential:", raceErr);
+      rawReply = await callAIWithFallback(
+        aiProviders,
+        promptMessages,
+        { temperature: 0.8, maxTokens: 250 },
+        "MiraChatbot"
+      );
+    }
 
     // Parse REPLY and MEMORY_UPDATE from AI response
     const { reply: parsedReply, memoryUpdates } = parseMemoryUpdates(rawReply);
@@ -403,7 +413,7 @@ Respond now in character.`;
         { role: "system", content: "You are a helpful, witty AI companion replying to a user in their language. Keep reply short (1-2 sentences). Be natural." },
         { role: "user", content: userMsg },
       ];
-      const emergencyReply = await callAIWithFallback(aiProviders, emergencyMessages, { temperature: 0.8, maxTokens: 150 }, "EmergencyChatbot");
+      const emergencyReply = await callAIRace(aiProviders, emergencyMessages, { temperature: 0.8, maxTokens: 150 }, "EmergencyChatbot");
       if (emergencyReply && emergencyReply.trim()) {
         await ctx.reply(emergencyReply.trim(), { reply_to_message_id: ctx.message.message_id });
         return;
