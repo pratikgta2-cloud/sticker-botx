@@ -1331,6 +1331,7 @@
     var replyUserId = null;
     var replyUsername = '';
     var knownMsgIds = new Set();
+    var knownTgMsgIds = new Set();
     var allRenderedMsgs = [];
     var dingAudio = new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/O9cScIHoXN8s1vHwsdg8zzynAUCh2BzfDKbxsKG4LK78duGwkegsrvxW8bCR2Byu7FbxwJH4HK78VuHAkfgcruxW4cCR+Byu/FbhsJHYLK78duGwkegsrvxW8cCR2Byu/FbxwJ');
 
@@ -1547,6 +1548,7 @@
       activeChatTitle = title;
       sinceId = 0;
       knownMsgIds.clear();
+      knownTgMsgIds.clear();
       allRenderedMsgs = [];
 
       var tEl = document.getElementById('header-title');
@@ -1632,6 +1634,7 @@
       if (isFullReload) {
         feed.innerHTML = '';
         knownMsgIds.clear();
+        knownTgMsgIds.clear();
         allRenderedMsgs = [];
       }
 
@@ -1644,8 +1647,17 @@
 
       var newCount = 0;
       msgs.forEach(function (m) {
-        if (knownMsgIds.has(m.id)) return;
-        knownMsgIds.add(m.id);
+        var mid = m.id != null ? String(m.id) : null;
+        var tgId = m.telegram_msg_id != null && m.telegram_msg_id != 0 ? String(m.telegram_msg_id) : null;
+
+        // Skip if already tracked or in DOM (prevents 2x duplicate glitch)
+        if (mid && knownMsgIds.has(mid)) return;
+        if (tgId && knownTgMsgIds.has(tgId)) return;
+        if (mid && document.getElementById('msg-' + mid)) return;
+        if (tgId && feed.querySelector('[data-tg-id="' + tgId + '"]')) return;
+
+        if (mid) knownMsgIds.add(mid);
+        if (tgId) knownTgMsgIds.add(tgId);
         allRenderedMsgs.push(m);
         if (m.id > sinceId) sinceId = m.id;
         newCount++;
@@ -1653,6 +1665,7 @@
         var row = document.createElement('div');
         row.className = 'msg-row' + (m.is_from_bot ? ' bot' : '');
         row.id = 'msg-' + m.id;
+        if (tgId) row.setAttribute('data-tg-id', tgId);
         row.setAttribute('data-text', (m.message || '').toLowerCase());
         row.setAttribute('data-sender', (m.first_name || m.username || '').toLowerCase());
 
@@ -1865,14 +1878,10 @@
           cancelReply();
           if (d.commandExecuted) {
             toast('⚡ Command executed! Output sent to GC');
-            setTimeout(function () { fetchLiveStream(true); }, 1500);
-          } else if (d.message) {
-            renderIncomingMessages([d.message], false);
-            scrollToBottom(true);
-            toast('Message dispatched as Bot ⚡');
+            setTimeout(function () { fetchLiveStream(false); }, 1500);
           } else {
-            fetchLiveStream(true);
-            toast('Message dispatched ⚡');
+            toast('Message dispatched as Bot ⚡');
+            setTimeout(function () { fetchLiveStream(false); }, 400);
           }
         } else {
           alert(d.error || 'Failed to dispatch message');

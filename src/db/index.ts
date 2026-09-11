@@ -1624,6 +1624,14 @@ export async function logChatMessage(
     const parsedTgMsgId = telegramMsgId != null && !isNaN(Number(telegramMsgId)) ? Math.floor(Number(telegramMsgId)) : null;
     const parsedReplyMsgId = replyToMsgId != null && !isNaN(Number(replyToMsgId)) ? Math.floor(Number(replyToMsgId)) : null;
 
+    // Prevent duplicate rows in chat_messages for the same Telegram message
+    if (parsedTgMsgId) {
+      try {
+        const existing = await sql`SELECT id FROM chat_messages WHERE group_id = ${groupId} AND telegram_msg_id = ${parsedTgMsgId} LIMIT 1`;
+        if (existing && existing.length > 0) return;
+      } catch {}
+    }
+
     await sql`
       INSERT INTO chat_messages (group_id, user_id, username, first_name, message, chat_title, reply_to, is_from_bot, lang_detected, sticker_file_id, photo_file_id, media_url, telegram_msg_id, reply_to_msg_id, reply_to_name)
       VALUES (${groupId}, ${userId}, ${cleanUsername}, ${cleanName || null}, ${cleanMsg}, ${cleanTitle || null}, ${cleanReply || null}, ${isFromBot}, ${cleanLang}, ${cleanSticker}, ${cleanPhoto}, ${cleanMedia}, ${parsedTgMsgId}, ${parsedReplyMsgId}, ${cleanReplyName})
