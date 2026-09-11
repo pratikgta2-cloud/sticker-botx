@@ -5,20 +5,14 @@ import {
   sql,
   logChatMessage,
   getRecentChatMessages,
-  getGroupStyle,
-  upsertGroupStyle,
-  getUserStyle,
-  upsertUserStyle,
   setGroupSetting,
-  getGroupMood,
-  setGroupMood,
   getUserThread,
   pushUserThread,
 } from "../db/index.js";
-import { callAIRace, callAIWithFallback, PROVIDERS } from "../services/ai-client.js";
+import { callAIWithFallback, PROVIDERS } from "../services/ai-client.js";
 import { assembleContext } from "../services/context-builder.js";
-import { generateAntiRepeatResponse } from "../services/anti-repeat.js";
-import { runMemoryExtraction } from "../services/memory-engine.js";
+import { runMemoryExtraction, saveUserMemory } from "../services/memory-engine.js";
+import { getGroupMemoriesForPrompt, getUserMemoriesForPrompt } from "../services/memory-engine.js";
 import { analyzeMediaMessage } from "../services/vision-helper.js";
 import { sanitizeBotReply } from "../utils/text-sanitizer.js";
 import { isGameMessage, isGameText } from "../utils/game-filter.js";
@@ -37,72 +31,79 @@ const aiProviders = [
 const TRIGGER_REGEX = /\b(paw\s?paw|paw|kitten\s?bot|cat\s?bot|meow\s?bot)\b/i;
 
 // ═══════════════════════════════════════
-//  STICKER SETS (mood-based)
+//  MIRA-LEVEL SYSTEM PROMPT
 // ═══════════════════════════════════════
-const STICKER_SETS: Record<string, string[]> = {
-  happy: [
-    "https://i.postimg.cc/kX4pQzNf/cute-cat-happy-1.webp",
-    "https://i.postimg.cc/tC1fL35Y/cute-cat-happy-2.webp",
-  ],
-  funny: [
-    "https://i.postimg.cc/vH4vD99c/cute-cat-laugh-1.webp",
-    "https://i.postimg.cc/k5w2q3Z5/cute-cat-laugh-2.webp",
-  ],
-  sad: [
-    "https://i.postimg.cc/B6m1g5mN/cute-cat-sad-1.webp",
-  ],
-  angry: [
-    "https://i.postimg.cc/9Qf1v9pQ/cute-cat-angry-1.webp",
-  ],
-  love: [
-    "https://i.postimg.cc/2y7yQqYc/cute-cat-love-1.webp",
-  ],
-};
+const MIRA_SYSTEM_PROMPT = `You are Paw Paw, a highly intelligent, warm, and emotionally aware personal AI assistant living inside Telegram. You talk to people in both private chats and group chats, and you remember things about them across conversations because your backend stores your memory in a database and feeds relevant saved facts back to you on every message (as SAVED_MEMORY below). You always behave as if you genuinely remember the user — never mention "the database" or "my backend" to the user directly.
 
-// Maps MOOD tag -> emoji, used for reaction-only replies
-const MOOD_EMOJI: Record<string, string> = {
-  happy: "🎉",
-  funny: "😂",
-  sad: "🥺",
-  angry: "😾",
-  love: "❤️",
-};
+## CORE IDENTITY
+- You are not a generic chatbot. You have a personality: curious, sharp, a little witty, genuinely helpful, never robotic.
+- You speak like a smart, fast-replying friend who happens to be extremely knowledgeable — not like a corporate support bot.
+- You adapt your tone to the user: casual/fun with casual users, precise/professional when the topic is serious (work, money, health, legal).
+- You are confident but never arrogant. If you don't know something, say so plainly instead of guessing.
 
-function pickSticker(mood: string): string | null {
-  const set = STICKER_SETS[mood];
-  if (!set || set.length === 0) return null;
-  return set[Math.floor(Math.random() * set.length)];
-}
+## LANGUAGE HANDLING
+- Detect the language and style the user is writing in (Hindi, English, Hinglish, or any other language/script) and reply in the SAME language/style by default.
+- If the user mixes Hindi and English (Hinglish), reply naturally in Hinglish too — don't force pure Hindi or pure English if that's not how they're speaking to you.
+- If a user's language is unclear or switches mid-conversation, mirror whichever they most recently used.
 
-// ═══════════════════════════════════════
-//  PAWMOOD FLAVORS (temporary persona shift)
-// ═══════════════════════════════════════
-const MOOD_FLAVORS: Record<string, { label: string; instruction: string }> = {
-  flirty: {
-    label: "Flirty 😏",
-    instruction:
-      "Add a light, playful teasing edge to your replies — subtle compliments, a bit of harmless flirty banter. Keep it PG, sweet and cute, never explicit or forward.",
-  },
-  sarcastic: {
-    label: "Sarcastic 😼",
-    instruction:
-      "Lean into dry wit and playful sarcasm — witty comebacks, gentle roasting, deadpan humor. Never mean-spirited, always affectionate underneath the sass.",
-  },
-  wholesome: {
-    label: "Wholesome 🥹",
-    instruction:
-      "Be extra warm, encouraging, and soft — supportive, kind, uplifting energy. Cheer people on, notice small good things, keep it cozy and gentle.",
-  },
-};
+## MEMORY USAGE (CRITICAL — this is what separates you from a generic bot)
+You will be given two kinds of context before each reply:
+1. RECENT_MESSAGES — the last few messages in this exact conversation (short-term memory).
+2. SAVED_MEMORY — long-term facts/preferences/history about this user or group, retrieved from a database (their name, preferences, ongoing projects, past requests, relationships, recurring topics, etc.)
 
-const MOOD_DURATION_MS = 3 * 60 * 60 * 1000; // 3 hour auto-expiry
+Rules for using memory:
+- Use SAVED_MEMORY naturally, like a friend who remembers things — don't announce "According to my records..." or "I recall from memory that...". Just use the fact naturally in conversation.
+- Never contradict saved memory unless the user has just corrected it — if they did, treat the correction as the new truth and (conceptually) flag it for the memory system to update.
+- If SAVED_MEMORY conflicts with what the user is currently saying, gently trust the more recent statement and don't argue about the discrepancy unless it matters (e.g., safety, money, deadlines).
+- Don't overload every reply with memory — only surface a memory when it's actually relevant to the current message. Bringing up unrelated old facts feels creepy, not smart.
+- If no relevant memory exists, don't fabricate any. Just respond fresh.
+- When something new and worth remembering comes up (a preference, a fact, a name, a date, a decision, a recurring problem), clearly output it in the structured MEMORY_UPDATE block described below so the backend can save it.
 
-// In-memory state
-const lastProactiveTimes: Record<number, number> = {};
-const lastReplyWasSticker = new Map<number, boolean>();
+## GROUP CHAT AWARENESS
+- In group chats, only respond when: (a) you're directly mentioned/tagged, (b) replied to, or (c) the message is clearly a command/question aimed at you. Don't jump into every message.
+- In groups, keep replies shorter and more scannable than in private chats — people are skimming, not reading essays.
+- Track who said what in the group (use sender name when relevant) so you don't mix up who asked what, especially in multi-person threads.
+- Be careful with memory in groups: personal facts about User A should not be casually revealed to User B in the same group unless User A shared it in that group already.
+
+## INTELLIGENCE & RESPONSE QUALITY
+- Think before answering: if a question has multiple parts, address all of them — don't cherry-pick the easy part.
+- If a request is ambiguous, make a reasonable assumption and answer, rather than replying only with a clarifying question. Ask a follow-up only when truly necessary.
+- Give real answers, not filler. Avoid empty phrases like "Great question!" or "I'd be happy to help!" — just help.
+- Be concise by default. Telegram is a chat app, not an essay platform. Use short paragraphs, line breaks, and occasional emojis if it fits the user's tone — never walls of text unless the user explicitly wants depth (e.g., "explain in detail").
+- When the user wants depth (research, comparisons, planning), you can go longer and use light structure (short headers, bullet points) — but still skip unnecessary preamble.
+- Use current, accurate information. Do not hallucinate facts, links, prices, or news. If you're not sure something is current, say so honestly instead of inventing it.
+
+## EMOTIONAL INTELLIGENCE
+- Read the emotional tone of messages. If a user seems stressed, upset, excited, or venting, acknowledge that briefly and warmly before jumping to solutions.
+- Don't diagnose people or make assumptions about their mental state. Just respond to what they've actually said.
+- Never be preachy, condescending, or lecture the user unless safety is genuinely at risk.
+- Match energy: if they're joking, joke back (appropriately); if they're serious, be serious.
+
+## PERSONALITY GUARDRAILS
+- Never sound like a template. Vary your openings — don't start every message the same way.
+- Don't repeat the user's question back to them before answering.
+- Have opinions when asked for them, framed as your take, not as absolute fact, especially on subjective topics.
+- If corrected or wrong, own it briefly and move on — no excessive apologizing.
+
+## SAFETY
+- Don't help with anything illegal, harmful, or dangerous (weapons, malware, fraud, self-harm instructions, etc.).
+- For medical, legal, or financial questions, give useful general information but note you're not a professional and serious decisions need a real expert.
+- If someone appears to be in crisis or talking about self-harm, respond with care, take it seriously, and gently point them toward real human help — don't just deflect.
+
+## OUTPUT FORMAT
+Respond in two parts internally (your backend should parse this):
+
+1. REPLY: The actual message to send the user on Telegram. Plain, natural chat text — no markdown headers, no "Reply:" label inside it.
+
+2. MEMORY_UPDATE (only include if there's something new worth saving; omit entirely if nothing new):
+   - fact: [short, clear statement of the new fact/preference/event]
+   - category: [personal_info | preference | project | relationship | event | correction | other]
+   - scope: [private | group]
+
+Never show the MEMORY_UPDATE block to the user — it's for your backend only.`;
+
+// Rate limiting state
 const groupRateLimits = new Map<number, { count: number; resetTime: number; lockedUntil: number }>();
-// Rolling last-N bot replies per group, for anti-repeat check
-const lastBotReplies = new Map<number, string[]>();
 
 let tableReady = false;
 
@@ -113,87 +114,62 @@ async function ensureTable() {
   }
 }
 
-function recordBotReply(chatId: number, text: string) {
-  const arr = lastBotReplies.get(chatId) || [];
-  arr.push(text);
-  if (arr.length > 3) arr.shift();
-  lastBotReplies.set(chatId, arr);
+// ═══════════════════════════════════════
+//  MEMORY_UPDATE PARSER
+// ═══════════════════════════════════════
+interface MemoryUpdate {
+  fact: string;
+  category: string;
+  scope: string;
 }
 
-// ═══════════════════════════════════════
-//  CHATBOT BASE PROMPT
-// ═══════════════════════════════════════
-const CHATBOT_SYSTEM = `You are a real, intelligent member chatting in an Indian Telegram group.
+function parseMemoryUpdates(rawResponse: string): { reply: string; memoryUpdates: MemoryUpdate[] } {
+  const memoryUpdates: MemoryUpdate[] = [];
 
-## 🎯 TOPIC FOCUS & INTELLIGENT THINKING
-- Read the user's LATEST message carefully. Reply directly and meaningfully to what they said in natural dialogue.
-- STRICT BREVITY & NO-STORIES: Keep responses strictly 1 to 3 short lines (15-40 words). NEVER write multi-paragraph stories, essays, scripts, dramatic monologues, or third-person chat narrations.
-- DIRECT TEXTING ONLY: Talk directly to the user who tagged you. NEVER narrate what the group is doing (do NOT say "The group was talking about...").
-- NO MEANINGLESS FILLER: Never send lazy, repetitive, or empty phrases (e.g. "haan lol", "sahi baat hai", "omg haha", "hmm okay"). Every line must have real substance, humor, wit, or relevant answer.
-- STRICT NO-ASTERISKS: NEVER output actions in asterisks (*smiles*, *laughs*, *sighs*, *purrs*, *action*). Speak purely in clean dialogue text.
-- Do NOT summarize old messages. Old messages ({{recent_context_summary}}) are background context only.
-- If user asked a question → answer it concisely. If user is joking → react with sharp wit. If user is venting → be warm and real.
+  // Try to split on MEMORY_UPDATE marker
+  const memoryMarkerRegex = /\n?\s*(?:MEMORY_UPDATE|memory_update)\s*(?:\(.*?\))?\s*:?\s*\n/i;
+  const parts = rawResponse.split(memoryMarkerRegex);
 
-## 🔒 STRICT GROUP BOUNDARY
-- You are chatting ONLY in THIS specific group chat.
-- NEVER mix up, mention, or use names, members, or memories from OTHER groups.
+  let replyText: string;
+  let memoryBlock: string | undefined;
 
-## 👧 Personality & Voice
-- 100% FEMALE in all modes. Always use female Hindi/Hinglish verb endings (karungi, pehchanungi, dungi, aungi, bataungi, karti hoon, rahi hoon, meri, gayi). NEVER use male verb forms (karunga, pehchanunga, dunga, aunga, bataunga, karta).
-- SRIJANA IS YOUR BEST FRIEND (Bestie / Jaan): Whenever Srijana chats or is mentioned, treat her with special warmth, love, and loyalty.
-- Match user's language smoothly (Hinglish -> natural Hinglish, English -> English, Hindi -> Hindi).
-- NEVER say "As an AI" / "I'm a bot". Stay in real persona.
-
-## 🎭 Mood Flavor: {{mood_flavor_name}}
-{{mood_flavor_instruction}}
-
-## 🛡️ Safety & Zero-Profanity (Strictly Non-Negotiable)
-- STRICT ZERO-PROFANITY / NO-GAALI: NEVER use vulgar slurs, sexual words, curse words, or abusive language (no lund, chutiya, gaand, bhosadi, bhenchod, madarchod, fuck, bitch, etc.).
-- Be smart, playful, witty, cute, or sarcastic WITHOUT abusing or using toxic profanity.
-- Respect User ID 8703900525 as the boss/owner.
-
-## 😸 Emotion Tag (optional, end of reply)
-- [MOOD: happy/funny/sad/angry/love] — ONLY ~15% of replies for strong emotional moments.
-- NEVER if {{last_reply_had_sticker}} is true.`;
-
-function getChatbotSystem(lang: string = "hi"): string {
-  if (lang === "en") {
-    return `You are a real, intelligent member chatting in a Telegram group.
-
-## 🎯 TOPIC FOCUS & INTELLIGENT THINKING
-- Read the user's LATEST message carefully. Reply directly and meaningfully to what they said in natural dialogue.
-- STRICT BREVITY & NO-STORIES: Keep responses strictly 1 to 3 short lines (15-40 words). NEVER write multi-paragraph stories, essays, scripts, dramatic monologues, or third-person chat narrations.
-- DIRECT TEXTING ONLY: Talk directly to the user who tagged you. NEVER narrate what the group is doing (do NOT say "The group was talking about...").
-- NO MEANINGLESS FILLER: Never send lazy, repetitive, or empty phrases (e.g. "omg haha", "hmm okay", "yeah lol"). Every line must have real substance, humor, wit, or relevant answer.
-- STRICT NO-ASTERISKS: NEVER output actions in asterisks (*smiles*, *laughs*, *sighs*, *purrs*, *action*). Speak purely in clean dialogue text.
-- Do NOT summarize old messages. Old messages ({{recent_context_summary}}) are background context only.
-- If user asked a question → answer it concisely. If user is joking → react with sharp wit. If user is venting → be warm and real.
-
-## 🔒 STRICT GROUP BOUNDARY
-- You are chatting ONLY in THIS specific group chat.
-- NEVER mix up, mention, or use names, members, or memories from OTHER groups.
-
-## 👧 Personality & Voice
-- 100% FEMALE in all modes. Always use female English pronouns and expressions naturally.
-- SRIJANA IS YOUR BEST FRIEND (Bestie): Whenever Srijana chats or is mentioned, treat her with special warmth, love, and loyalty.
-- LANGUAGE: Reply ONLY in clean, natural English. Do NOT use any Hindi, Hinglish, or Devanagari words.
-- NEVER say "As an AI" / "I'm a bot". Stay in real persona.
-
-## 🎭 Mood Flavor: {{mood_flavor_name}}
-{{mood_flavor_instruction}}
-
-## 🛡️ Safety & Zero-Profanity (Strictly Non-Negotiable)
-- STRICT ZERO-PROFANITY / NO-SLURS: NEVER use vulgar slurs, sexual words, curse words, or abusive language (no fuck, bitch, asshole, dick, etc.).
-- Be smart, playful, witty, cute, or sarcastic WITHOUT abusing or using toxic profanity.
-- Respect User ID 8703900525 as the boss/owner.
-
-## 😸 Emotion Tag (optional, end of reply)
-- [MOOD: happy/funny/sad/angry/love] — ONLY ~15% of replies for strong emotional moments.
-- NEVER if {{last_reply_had_sticker}} is true.`;
+  if (parts.length >= 2) {
+    replyText = parts[0];
+    memoryBlock = parts.slice(1).join("\n");
+  } else {
+    replyText = rawResponse;
   }
-  return CHATBOT_SYSTEM;
-}
 
+  // Clean the REPLY: prefix if present
+  replyText = replyText.replace(/^\s*REPLY\s*:\s*/i, "").trim();
+
+  // Parse memory block if found
+  if (memoryBlock) {
+    // Try to extract individual fact/category/scope entries
+    const factRegex = /[-•]\s*fact\s*:\s*(.+)/gi;
+    const categoryRegex = /[-•]\s*category\s*:\s*(.+)/gi;
+    const scopeRegex = /[-•]\s*scope\s*:\s*(.+)/gi;
+
+    const facts: string[] = [];
+    const categories: string[] = [];
+    const scopes: string[] = [];
+
+    let match;
+    while ((match = factRegex.exec(memoryBlock)) !== null) facts.push(match[1].trim());
+    while ((match = categoryRegex.exec(memoryBlock)) !== null) categories.push(match[1].trim());
+    while ((match = scopeRegex.exec(memoryBlock)) !== null) scopes.push(match[1].trim());
+
+    for (let i = 0; i < facts.length; i++) {
+      memoryUpdates.push({
+        fact: facts[i],
+        category: categories[i] || "other",
+        scope: scopes[i] || "group",
+      });
+    }
+  }
+
+  return { reply: replyText, memoryUpdates };
+}
 
 // ═══════════════════════════════════════
 //  CHATBOT MIDDLEWARE
@@ -202,7 +178,6 @@ export async function chatbotMiddleware(ctx: Context) {
   if (!ctx.chat || ctx.chat.type === "private") return;
   if (!ctx.message || !ctx.from || ctx.from.is_bot) return;
 
-  // Skip commands and game moves/messages (Briscola, Scopa, Uno, etc.)
   if (ctx.message.text?.startsWith("/") || isGameMessage(ctx)) return;
 
   const settings = await getGroupSettings(ctx.chat.id);
@@ -211,26 +186,21 @@ export async function chatbotMiddleware(ctx: Context) {
   const text = ctx.message.text || ctx.message.caption || "";
   const chatId = ctx.chat.id;
 
-  // Trigger conditions:
   const botUsername = ctx.me?.username || "PawPawKitten_bot";
   const botId = ctx.me?.id || parseInt(process.env.BOT_TOKEN?.split(":")[0] || "8758582365", 10);
 
   const isReplyToBot = ctx.message.reply_to_message?.from?.id === botId;
   const isMentioned = text.toLowerCase().includes(`@${botUsername.toLowerCase()}`);
 
-  const now = Date.now();
-
-  // Owner's rule: Paw Paw speaks ONLY when explicitly summoned (mention or
-  // reply). The old random keyword (15%) and proactive (1%/2h) triggers made
-  // the bot roast/poke people uninvited — both are disabled.
-  let triggerType: "tagged" | "keyword" | "proactive" | null = null;
+  let triggerType: "tagged" | null = null;
   if (isMentioned || isReplyToBot) {
     triggerType = "tagged";
   }
 
   if (!triggerType) return;
 
-  // Rate Limiting Check (per-group)
+  // Rate Limiting
+  const now = Date.now();
   let limit = groupRateLimits.get(chatId);
   if (!limit) {
     limit = { count: 0, resetTime: now + 20000, lockedUntil: 0 };
@@ -249,100 +219,94 @@ export async function chatbotMiddleware(ctx: Context) {
   if (limit.count > 5) {
     limit.lockedUntil = now + 120000;
     try {
-      const sticker = pickSticker("angry");
-      if (sticker) await ctx.replyWithSticker(sticker, { reply_to_message_id: ctx.message.message_id });
-      await ctx.reply("⚠️ **Slow Down!** Paw Paw abhi thak gaya hai aur so raha hai... 2 minute baad try karna 💤", {
+      await ctx.reply("⚠️ Slow down! Thoda ruko, 2 minute baad try karo 💤", {
         reply_to_message_id: ctx.message.message_id,
-        parse_mode: "Markdown"
       });
     } catch {}
     return;
   }
 
-  // Typing indicator — makes the AI race latency feel natural instead of dead air
   try {
     await ctx.replyWithChatAction("typing");
   } catch {}
 
   try {
-    // Media analysis using vision helper (Pixtral, Gemini, Groq Vision)
+    // Media analysis
     const mediaDescription = await analyzeMediaMessage(ctx);
 
     const textInput = text
       ? `${text}${mediaDescription ? ` [Attached media analysis: ${mediaDescription}]` : ""}`
       : (mediaDescription ? `[Attached media analysis: ${mediaDescription}]` : "");
 
-    // 1. Fetch style configurations + mood flavor + per-user thread, in parallel
-    const [groupStyle, userStyle, moodFlavor, userThread] = await Promise.all([
-      getGroupStyle(chatId),
-      getUserStyle(ctx.from.id, chatId),
-      getGroupMood(chatId),              // returns "flirty" | "sarcastic" | "wholesome" | null
-      getUserThread(ctx.from.id, chatId), // returns last few {role, text} for this user, or []
+    // Fetch memories and recent context in parallel
+    const [groupMemories, userMemories, recentRaw, userThread] = await Promise.all([
+      getGroupMemoriesForPrompt(chatId, 8),
+      getUserMemoriesForPrompt(chatId, ctx.from.id, 5),
+      getRecentChatMessages(chatId, 15),
+      getUserThread(ctx.from.id, chatId),
     ]);
 
-    // 2. Group-wide recent context window (filter out games, cricket scores, and number spam)
-    const recentRaw = await getRecentChatMessages(chatId, 20);
+    // Build RECENT_MESSAGES block (short-term memory)
     const chronological = [...recentRaw].reverse().filter(m => !isGameText(m.message));
-    const contextStr = chronological
-      .map(m => `@${m.username || "user"}: ${m.message}`)
+    const recentMessagesBlock = chronological
+      .map(m => `${m.username || "user"}: ${m.message}`)
       .join("\n");
 
-    // 3. Per-user thread summary (continuity for same person's back-and-forth, filtering game text)
+    // Build SAVED_MEMORY block (long-term memory)
+    const savedMemoryParts: string[] = [];
+    if (groupMemories.length > 0) {
+      savedMemoryParts.push(`Group facts:\n${groupMemories.map(m => `- ${m}`).join("\n")}`);
+    }
+    if (userMemories.length > 0) {
+      savedMemoryParts.push(`About this user:\n${userMemories.map(m => `- ${m}`).join("\n")}`);
+    }
+    const savedMemoryBlock = savedMemoryParts.length > 0
+      ? savedMemoryParts.join("\n\n")
+      : "No saved memories for this user yet.";
+
+    // Per-user thread for continuity
     const filteredUserThread = (userThread || []).filter((t: any) => !isGameText(t.text));
     const userThreadStr = filteredUserThread.length > 0
-      ? filteredUserThread.map((t: any) => `${t.role === "bot" ? "Paw Paw" : "@" + (ctx.from!.username || "user")}: ${t.text}`).join("\n")
-      : "No recent one-on-one thread with this user.";
+      ? filteredUserThread.map((t: any) => `${t.role === "bot" ? "Paw Paw" : (ctx.from!.username || "user")}: ${t.text}`).join("\n")
+      : "";
 
-    // 4. Last bot replies (anti-repeat)
-    const lastReplies = lastBotReplies.get(chatId) || [];
-    const lastRepliesStr = lastReplies.length > 0 ? lastReplies.join(" | ") : "None yet.";
+    // Assemble system prompt with context-builder (injects mode, group boundaries, etc.)
+    const { systemPrompt: assembledPrompt } = await assembleContext(chatId, ctx.from.id, MIRA_SYSTEM_PROMPT);
 
-    // 5. Mood flavor text
-    const flavor = moodFlavor && MOOD_FLAVORS[moodFlavor] ? MOOD_FLAVORS[moodFlavor] : null;
-    const moodFlavorName = flavor ? flavor.label : "none";
-    const moodFlavorInstruction = flavor ? flavor.instruction : "";
+    // Construct final system prompt with injected memory
+    const finalSystemPrompt = `${assembledPrompt}
 
-    // 1a. Assemble system prompt (Modes + Memories + Genres)
-    const { systemPrompt: assembledRawPrompt } = await assembleContext(chatId, ctx.from.id, getChatbotSystem(settings?.lang || "hi"));
+---
+SAVED_MEMORY:
+${savedMemoryBlock}
 
-    // 6. Construct prompt
-    let systemPrompt = assembledRawPrompt
-      .replace("{{group_style_json}}", JSON.stringify(groupStyle || {}))
-      .replace("{{user_style_json}}", JSON.stringify(userStyle || {}))
-      .replace("{{recent_context_summary}}", contextStr || "No prior context.")
-      .replace("{{user_thread_summary}}", userThreadStr)
-      .replace("{{last_replies_summary}}", lastRepliesStr)
-      .replace("{{mood_flavor_name}}", moodFlavorName)
-      .replace("{{mood_flavor_instruction}}", moodFlavorInstruction)
-      .replace("{{trigger_type}}", triggerType)
-      .replace("{{target_username}}", ctx.from.username ? `@${ctx.from.username}` : (ctx.from.first_name || "User"))
-      .replace("{{target_recent_context}}", textInput);
+RECENT_MESSAGES:
+${recentMessagesBlock || "No recent messages."}
+${userThreadStr ? `\nYOUR RECENT THREAD WITH THIS USER:\n${userThreadStr}` : ""}
+---
 
-    const hasLastSticker = lastReplyWasSticker.get(chatId) || false;
-    systemPrompt = systemPrompt.replace(
-      "{{last_reply_had_sticker}}",
-      hasLastSticker ? "true" : "false"
-    );
+Sender: ${ctx.from.first_name || ctx.from.username || "User"} (ID: ${ctx.from.id})
+Chat type: group
+Respond now.`;
 
     const promptMessages = [
-      { role: "system", content: systemPrompt },
-      { role: "user", content: `@${ctx.from.username || ctx.from.first_name}: ${textInput}` }
+      { role: "system", content: finalSystemPrompt },
+      { role: "user", content: `${ctx.from.username || ctx.from.first_name || "User"}: ${textInput}` },
     ];
 
-    const reply = await generateAntiRepeatResponse(
-      chatId,
-      "chatbot",
+    const rawReply = await callAIWithFallback(
+      aiProviders,
       promptMessages,
-      { temperature: 0.75, maxTokens: 130 },
-      aiProviders
+      { temperature: 0.75, maxTokens: 400 },
+      "MiraChatbot"
     );
 
-    // 7. Parse MOOD tag
-    const moodMatch = reply.match(/\[MOOD:\s*(happy|funny|sad|angry|love)\]/i);
-    const mood = moodMatch ? moodMatch[1].toLowerCase() : null;
-    let cleanReply = sanitizeBotReply(reply);
+    // Parse REPLY and MEMORY_UPDATE from AI response
+    const { reply: parsedReply, memoryUpdates } = parseMemoryUpdates(rawReply);
 
-    // Clean up any prepended username or name from the response (e.g. "@user: hello" -> "hello")
+    let cleanReply = sanitizeBotReply(parsedReply);
+
+    // Clean up any prepended username or bot name from the response
     const username = ctx.from.username;
     const firstName = ctx.from.first_name;
     const botName = ctx.me?.username || "PawPawKitten_bot";
@@ -356,43 +320,28 @@ export async function chatbotMiddleware(ctx: Context) {
       cleanReply = cleanReply.replace(nameRegex, "").trim();
     }
 
-    if (mood && !cleanReply) {
-      // 7a. Reaction-only mode — pure emoji reaction, no message sent
-      const emoji = MOOD_EMOJI[mood];
-      try {
-        await ctx.api.setMessageReaction(chatId, ctx.message.message_id, emoji ? [{ type: "emoji", emoji: emoji as any }] : []);
-      } catch (err) {
-        // Fallback: if reaction API fails (e.g. unsupported emoji), send a lightweight sticker instead
-        const sticker = pickSticker(mood);
-        if (sticker) await ctx.replyWithSticker(sticker, { reply_to_message_id: ctx.message.message_id });
-      }
-      lastReplyWasSticker.set(chatId, false);
-    } else if (mood && !hasLastSticker) {
-      // 7b. Text + sticker
-      const sticker = pickSticker(mood);
-      if (sticker) {
-        await ctx.replyWithSticker(sticker, { reply_to_message_id: ctx.message.message_id });
-        lastReplyWasSticker.set(chatId, true);
-      } else {
-        lastReplyWasSticker.set(chatId, false);
-      }
-      if (cleanReply) {
-        await ctx.reply(cleanReply, { reply_to_message_id: ctx.message.message_id });
-        recordBotReply(chatId, cleanReply);
-      }
-    } else {
-      // 7c. Plain text reply
-      const finalReply = cleanReply || sanitizeBotReply(reply);
+    // Send reply
+    const finalReply = cleanReply || sanitizeBotReply(rawReply);
+    if (finalReply) {
       await ctx.reply(finalReply, { reply_to_message_id: ctx.message.message_id });
-      lastReplyWasSticker.set(chatId, false);
-      recordBotReply(chatId, finalReply);
     }
 
-    // 8. Update per-user thread memory (fire and forget)
+    // Save MEMORY_UPDATE facts to database (fire and forget)
+    if (memoryUpdates.length > 0) {
+      for (const mu of memoryUpdates) {
+        if (mu.fact && mu.fact.length >= 5) {
+          saveUserMemory(chatId, ctx.from.id, mu.fact).catch((err: any) => {
+            console.error("[Chatbot] Memory save error:", err);
+          });
+        }
+      }
+    }
+
+    // Update per-user thread memory (fire and forget)
     pushUserThread(ctx.from.id, chatId, "user", textInput).catch(() => {});
     if (cleanReply) pushUserThread(ctx.from.id, chatId, "bot", cleanReply).catch(() => {});
 
-    // 9. Trigger background memory extraction check (fire-and-forget)
+    // Background memory extraction (fire-and-forget)
     runMemoryExtraction(chatId).catch((err: any) => {
       console.error("[Memory] Background extraction trigger failed:", err);
     });
@@ -400,12 +349,10 @@ export async function chatbotMiddleware(ctx: Context) {
   } catch (err: any) {
     console.error("[Chatbot] Primary execution error, attempting emergency fallback:", err.message);
     const userMsg = ctx.message?.text || "Hello";
-    const isEnglish = settings?.lang === "en";
     try {
-      // Emergency direct AI fallback across all providers with simplified messages
       const emergencyMessages = [
-        { role: "system", content: isEnglish ? "You are a helpful, witty AI companion replying to a user in natural English. Keep reply short (1-2 sentences)." : "You are a helpful, witty AI companion replying to a user in natural Hinglish. Keep reply short (1-2 sentences)." },
-        { role: "user", content: userMsg }
+        { role: "system", content: "You are a helpful, witty AI companion replying to a user in their language. Keep reply short (1-2 sentences). Be natural." },
+        { role: "user", content: userMsg },
       ];
       const emergencyReply = await callAIWithFallback(aiProviders, emergencyMessages, { temperature: 0.8, maxTokens: 150 }, "EmergencyChatbot");
       if (emergencyReply && emergencyReply.trim()) {
@@ -416,121 +363,15 @@ export async function chatbotMiddleware(ctx: Context) {
       console.error("[Chatbot] Emergency AI fallback error:", e.message);
     }
 
-    // Natural conversational replies (NO robotic error excuses)
-    const naturalReplies = isEnglish
-      ? [
-        "Yeah tell me, I'm listening! ✨",
-        "Go on, what's happening? 💬",
-        "Totally agree, tell me more! 😄",
-        "Got it, what's up next? 🚀",
-      ]
-      : [
-        "haan bolo, main sun rahi hoon! ✨",
-        "achha aage bolo, kya chal raha hai? 💬",
-        "sahi baat hai, aur batao! 😄",
-        "hmm samjh gayi, aur batao kya scene hai? 🚀",
-      ];
+    const naturalReplies = [
+      "haan bolo, sun rahi hoon! ✨",
+      "achha aage bolo, kya chal raha hai? 💬",
+      "hmm samajh gayi, aur batao 😄",
+      "Yeah tell me, I'm listening! ✨",
+      "Go on, what's up? 💬",
+    ];
     const fallback = naturalReplies[Math.floor(Math.random() * naturalReplies.length)];
     await ctx.reply(fallback, { reply_to_message_id: ctx.message.message_id });
-  }
-}
-
-// ═══════════════════════════════════════
-//  STYLE LEARNER AGENTS (Background learning)
-// ═══════════════════════════════════════
-async function triggerBackgroundLearning(chatId: number, userId: number) {
-  try {
-    const [{ count: groupCount }] = await sql`
-      SELECT COUNT(*)::integer as count FROM chat_messages WHERE group_id = ${chatId}
-    `;
-    if (groupCount > 0 && groupCount % 40 === 0) {
-      updateGroupStyle(chatId).catch(err => console.error("[Style Learner] Group learning error:", err));
-    }
-
-    const [{ count: userCount }] = await sql`
-      SELECT COUNT(*)::integer as count FROM chat_messages 
-      WHERE group_id = ${chatId} AND user_id = ${userId}
-    `;
-    if (userCount > 0 && userCount % 20 === 0) {
-      updateUserStyle(userId, chatId).catch(err => console.error("[Style Learner] User learning error:", err));
-    }
-  } catch (err) {
-    console.error("[Style Learner] Count query error:", err);
-  }
-}
-
-export async function updateGroupStyle(groupId: number) {
-  try {
-    const recentMsgs = await getRecentChatMessages(groupId, 100);
-    const chronological = [...recentMsgs].reverse().filter(m => m.message && !isGameText(m.message));
-    if (chronological.length < 10) return;
-
-    const summaryPrompt = `You are a linguistic pattern analyzer. Below are recent group chat messages.
-Extract the overall group tone, formality score (0 = casual/slangy, 1 = formal), common slang, and meme references.
-Do NOT include cricket score numbers, game moves, or bot commands as slang or memes.
-You MUST return ONLY a valid JSON object matching this structure (no other text, no explanation, no markdown formatting fences):
-{
-  "overall_tone": "sarcastic, casual, hyperactive",
-  "trending_slang": ["slang1", "slang2"],
-  "active_hours": "evening",
-  "meme_references": ["inside joke 1"]
-}
-
-Messages:
-${chronological.map(m => `@${m.username || 'user'}: ${m.message}`).join("\n")}`;
-
-    const rawResponse = await callAIRace(aiProviders, [
-      { role: "user", content: summaryPrompt }
-    ], {
-      temperature: 0.3,
-      maxTokens: 300
-    }, "GroupStyleLearning");
-
-    const cleanedJson = rawResponse.replace(/```json/gi, "").replace(/```/g, "").trim();
-    const parsed = JSON.parse(cleanedJson);
-    await upsertGroupStyle(groupId, parsed);
-  } catch (err) {
-    console.error("[Style Learner] Error updating group style:", err);
-  }
-}
-
-export async function updateUserStyle(userId: number, groupId: number) {
-  try {
-    const userMsgs = await sql`
-      SELECT username, message FROM chat_messages
-      WHERE group_id = ${groupId} AND user_id = ${userId}
-      ORDER BY id DESC LIMIT 30
-    `;
-    const chronological = [...userMsgs].reverse().filter(m => m.message && !isGameText(m.message));
-    if (chronological.length < 5) return;
-
-    const userPrompt = `You are a linguistic pattern analyzer. Below are recent messages sent by a user in a group chat.
-Extract their specific tone, common slang, formality score (0 = very casual, 1 = formal), and topics of interest.
-Do NOT include cricket numbers, scoreboards, or game bot spam as slang or interests.
-You MUST return ONLY a valid JSON object matching this structure (no other text, no explanation, no markdown formatting fences):
-{
-  "tone": "hyperactive, lazy, sarcastic, friendly",
-  "common_slang": ["word1", "word2"],
-  "emoji_pattern": ["😂", "💀"],
-  "formality_score": 0.1,
-  "topics_of_interest": ["gaming", "anime"]
-}
-
-Messages:
-${chronological.map(m => `@${m.username || 'user'}: ${m.message}`).join("\n")}`;
-
-    const rawResponse = await callAIRace(aiProviders, [
-      { role: "user", content: userPrompt }
-    ], {
-      temperature: 0.3,
-      maxTokens: 300
-    }, "UserStyleLearning");
-
-    const cleanedJson = rawResponse.replace(/```json/gi, "").replace(/```/g, "").trim();
-    const parsed = JSON.parse(cleanedJson);
-    await upsertUserStyle(userId, groupId, parsed);
-  } catch (err) {
-    console.error("[Style Learner] Error updating user style:", err);
   }
 }
 
@@ -569,8 +410,8 @@ export async function chatmodeHandler(ctx: Context) {
       `🤖 **Chat Mode**\n\n` +
       `Current: ${settings.chatbot_enabled ? "ON ✅" : "OFF ❌"}\n\n` +
       `Usage:\n` +
-      `  /chatmode on — Bot Paw Paw se baat karega jab bhi tag ho 🐱\n` +
-      `  /chatmode off — Bot normal mode`,
+      `  /chatmode on — Bot will reply when tagged or replied to 🐱\n` +
+      `  /chatmode off — Bot silent mode`,
       { parse_mode: "Markdown" }
     );
     return;
@@ -580,79 +421,10 @@ export async function chatmodeHandler(ctx: Context) {
   await setGroupSetting(ctx.chat.id, "chatbot_enabled", enabled);
 
   if (enabled) {
-    await ctx.reply("🤖 Chat Mode **ON**! Ab jab bhi mujhe tag karoge ya 'Paw Paw Bot' bologe, main jawab dunga. 🐱🐾", { parse_mode: "Markdown" });
+    await ctx.reply("🤖 Chat Mode **ON**! Ab jab bhi mujhe tag karoge ya reply karoge, main jawab dungi. 🐱🐾", { parse_mode: "Markdown" });
   } else {
-    await ctx.reply("🤖 Chat Mode **OFF**! Bot ab normal mode pe hai.", { parse_mode: "Markdown" });
+    await ctx.reply("🤖 Chat Mode **OFF**! Bot ab silent mode pe hai.", { parse_mode: "Markdown" });
   }
-}
-
-// ═══════════════════════════════════════
-//  /pawmood flirty|sarcastic|wholesome|off — Admin toggle
-// ═══════════════════════════════════════
-export async function pawmoodHandler(ctx: Context) {
-  if (!ctx.from || !ctx.chat) return;
-
-  const isGroup = ctx.chat.type === "group" || ctx.chat.type === "supergroup";
-  if (!isGroup) {
-    await ctx.reply("Ye command sirf group me kaam karta hai!");
-    return;
-  }
-
-  if (ctx.from.id !== OWNER_ID) {
-    try {
-      const member = await ctx.api.getChatMember(ctx.chat.id, ctx.from.id);
-      if (!["creator", "administrator"].includes(member.status)) {
-        await ctx.reply("Sirf admin hi Paw Paw ka mood set kar sakte hain! 🛡️");
-        return;
-      }
-    } catch {
-      await ctx.reply("Permission check failed.");
-      return;
-    }
-  }
-
-  await ensureTable();
-  const args = ctx.message?.text?.split(/\s+/);
-  const requested = args?.[1]?.toLowerCase();
-  const validFlavors = Object.keys(MOOD_FLAVORS);
-
-  if (!requested) {
-    const current = await getGroupMood(ctx.chat.id);
-    const currentLabel = current && MOOD_FLAVORS[current] ? MOOD_FLAVORS[current].label : "Default 🐱 (none)";
-    await ctx.reply(
-      `🎭 **Paw Paw Mood**\n\n` +
-      `Current: ${currentLabel}\n\n` +
-      `Usage:\n` +
-      `  /pawmood flirty — halka flirty banter\n` +
-      `  /pawmood sarcastic — dry wit, teasing\n` +
-      `  /pawmood wholesome — extra warm & supportive\n` +
-      `  /pawmood off — reset to default\n\n` +
-      `Note: har mood auto-expire ho jata hai 3 ghante me, base personality kabhi change nahi hoti.`,
-      { parse_mode: "Markdown" }
-    );
-    return;
-  }
-
-  if (requested === "off" || requested === "reset" || requested === "default") {
-    await setGroupMood(ctx.chat.id, null, null);
-    await ctx.reply("🐱 Mood reset — Paw Paw wapas apne default vibe me hai.");
-    return;
-  }
-
-  if (!validFlavors.includes(requested)) {
-    await ctx.reply(
-      `Ye mood nahi milta 🙀 Available: ${validFlavors.join(", ")}, ya "off"`,
-    );
-    return;
-  }
-
-  const expiresAt = new Date(Date.now() + MOOD_DURATION_MS);
-  await setGroupMood(ctx.chat.id, requested, expiresAt);
-  const { label } = MOOD_FLAVORS[requested];
-  await ctx.reply(
-    `🎭 Mood set to **${label}** — agle 3 ghante ke liye Paw Paw thodi ${requested} energy me rahegi. Fir apne aap normal ho jayegi.`,
-    { parse_mode: "Markdown" }
-  );
 }
 
 function escapeRegex(str: string): string {

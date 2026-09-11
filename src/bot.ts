@@ -108,7 +108,7 @@ import { messageCounterMiddleware, leaderboardHandler, mycountHandler } from "./
 import { welcomeHandler, goodbyeHandler, chatMemberJoinHandler } from "./handlers/welcome.js";
 import { rouletteHandler, autoReactMiddleware } from "./handlers/roulette.js";
 import { tagAllHandler, unregHandler, regHandler, tagOptCallbackHandler, qallHandler } from "./handlers/tagall.js";
-import { chatbotMiddleware, pawmoodHandler } from "./handlers/chatbot.js";
+import { chatbotMiddleware } from "./handlers/chatbot.js";
 import { chatmodeHandler, genremodeHandler, forgetgroupHandler, groupMemoryHandler } from "./handlers/memory-admin.js";
 import { rememberHandler, forgetHandler, memoriesHandler, clearMemoryHandler } from "./handlers/memory-commands.js";
 
@@ -1135,7 +1135,7 @@ bot.command("help", async (ctx) => {
     `  • <code>/clear_memory</code> — Delete all your memories\n` +
     `  • <code>/groupmemory</code> — View group learned memory profile\n` +
     `  • <code>/forgetgroup</code> — Reset group collective memory profile\n` +
-    `  • <code>/pawmood [mood]</code> — Set temporary group mood flavor\n` +
+
     `  • <code>/roast [@user]</code> — Savage personalized roast\n` +
     `  • <code>/clear</code> / <code>/reset</code> — Clear conversation context\n\n`;
 
@@ -1400,7 +1400,7 @@ bot.command("chatmode", chatmodeHandler);
 bot.command("genremode", genremodeHandler);
 bot.command("forgetgroup", forgetgroupHandler);
 bot.command(["groupmemory", "groupmemories"], groupMemoryHandler);
-bot.command("pawmood", pawmoodHandler);
+
 bot.command("remember", rememberHandler);
 bot.command("forget", forgetHandler);
 bot.command("memories", memoriesHandler);
