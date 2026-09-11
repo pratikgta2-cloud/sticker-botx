@@ -577,38 +577,38 @@ function drawDecorations(ctx: any, size: number, color: string, specific?: strin
 // ═══════════════════════════════════════════════════════════════
 
 type StyleType =
-  | "classic" | "extrude3d" | "rainbow" | "neon_glow" | "chrome"
-  | "shadow3d" | "diecut" | "retro_shadow" | "fire" | "ice"
+  | "classic" | "extrude3d" | "extrude3d_v2" | "rainbow" | "neon_glow" | "chrome"
+  | "liquid_gold" | "shadow3d" | "diecut" | "diecut_badge" | "retro_shadow" | "fire" | "fire_inferno_v2" | "ice"
   | "gold_foil" | "double_outline" | "comic_pop" | "gradient_stroke"
   | "candy" | "sunset" | "ocean_wave" | "lava" | "galaxy"
   | "pastel_soft" | "graffiti" | "pixel_edge" | "emboss" | "holographic"
   | "toxic" | "blood" | "electric" | "vapor_wave" | "cotton_candy"
   | "forest" | "sunrise" | "steel" | "copper" | "ruby"
   | "sapphire" | "emerald" | "amethyst" | "bronze" | "platinum"
-  | "bubblegum" | "watercolor" | "chalk" | "vintage" | "glitch"
+  | "bubblegum" | "watercolor" | "chalk" | "vintage" | "glitch" | "chromatic_glitch"
   | "outline_only" | "double_stroke" | "inner_shadow" | "long_shadow"
   | "neon_outline" | "tri_gradient" | "striped" | "dotted_fill"
   | "cyberpunk_glitch" | "matrix_hacker" | "superhero_action" | "sticker_badge"
-  | "arcade_8bit" | "gummy_candy" | "glassmorphism" | "neon_sign"
+  | "arcade_8bit" | "gummy_candy" | "glassmorphism" | "glassmorphism_v2" | "neon_sign"
   | "fireworks_spark" | "retro_synthwave" | "lava_lamp" | "metallic_silver"
   | "kawaii_pastel" | "cosmic_nebula" | "graffiti_tag" | "pop_art_dots"
   | "golden_glow" | "frozen_frost" | "midnight_cyber" | "cutout_newspaper"
   | "origami_folded" | "chunky_3d" | "soft_cloud" | "retro_tv" | "candy_cane";
 
 const STYLE_LABELS: StyleType[] = [
-  "classic", "extrude3d", "rainbow", "neon_glow", "chrome",
-  "shadow3d", "diecut", "retro_shadow", "fire", "ice",
+  "classic", "extrude3d", "extrude3d_v2", "rainbow", "neon_glow", "chrome",
+  "liquid_gold", "shadow3d", "diecut", "diecut_badge", "retro_shadow", "fire", "fire_inferno_v2", "ice",
   "gold_foil", "double_outline", "comic_pop", "gradient_stroke",
   "candy", "sunset", "ocean_wave", "lava", "galaxy",
   "pastel_soft", "graffiti", "pixel_edge", "emboss", "holographic",
   "toxic", "blood", "electric", "vapor_wave", "cotton_candy",
   "forest", "sunrise", "steel", "copper", "ruby",
   "sapphire", "emerald", "amethyst", "bronze", "platinum",
-  "bubblegum", "watercolor", "chalk", "vintage", "glitch",
+  "bubblegum", "watercolor", "chalk", "vintage", "glitch", "chromatic_glitch",
   "outline_only", "double_stroke", "inner_shadow", "long_shadow",
   "neon_outline", "tri_gradient", "striped", "dotted_fill",
   "cyberpunk_glitch", "matrix_hacker", "superhero_action", "sticker_badge",
-  "arcade_8bit", "gummy_candy", "glassmorphism", "neon_sign",
+  "arcade_8bit", "gummy_candy", "glassmorphism", "glassmorphism_v2", "neon_sign",
   "fireworks_spark", "retro_synthwave", "lava_lamp", "metallic_silver",
   "kawaii_pastel", "cosmic_nebula", "graffiti_tag", "pop_art_dots",
   "golden_glow", "frozen_frost", "midnight_cyber", "cutout_newspaper",
@@ -1299,6 +1299,116 @@ function renderLine(
       ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = lw * 0.8; ctx.strokeText(line, -1, y - 1);
       break;
     }
+    case "extrude3d_v2": {
+      const depth = Math.max(12, Math.floor(fontSize / 9));
+      for (let d = depth; d >= 1; d--) {
+        const shade = lerpColor("#110022", "#440066", d / depth);
+        ctx.fillStyle = shade;
+        ctx.fillText(line, d * 1.8, y + d * 1.8);
+      }
+      ctx.strokeStyle = "#0B0014";
+      ctx.lineWidth = lwThick;
+      ctx.lineJoin = "round";
+      ctx.strokeText(line, 0, y);
+      const extG = ctx.createLinearGradient(0, y - fontSize * 0.5, 0, y + fontSize * 0.5);
+      extG.addColorStop(0, "#FF007F");
+      extG.addColorStop(0.5, "#7928CA");
+      extG.addColorStop(1, "#00DFD8");
+      ctx.fillStyle = extG;
+      ctx.fillText(line, 0, y);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.6)";
+      ctx.lineWidth = lw * 0.5;
+      ctx.strokeText(line, -1, y - 1);
+      break;
+    }
+    case "chromatic_glitch": {
+      ctx.fillStyle = "rgba(255, 0, 55, 0.85)";
+      ctx.fillText(line, -4, y - 1);
+      ctx.fillStyle = "rgba(0, 240, 255, 0.85)";
+      ctx.fillText(line, 4, y + 1);
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = lwThick;
+      ctx.strokeText(line, 0, y);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillText(line, 0, y);
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.35)";
+      ctx.lineWidth = 1;
+      for (let s = y - fontSize * 0.5; s < y + fontSize * 0.5; s += 4) {
+        ctx.beginPath();
+        ctx.moveTo(-maxTextWidth / 2, s);
+        ctx.lineTo(maxTextWidth / 2, s);
+        ctx.stroke();
+      }
+      break;
+    }
+    case "liquid_gold": {
+      ctx.fillStyle = "rgba(100, 70, 0, 0.5)";
+      ctx.fillText(line, 5, y + 6);
+      ctx.strokeStyle = "#3A2800";
+      ctx.lineWidth = lwThick * 1.4;
+      ctx.lineJoin = "round";
+      ctx.strokeText(line, 0, y);
+      const goldG = ctx.createLinearGradient(-maxTextWidth / 3, y - fontSize * 0.5, maxTextWidth / 3, y + fontSize * 0.5);
+      goldG.addColorStop(0, "#BF953F");
+      goldG.addColorStop(0.25, "#FCF6BA");
+      goldG.addColorStop(0.5, "#B38728");
+      goldG.addColorStop(0.75, "#FBF5B7");
+      goldG.addColorStop(1, "#AA771C");
+      ctx.fillStyle = goldG;
+      ctx.fillText(line, 0, y);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+      ctx.lineWidth = lw * 0.6;
+      ctx.strokeText(line, -1, y - 1);
+      break;
+    }
+    case "fire_inferno_v2": {
+      ctx.shadowColor = "#FF3300";
+      ctx.shadowBlur = 35;
+      ctx.strokeStyle = "#330000";
+      ctx.lineWidth = lwThick * 1.5;
+      ctx.strokeText(line, 0, y);
+      const fireG = ctx.createLinearGradient(0, y + fontSize * 0.4, 0, y - fontSize * 0.6);
+      fireG.addColorStop(0, "#CC0000");
+      fireG.addColorStop(0.4, "#FF4500");
+      fireG.addColorStop(0.7, "#FFA500");
+      fireG.addColorStop(1, "#FFFF66");
+      ctx.fillStyle = fireG;
+      ctx.fillText(line, 0, y);
+      ctx.shadowColor = "transparent";
+      ctx.shadowBlur = 0;
+      break;
+    }
+    case "glassmorphism_v2": {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
+      ctx.fillText(line, 4, y + 4);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.lineWidth = lwThick;
+      ctx.strokeText(line, 0, y);
+      const glassG = ctx.createLinearGradient(0, y - fontSize * 0.5, 0, y + fontSize * 0.5);
+      glassG.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+      glassG.addColorStop(1, "rgba(200, 230, 255, 0.8)");
+      ctx.fillStyle = glassG;
+      ctx.fillText(line, 0, y);
+      break;
+    }
+    case "diecut_badge": {
+      ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
+      ctx.shadowBlur = 15;
+      ctx.shadowOffsetY = 6;
+      ctx.strokeStyle = "#FFFFFF";
+      ctx.lineWidth = lwThick * 2.2;
+      ctx.lineJoin = "round";
+      ctx.strokeText(line, 0, y);
+      ctx.shadowColor = "transparent";
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.strokeStyle = "#1A1A1A";
+      ctx.lineWidth = lw * 0.8;
+      ctx.strokeText(line, 0, y);
+      ctx.fillStyle = fillColor || "#FF1493";
+      ctx.fillText(line, 0, y);
+      break;
+    }
   }
 }
 
@@ -1317,13 +1427,20 @@ export async function generateTextSticker(text: string, forceStyle?: string, for
   // TRANSPARENT background - no fill
   ctx.clearRect(0, 0, SIZE, SIZE);
 
-  // ── AI Analysis — Mistral picks the perfect design ──
+  // ── AI Analysis — Blazing fast Groq design analysis ──
   const aiDesign = await analyzeTextForSticker(text);
+
+  const isDevanagari = /[\u0900-\u097F]/.test(text);
+  const devanagariFonts = ["Modak", "Kalam-Bold", "Baloo2-Regular", "Chonburi", "Mogra", "KumarOne", "Lalezar"];
 
   // Determine Font Family (Avoid repeats or use forced)
   let fontFamily: string;
   if (forceFont && FONT_FAMILIES.includes(forceFont)) {
     fontFamily = forceFont;
+  } else if (isDevanagari) {
+    fontFamily = aiDesign && devanagariFonts.includes(aiDesign.font)
+      ? aiDesign.font
+      : random(devanagariFonts);
   } else {
     fontFamily = aiDesign ? aiDesign.font : random(FONT_FAMILIES);
     if (recentFonts.includes(fontFamily)) {
@@ -1429,4 +1546,22 @@ export async function generateTextSticker(text: string, forceStyle?: string, for
 
 export function getFontCount(): number {
   return FONT_FAMILIES.length;
+}
+
+/**
+ * Generates a pack of 4 radically distinct sticker styles for the same text in parallel.
+ */
+export async function generateTextStickerPack(text: string, count = 4): Promise<Buffer[]> {
+  const packStyles: StyleType[] = [
+    "extrude3d_v2", "liquid_gold", "fire_inferno_v2", "chromatic_glitch",
+    "neon_glow", "comic_pop", "diecut_badge", "kawaii_pastel", "rainbow"
+  ];
+  const selected = [...packStyles].sort(() => Math.random() - 0.5).slice(0, count);
+  const results = await Promise.all(
+    selected.map(st => generateTextSticker(text, st).catch(err => {
+      console.error("[TextStickerPack] Error rendering style:", st, err);
+      return null;
+    }))
+  );
+  return results.filter((b): b is Buffer => b !== null);
 }

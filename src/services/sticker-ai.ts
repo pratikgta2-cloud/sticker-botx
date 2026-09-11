@@ -10,20 +10,24 @@ export interface StickerDesign {
   mood: string;
 }
 
+export const DEVANAGARI_FONTS = [
+  "Modak", "Kalam-Bold", "Baloo2-Regular", "Chonburi", "Mogra", "KumarOne", "Lalezar"
+];
+
 const AVAILABLE_STYLES = [
-  "classic", "extrude3d", "rainbow", "neon_glow", "chrome",
-  "shadow3d", "diecut", "retro_shadow", "fire", "ice",
+  "classic", "extrude3d", "extrude3d_v2", "rainbow", "neon_glow", "chrome",
+  "liquid_gold", "shadow3d", "diecut", "diecut_badge", "retro_shadow", "fire", "fire_inferno_v2", "ice",
   "gold_foil", "double_outline", "comic_pop", "gradient_stroke",
   "candy", "sunset", "ocean_wave", "lava", "galaxy",
   "pastel_soft", "graffiti", "pixel_edge", "emboss", "holographic",
   "toxic", "blood", "electric", "vapor_wave", "cotton_candy",
   "forest", "sunrise", "steel", "copper", "ruby",
   "sapphire", "emerald", "amethyst", "bronze", "platinum",
-  "bubblegum", "watercolor", "chalk", "vintage", "glitch",
+  "bubblegum", "watercolor", "chalk", "vintage", "glitch", "chromatic_glitch",
   "outline_only", "double_stroke", "inner_shadow", "long_shadow",
   "neon_outline", "tri_gradient", "striped", "dotted_fill",
   "cyberpunk_glitch", "matrix_hacker", "superhero_action", "sticker_badge",
-  "arcade_8bit", "gummy_candy", "glassmorphism", "neon_sign",
+  "arcade_8bit", "gummy_candy", "glassmorphism", "glassmorphism_v2", "neon_sign",
   "fireworks_spark", "retro_synthwave", "lava_lamp", "metallic_silver",
   "kawaii_pastel", "cosmic_nebula", "graffiti_tag", "pop_art_dots",
   "golden_glow", "frozen_frost", "midnight_cyber", "cutout_newspaper",
@@ -76,79 +80,86 @@ const AVAILABLE_DECORATIONS = [
   "grid_pattern", "burst_lines", "clouds", "speed_lines", "bubbles", "stitches", "lightning", "confetti", "pixel_hearts"
 ];
 
-const SYSTEM_PROMPT = `You are a sticker design AI. Given text for a Telegram sticker, analyze the mood/meaning and pick the PERFECT visual design.
+const STICKER_AI_PROVIDERS = [
+  PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.groq("groq/compound-mini"),
+  PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
+  PROVIDERS.openrouter("nex-agi/nex-n2.5-mini:free"),
+];
 
-You MUST reply with ONLY valid JSON, no markdown, no explanation. Format:
+const SYSTEM_PROMPT = `You are a text sticker designer AI. Given text for a Telegram sticker, analyze the mood, meaning, and language to pick the PERFECT visual design.
+
+You MUST reply with ONLY valid JSON, no markdown formatting, no explanation. Format:
 {"style":"<style>","font":"<font>","color":"<hex>","gradient":["<hex1>","<hex2>"],"decorations":["<deco1>","<deco2>"],"mood":"<one_word>"}
 
 Rules:
 - style MUST be one of: ${AVAILABLE_STYLES.join(", ")}
 - font MUST be one of: ${AVAILABLE_FONTS.join(", ")}
-- color: pick a vibrant hex color that matches the text mood
-- gradient: pick 2 complementary hex colors for gradient (or null if solid color fits better)
-- decorations: pick 1-3 from: ${AVAILABLE_DECORATIONS.join(", ")}
-- mood: single word describing the feeling
+- color: vibrant hex color matching the text mood
+- gradient: 2 complementary hex colors for gradient (or null if solid color)
+- decorations: 1-3 from: ${AVAILABLE_DECORATIONS.join(", ")}
+- mood: single word describing feeling
 
 Design guidelines:
-- Love/romance text → candy, bubblegum, pastel_soft, cotton_candy + hearts + pink/red gradients + Pacifico/Lobster font
-- Angry/fierce text → fire, lava, blood, graffiti + no hearts + red/orange + Bangers/BlackOpsOne font
-- Cool/chill text → ice, ocean_wave, chrome, vapor_wave + sparkles + blue/cyan + Comfortaa/Orbitron font
-- Funny/meme text → comic_pop, glitch, extrude3d + sprinkles + bright yellow/green + LuckiestGuy/Bangers font
-- Royal/luxury text → gold_foil, chrome, platinum + diamonds + gold colors + AbrilFatface/PlayfairDisplay font
-- Dark/edgy text → neon_glow, toxic, electric, galaxy + stars + neon colors + Creepster/RubikBurned font
-- Nature text → forest, sunrise, watercolor + leaves + green/earth tones + Caveat/Courgette font
-- Party/celebration → rainbow, holographic, tri_gradient + sprinkles + vibrant colors + Bangers/BubblegumSans font
-- Names/casual → diecut, classic, double_outline + stars + clean colors + Poppins-Bold/FredokaOne font
-- Gaming text → pixel_edge, neon_glow, electric + crosses + neon + PressStart2P/Silkscreen/Orbitron font
-- Retro text → retro_shadow, vintage, chalk + dots + warm tones + SedgwickAveDisplay/PermanentMarker font
-
-Pick colors that create visual harmony. Contrast is key — make it POP!`;
+- Love / Romance / Wholesome → candy, bubblegum, pastel_soft, kawaii_pastel + hearts + pink/red/purple + Pacifico/Lobster
+- Angry / Fierce / Savage Roast → fire_inferno_v2, lava, blood, graffiti + lightning + red/orange + Bangers/BlackOpsOne
+- Cool / Chill / Swag → ice, chrome, liquid_gold, vapor_wave + sparkles + cyan/gold/blue + Comfortaa/Orbitron
+- Meme / Funny / Indian Banter → comic_pop, extrude3d_v2, diecut_badge + sprinkles + bright yellow/green/cyan + LuckiestGuy/Bangers
+- Tech / Gaming / Glitch → chromatic_glitch, matrix_hacker, neon_glow, cyberpunk_glitch + crosses/lightning + neon colors + PressStart2P/Orbitron
+- Luxury / King / Flex → liquid_gold, gold_foil, chrome + diamonds + gold/white + AbrilFatface/Cinzel-Bold
+- Hindi / Devanagari text → use Hindi-supporting fonts like Modak, Kalam-Bold, Baloo2-Regular, Chonburi, Mogra, Lalezar`;
 
 /**
- * Use Mistral AI to analyze text and pick the perfect sticker design.
- * Falls back to random if AI fails (to not block sticker generation).
+ * High-speed AI Text Analyzer (Groq ~250ms race).
+ * Analyzes mood, language, and styling for god-level text stickers.
  */
 export async function analyzeTextForSticker(text: string): Promise<StickerDesign | null> {
   try {
+    const isDevanagari = /[\u0900-\u097F]/.test(text);
+
     const creativeMoods = [
-      "highly futuristic and neon-based",
-      "cute, soft, bubblegum aesthetic",
-      "edgy, glitch, retro gaming vibe",
-      "bold, high-impact comic pop style",
-      "premium, elegant, gold or chrome metallic design",
-      "dreamy, cosmic, galaxy style",
-      "vibrant, multi-colored rainbow celebration",
-      "minimalist but colorful outline/stroke style",
-      "funky, distressed graffiti/grunge text style",
-      "fresh, organic watercolor style"
+      "futuristic neon cyberpunk aesthetic",
+      "cute soft pastel kawaii aesthetic",
+      "high impact comic pop action style",
+      "liquid gold and chrome metallic sheen",
+      "blazing fire inferno heat aesthetic",
+      "dreamy cosmic nebula space vibe",
+      "vibrant colorful rainbow fiesta",
+      "savage dark gothic horror vibe",
+      "clean die-cut sticker badge aesthetic"
     ];
-    const randomMoodGuideline = creativeMoods[Math.floor(Math.random() * creativeMoods.length)];
+    const randomMood = creativeMoods[Math.floor(Math.random() * creativeMoods.length)];
+
+    const promptUser = `Design a sticker for text: "${text}".
+${isDevanagari ? "IMPORTANT: Text is in Devanagari/Hindi script! Pick from Hindi fonts: Modak, Kalam-Bold, Baloo2-Regular, Chonburi, Mogra, Lalezar." : ""}
+Creative aesthetic direction: ${randomMood}.
+Make it POP on Telegram stickers! Seed: ${Math.random().toString(36).substring(7)}`;
 
     const result = await callAIRace(
-      [PROVIDERS.mistral("mistral-small-latest")],
+      STICKER_AI_PROVIDERS,
       [
         { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: `Design a sticker for this text: "${text}".
-Style Direction guideline to spark creativity (you can adjust colors/style/font to match this or the text mood): ${randomMoodGuideline}.
-Make sure this design is fresh, highly distinct, and fully POPPING! Seed: ${Math.random().toString(36).substring(7)}` },
+        { role: "user", content: promptUser },
       ],
-      { temperature: 0.85, maxTokens: 200 },
+      { temperature: 0.85, maxTokens: 180 },
       "StickerAI"
     );
 
-    // Parse JSON from response (handle markdown-wrapped JSON too)
     let jsonStr = result.trim();
-    // Strip markdown code block if present
     if (jsonStr.startsWith("```")) {
       jsonStr = jsonStr.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "");
     }
 
     const parsed = JSON.parse(jsonStr);
 
-    // Validate & sanitize
+    let chosenFont = AVAILABLE_FONTS.includes(parsed.font) ? parsed.font : "Poppins-Bold";
+    if (isDevanagari && !DEVANAGARI_FONTS.includes(chosenFont)) {
+      chosenFont = DEVANAGARI_FONTS[Math.floor(Math.random() * DEVANAGARI_FONTS.length)];
+    }
+
     const design: StickerDesign = {
       style: AVAILABLE_STYLES.includes(parsed.style) ? parsed.style : "classic",
-      font: AVAILABLE_FONTS.includes(parsed.font) ? parsed.font : "Poppins-Bold",
+      font: chosenFont,
       primaryColor: /^#[0-9A-Fa-f]{6}$/.test(parsed.color) ? parsed.color : "#FF6B6B",
       gradientColors: Array.isArray(parsed.gradient) && parsed.gradient.length === 2 &&
         /^#[0-9A-Fa-f]{6}$/.test(parsed.gradient[0]) && /^#[0-9A-Fa-f]{6}$/.test(parsed.gradient[1])
@@ -159,10 +170,9 @@ Make sure this design is fresh, highly distinct, and fully POPPING! Seed: ${Math
       mood: parsed.mood || "neutral",
     };
 
-    console.log(`[StickerAI] Text: "${text}" → Style: ${design.style}, Font: ${design.font}, Color: ${design.primaryColor}, Mood: ${design.mood}`);
     return design;
   } catch (err: any) {
-    console.error("[StickerAI] AI analysis failed, using random:", err.message);
+    console.error("[StickerAI] AI analysis failed, falling back to random design:", err.message);
     return null;
   }
 }
