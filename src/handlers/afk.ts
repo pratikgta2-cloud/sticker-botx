@@ -1,6 +1,16 @@
 import { Context } from "grammy";
-import { setAfk, removeAfk, getAfk, getAllAfk, getUser, AfkRecord } from "../db/index.js";
+import { setAfk, removeAfk, getAfk, getAllAfk, AfkRecord } from "../db/index.js";
 import { getLangForContext } from "../utils/i18n.js";
+
+function escapeHtml(text: string): string {
+  if (!text) return "";
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
 
 export async function afkHandler(ctx: Context) {
   const text = ctx.message?.text?.trim() || ctx.message?.caption?.trim();
@@ -39,16 +49,16 @@ export async function afkHandler(ctx: Context) {
     mediaType = "photo";
   }
 
-  await setAfk(ctx.from.id, ctx.chat.id, reason, mediaFileId, mediaType);
+  await setAfk(ctx.from.id, ctx.chat.id, reason, mediaFileId, mediaType, ctx.from.username);
 
   const name = ctx.from.first_name || "User";
   const timeStr = formatTime(now);
 
   const cardText =
-    `🚶‍♂️ <b>${name} is now AFK!</b>\n` +
+    `🚶‍♂️ <b>${escapeHtml(name)} is now AFK!</b>\n` +
     `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
     `┌─ <b>STATUS:</b> 🔴 <i>Away From Keyboard</i>\n` +
-    `├─ 📝 <b>Reason:</b> ${reason}\n` +
+    `├─ 📝 <b>Reason:</b> ${escapeHtml(reason)}\n` +
     `├─ ⏰ <b>Since:</b> ${timeStr}\n` +
     `└─ 🔕 <b>Mode:</b> Do Not Disturb Active\n\n` +
     `<i>💡 Tag karoge toh bot notify karega!</i>`;
@@ -118,11 +128,11 @@ export async function handleAfkReturn(ctx: Context) {
   const duration = formatDuration(new Date(existing.set_at));
 
   const returnCard =
-    `👋 <b>Welcome back, ${name}!</b>\n` +
+    `👋 <b>Welcome back, ${escapeHtml(name)}!</b>\n` +
     `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
     `┌─ <b>STATUS:</b> 🟢 <i>Online & Active</i>\n` +
     `├─ ⏱️ <b>AFK Duration:</b> ${duration}\n` +
-    `├─ 📝 <b>Reason Was:</b> ${existing.reason}\n` +
+    `├─ 📝 <b>Reason Was:</b> ${escapeHtml(existing.reason)}\n` +
     `└─ ✨ <i>AFK status removed automatically!</i>`;
 
   await ctx.reply(returnCard, {
@@ -134,50 +144,80 @@ export async function handleAfkReturn(ctx: Context) {
 export async function handleAfkMention(ctx: Context) {
   if (!ctx.message || !ctx.chat || !ctx.from) return;
 
-  const isGroup = ctx.chat.type === "group" || ctx.chat.type === "supergroup";
-  if (!isGroup) return;
+  const chatType = ctx.chat.type;
+  if (chatType !== "group" && chatType !== "supergroup") return;
 
-  const text = ctx.message.text || ctx.message.caption || "";
-  const replyTo = ctx.message.reply_to_message;
+  const msg = ctx.message;
+  const text = msg.text || msg.caption || "";
+  const replyToId = msg.reply_to_message?.from?.id;
 
-  const allAfk = await getAllAfk();
+  // Collect mention targets from Telegram entities (works for @username AND
+  // for users without a username via text_mention).
+  const entities = [...(msg.entities || []), ...(msg.caption_entities || [])];
+  const mentionUsernames = new Set<string>();
+  const mentionUserIds = new Set<number>();
+  for (const ent of entities) {
+    if (ent.type === "mention") {
+      const raw = text.slice(ent.offset, ent.offset + ent.length);
+      mentionUsernames.add(raw.replace(/^@/, "").toLowerCase());
+    } else if (ent.type === "text_mention" && ent.user?.id) {
+      mentionUserIds.add(ent.user.id);
+    }
+  }
+
+  // FAST PATH: nothing that could reference an AFK user → skip the DB entirely.
+  // This keeps the pool free on normal chat messages (no per-message query).
+  const couldMention = replyToId != null || mentionUserIds.size > 0 || mentionUsernames.size > 0 || text.includes("@");
+  if (!couldMention) return;
+
+  const allAfk = await getAllAfk(); // cached in db layer (10s TTL)
   if (allAfk.length === 0) return;
 
   let mentionedAfkUser: AfkRecord | undefined;
 
   for (const afk of allAfk) {
-    if (Number(afk.telegram_id) === ctx.from.id) continue;
+    const afkId = Number(afk.telegram_id);
+    if (afkId === ctx.from.id) continue;
 
-    if (replyTo && Number(replyTo.from?.id) === Number(afk.telegram_id)) {
+    // 1. Direct reply to the AFK user's message
+    if (replyToId != null && replyToId === afkId) {
       mentionedAfkUser = afk;
       break;
     }
 
-    const mentionMatch = text.match(/@(\w+)/gi);
-    if (mentionMatch) {
-      const name = (afk as any).username || "";
-      for (const mention of mentionMatch) {
-        if (name.toLowerCase() === mention.replace("@", "").toLowerCase()) {
-          mentionedAfkUser = afk;
-          break;
-        }
+    // 2. Mention via text_mention entity (user without a username)
+    if (mentionUserIds.size > 0 && mentionUserIds.has(afkId)) {
+      mentionedAfkUser = afk;
+      break;
+    }
+
+    // 3. Mention via @username entity or plain text
+    const afkUsername = afk.username?.toLowerCase();
+    if (afkUsername) {
+      if (mentionUsernames.has(afkUsername)) {
+        mentionedAfkUser = afk;
+        break;
+      }
+      // Fallback: client didn't send entities — scan raw text
+      if (mentionUsernames.size === 0 && text.toLowerCase().includes(`@${afkUsername}`)) {
+        mentionedAfkUser = afk;
+        break;
       }
     }
-    if (mentionedAfkUser) break;
   }
 
   if (!mentionedAfkUser) return;
 
-  const userInfo = await getUser(Number(mentionedAfkUser.telegram_id));
-  const displayName = userInfo?.first_name || `User ${mentionedAfkUser.telegram_id}`;
+  const displayName = mentionedAfkUser.first_name
+    || (mentionedAfkUser.username ? `@${mentionedAfkUser.username}` : `User ${mentionedAfkUser.telegram_id}`);
   const duration = formatDuration(new Date(mentionedAfkUser.set_at));
   const timeStr = formatTime(new Date(mentionedAfkUser.set_at));
 
   const alertCard =
-    `⏳ <b>${displayName} is currently AFK!</b>\n` +
+    `⏳ <b>${escapeHtml(displayName)} is currently AFK!</b>\n` +
     `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
     `┌─ <b>STATUS:</b> 🔴 <i>Away From Keyboard</i>\n` +
-    `├─ 📝 <b>Reason:</b> ${mentionedAfkUser.reason}\n` +
+    `├─ 📝 <b>Reason:</b> ${escapeHtml(mentionedAfkUser.reason)}\n` +
     `├─ ⏱️ <b>Away Since:</b> ${duration} ago (${timeStr})\n` +
     `└─ 🔕 <i>Please do not spam mentions!</i>`;
 

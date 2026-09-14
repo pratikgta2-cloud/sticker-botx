@@ -6,6 +6,7 @@
 interface CacheEntry {
   buffer: Buffer;
   timestamp: number;
+  mediaType?: "photo" | "sticker";
 }
 
 const cache = new Map<number, CacheEntry>();
@@ -33,16 +34,24 @@ function evictOldest() {
 /**
  * Store an image buffer for a user (by telegram_id).
  */
-export function setCachedImage(telegramId: number, buffer: Buffer): void {
+export function setCachedImage(telegramId: number, buffer: Buffer, mediaType?: "photo" | "sticker"): void {
   evictExpired();
   evictOldest();
-  cache.set(telegramId, { buffer, timestamp: Date.now() });
+  cache.set(telegramId, { buffer, timestamp: Date.now(), mediaType });
 }
 
 /**
  * Get cached image buffer for a user. Returns null if expired or missing.
  */
 export function getCachedImage(telegramId: number): Buffer | null {
+  const entry = getCachedImageEntry(telegramId);
+  return entry ? entry.buffer : null;
+}
+
+/**
+ * Get cached image entry for a user, including mediaType. Returns null if expired or missing.
+ */
+export function getCachedImageEntry(telegramId: number): CacheEntry | null {
   const entry = cache.get(telegramId);
   if (!entry) return null;
 
@@ -51,7 +60,7 @@ export function getCachedImage(telegramId: number): Buffer | null {
     return null;
   }
 
-  return entry.buffer;
+  return entry;
 }
 
 /**
