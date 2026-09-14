@@ -54,12 +54,21 @@
     /* ══════════ ANDROID / MOBILE TOUCH COMPATIBILITY ══════════ */
     html {
       -webkit-text-size-adjust: 100%;
-      text-size-adjust: 100%
+      text-size-adjust: 100%;
+      height: 100%;
     }
 
     body {
       -webkit-tap-highlight-color: transparent;
-      overscroll-behavior-y: none
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      height: 100%;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      font-size: .95rem;
+      overflow: hidden;
     }
 
     button,
@@ -73,10 +82,13 @@
     }
 
     .content,
-    .sb,
+    .sb {
+      -webkit-overflow-scrolling: touch
+    }
+
     .tw-scroll {
       -webkit-overflow-scrolling: touch;
-      overscroll-behavior: contain
+      touch-action: pan-x pan-y
     }
 
     /* Comfortable tap targets on touch devices */
@@ -92,15 +104,6 @@
       .btn-s {
         min-height: 32px
       }
-    }
-
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      min-height: 100vh;
-      display: flex;
-      font-size: .95rem
     }
 
     a {
@@ -202,7 +205,10 @@
       flex: 1;
       display: flex;
       flex-direction: column;
-      min-width: 0
+      min-width: 0;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
     }
 
     .top {
@@ -282,7 +288,10 @@
     .content {
       padding: 1.2rem;
       overflow-y: auto;
-      flex: 1
+      overflow-x: hidden;
+      flex: 1;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
     }
 
     .cg {
@@ -1325,7 +1334,7 @@
           onclick="recallCurrentModalBroadcast()">🗑️ Recall / Delete From All</button>
       </div>
       <div id="bc-modal-stats" style="margin-bottom:1rem;font-size:.82rem;color:var(--muted)"></div>
-      <div id="bc-modal-content" style="max-height:60vh;overflow-y:auto"></div>
+      <div id="bc-modal-content" style="max-height:60vh;overflow-y:auto;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y"></div>
     </div>
   </div>
 
@@ -1945,7 +1954,7 @@
 
       <!-- Broadcast -->
       <div class="tab-c" id="tab-broadcast">
-        <div style="max-width:1050px">
+        <div style="max-width:1050px;padding-bottom:3.5rem">
           <div style="display:grid;grid-template-columns:1.2fr .8fr;gap:1.5rem;align-items:start;margin-bottom:1.5rem"
             class="grid-2">
             <!-- Broadcast Composer -->
@@ -3041,7 +3050,7 @@
 
         $('bc-modal-stats').innerHTML = 'Total Recipients: <b>' + logs.length + '</b> | Delivered: <span style="color:var(--mint);font-weight:700">' + delivered + '</span> | Recalled: <span style="color:#ff6677;font-weight:700">' + deleted + '</span> | Blocked: <span style="color:var(--gold);font-weight:700">' + blocked + '</span> | Failed: <span style="color:#ff0044;font-weight:700">' + failed + '</span>';
 
-        var html = '<div class="tw"><table style="min-width:100%;font-size:.78rem"><thead><tr><th>User / Group</th><th>Username</th><th>Telegram ID</th><th>Msg ID</th><th>Status</th><th>Time</th></tr></thead><tbody>';
+        var html = '<div class="tw tw-scroll"><table style="min-width:100%;font-size:.78rem"><thead><tr><th>User / Group</th><th>Username</th><th>Telegram ID</th><th>Msg ID</th><th>Status</th><th>Time</th></tr></thead><tbody>';
         logs.forEach(function (l) {
           var statusBadge = '';
           if (l.status === 'delivered') statusBadge = '<span class="badge badge-g">✅ Delivered</span>';
