@@ -270,11 +270,11 @@ export async function roastHandler(ctx: Context) {
         : "";
 
       const taggedSection = repliedText
-        ? `🎯 EXACT TARGET MESSAGE TO DESTROY (they said THIS — tear apart its premise, quote it, destroy every word):
+        ? `TARGET_MESSAGE (what they just said):
 "${repliedText}"
 
-📜 THEIR PAST MESSAGES from database (weaponize their chat history — expose recurring cringe, contradictions, and failed flexes):${fallbackContent}`
-        : `WHAT THEY SAID: "${fallbackContent}"`;
+TARGET_HISTORY (their past messages — find real patterns, habits, contradictions, repeated phrases):${fallbackContent}`
+        : `TARGET_HISTORY:${fallbackContent}`;
 
       const prompt = `TARGET: ${targetName} (${targetUsername ? `@${targetUsername}` : "User"})
 ${taggedSection}${contextStr}
@@ -282,13 +282,11 @@ ${taggedSection}${contextStr}
 [GENRE DIRECTIVE & STYLE]:
 ${genreInstruction}
 
-🎲 Seed: ${randomSeed}
+Seed: ${randomSeed}
 
-🎯 MISSION: Obliterate ${targetName} with maximum comedic precision in Gen-Z Hinglish according to the GENRE DIRECTIVE above.
-- PRIMARY ATTACK: Rip apart the EXACT words in 🎯 EXACT TARGET MESSAGE ("${repliedText || "their chat messages"}"). Expose the delusion, mock the audacity, dismantle their statement.
-- WEAPONIZE PAST HISTORY: Use evidence from their PAST MESSAGES to expose how their current statement contradicts reality or repeats past cringe.
-- TONE: Devastatingly brutal comedy club headline set — leave them speechlessly roasted ("aisa sun ke ro de").
-- RULES: Zero generic filler jokes, zero clichés, direct hits only. 3 to 5 lines of lethal, hysterical comedic destruction.`;
+Read their messages carefully. Find REAL patterns — repeated words, habits, contradictions, recurring topics, typing quirks, things they always talk about, arguments they lose.
+Build the roast from what you actually find in their history, not generic insults. Every line should be a specific point about THEM that proves you read their messages.
+3-6 sharp, savage lines escalating to a strong final hit.`;
 
       const promptMessages: AiChatMessage[] = [
         { role: "system", content: systemPrompt },
@@ -406,16 +404,16 @@ ${genreInstruction}
         : "";
 
       const prompt = `TARGET: ${randomUserName}
-UNKE MESSAGES: "${targetMessageContent}"${contextStr}
+TARGET_HISTORY (their messages — find real patterns, habits, contradictions, recurring topics):${targetMessageContent}${contextStr}
 
 [GENRE DIRECTIVE & STYLE]:
 ${genreInstruction}
 
-🎲 Seed: ${randomSeed}
+Seed: ${randomSeed}
 
-Deliver a devastatingly witty, hilarious, and savage comedy roast in Gen-Z Hinglish according to the GENRE DIRECTIVE above.
-Expose ${randomUserName}'s fake attitude, mock their cringe messages, and destroy their logic with sharp comedic punchlines that make the whole group laugh hysterically.
-Direct hits only, zero filler, zero generic jokes. 3-5 lines of brilliant comedic destruction.`;
+Read their messages carefully. Find REAL patterns — repeated words, habits, contradictions, recurring topics, typing quirks.
+Build the roast from what you actually find, not generic insults. Every line a specific point about THEM.
+3-6 sharp, savage lines escalating to a strong final hit.`;
 
       const promptMessages: AiChatMessage[] = [
         { role: "system", content: systemPrompt },

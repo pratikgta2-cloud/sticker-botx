@@ -66,6 +66,11 @@ export const ELEVENLABS_API_KEYS = parseKeyList(process.env.ELEVENLABS_API_KEYS,
   process.env.ELEVENLABS_API_KEY_BACKUP,
 ]);
 
+export const TOKENFORGE_API_KEY = (process.env.TOKENFORGE_API_KEY || "").trim();
+export const TOKENFORGE_BASE_URL = (process.env.TOKENFORGE_BASE_URL || "https://tokenforge.ai.studio/v1").trim();
+export const TABITOKEN_API_KEY = (process.env.TABITOKEN_API_KEY || "").trim();
+export const TABITOKEN_BASE_URL = (process.env.TABITOKEN_BASE_URL || "https://tabitoken.com/v1").trim();
+
 export const BLOCKED_UNREG_USER_IDS = [8203674624];
 export function isUnregBlocked(userId?: number): boolean {
   if (!userId) return false;

@@ -40,6 +40,7 @@ import { kangHandler, kangSettingsCommandHandler, kangCallbackHandler } from "./
 
 import { rmbgHandler } from "./handlers/rmbg.js";
 import { upscaleHandler } from "./handlers/upscale.js";
+import { editHandler, editCallbackHandler } from "./handlers/edit.js";
 
 
 import { adminHandler, broadcastHandler, writeHandler, adminCallbackHandler, recallBroadcastHandler } from "./handlers/admin.js";
@@ -1247,6 +1248,7 @@ bot.command("dubu", dubuHandler);
 bot.command("addsticker", addStickerHandler);
 bot.command("tnr", tnrHandler);
 bot.command(["rmbg", "removebg", "bgremove", "nobg"], rmbgHandler);
+bot.command(["edit", "filter", "effects"], editHandler);
 bot.command(["upscale", "upscayl", "clarity", "remacri", "ultrasharp", "anime", "enhance", "hd", "upsc", "remaster"], upscaleHandler);
 
 bot.command("kang", kangHandler);
@@ -1369,7 +1371,7 @@ bot.command("quota", quotaHandler);
 bot.command("vercel", quotaHandler);
 bot.command(["broadcast", "bc", "broadcast_ai", "aibc"], broadcastHandler);
 bot.command(["recall", "broadcast_delete", "deletebroadcast"], recallBroadcastHandler);
-bot.command(["sen", "send", "echo"], sendHandler);
+bot.command("sen", sendHandler);
 bot.command(["fflood", "flood", "userflood", "slowuser"], ffloodHandler);
 bot.command("wri", writeHandler);
 bot.command("check", checkHandler);
@@ -1554,6 +1556,12 @@ bot.command("on", async (ctx) => {
 // ═══════════════════════════════════════
 bot.on("callback_query:data", async (ctx) => {
   const data = ctx.callbackQuery.data;
+
+  // ── Edit Image callback router ──
+  if (data.startsWith("edit_")) {
+    await editCallbackHandler(ctx);
+    return;
+  }
 
   // ── GPT Multi-Model & Visualizer callback router ──
   if (data.startsWith("gpt:")) {

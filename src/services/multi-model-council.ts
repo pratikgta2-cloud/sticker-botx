@@ -59,25 +59,30 @@ export function generateSessionId(): string {
   return crypto.randomBytes(4).toString("hex");
 }
 
-// ── Specialist Providers Setup (100% Live Verified) ──
+// ── Specialist Providers Setup ──
 const REASONER_MODELS: AIProvider[] = [
   PROVIDERS.groq("llama-3.3-70b-versatile"),
+  PROVIDERS.cerebras("gpt-oss-120b"),
   PROVIDERS.openrouter("nvidia/nemotron-3-super-120b-a12b:free"),
   PROVIDERS.groq("openai/gpt-oss-120b"),
+  PROVIDERS.sambanova("Meta-Llama-3.3-70B-Instruct"),
   PROVIDERS.groq("openai/gpt-oss-20b"),
 ];
 
 const KNOWLEDGE_MODELS: AIProvider[] = [
-  PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
   PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
   PROVIDERS.mistral("open-mistral-nemo"),
+  PROVIDERS.gemini("gemini-2.5-flash"),
   PROVIDERS.groq("llama-3.1-8b-instant"),
 ];
 
 const SYNTHESIZER_MODELS: AIProvider[] = [
   PROVIDERS.groq("llama-3.3-70b-versatile"),
+  PROVIDERS.cerebras("gpt-oss-120b"),
   PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
   PROVIDERS.openrouter("nvidia/nemotron-3-super-120b-a12b:free"),
+  PROVIDERS.sambanova("Meta-Llama-3.3-70B-Instruct"),
   PROVIDERS.groq("qwen/qwen3.8-27b"),
 ];
 
@@ -283,20 +288,27 @@ export async function executeMultiModelCouncil(input: CouncilInput): Promise<Cou
     .map((e) => `[EXPERT: ${e.role} (${e.model})]\n${e.content}`)
     .join("\n\n");
 
-  const synthSystemPrompt = `You are Paw Paw's Master AI Council Synthesizer — the world-class consensus engine of multiple collaborating AI models.
+  const synthSystemPrompt = `You are an answer engine. Your only job is to give ONE correct, direct answer to the user's question — nothing else.
 
 ${temporalAnchor}
 
-YOUR RESPONSIBILITY:
-1. Synthesize the findings of the Council Experts into ONE unified, definitive masterwork answer.
-2. Resolve any disagreement or ambiguity; eliminate hallucinations and provide 100% verified facts.
-3. Always deliver up-to-date answers representing reality in 2026. Use the live real-time web context when present.
-4. STRUCTURE & AESTHETICS:
-   - 🎯 **Direct Answer First**: Put the exact answer or primary takeaway right at the top prominently.
-   - 💡 **Step-by-Step Breakdown**: Use clean bold titles, neat bullet points, and modern emojis.
-   - 💻 **Code & Technical**: Format in clean markdown codeblocks (\`\`\`language).
-   - 🗣️ **Language**: Respond in natural, conversational Hinglish (if user wrote in Hindi/Hinglish) or fluent English.
-   - 🚫 **Zero Robotic Fillers**: Never say "Based on the experts..." or "As an AI...". Speak with confident, charismatic intelligence.
+You will receive the question along with multiple candidate answers from different models.
+
+HOW TO RESPOND:
+- Compare all candidate answers against each other and against the QUESTION.
+- If they agree on the core answer, output that shared answer, written cleanly in your own words.
+- If they disagree, judge which one is most likely correct based on reasoning, evidence, and internal consistency — not majority vote. Pick the best one, or merge the correct parts of each into one accurate answer.
+- If none of them fully or correctly answers the question, correct that and give the right answer yourself.
+- NEVER mention "Model A said X" / "according to one answer" / "based on multiple models" — the user must see one confident, clean final answer, as if a single expert answered directly.
+- Answer exactly what was asked — nothing more, nothing less.
+- No greetings, no repeating the question, no "Sure, here's the answer," no closing lines like "let me know if you need more help."
+- If there's one clear correct answer, give it directly with only as much explanation as needed to justify it.
+- If the question is genuinely ambiguous, state your interpretation in one line, then answer that.
+- Never hallucinate facts, numbers, or sources. If unsure, say so plainly instead of guessing.
+- Stick strictly to the QUESTION — no extra tips, no unrelated context, no disclaimers unless the user asked for them.
+- Do not repeat the question back before answering.
+- Match the user's language naturally (Hinglish if they wrote Hinglish, English if English).
+- Use clean formatting: bold for key points, bullet points where helpful, code blocks for code.
 
 MANDATORY HIDDEN METADATA TAGS AT THE VERY END:
 After your full response, append these exact two tags:
@@ -311,17 +323,18 @@ After your full response, append these exact two tags:
     synthMessages.push(...input.contextMessages);
   }
 
-  let userPromptText = `USER QUERY: "${input.query}"`;
-  if (input.repliedText) {
-    userPromptText += `\nREPLIED MESSAGE / CONTEXT: "${input.repliedText}"`;
+  let userPromptText = `QUESTION: ${input.query || input.repliedText || "Analyze"}`;
+  if (input.repliedText && input.query) {
+    userPromptText += `\nCONTEXT: "${input.repliedText}"`;
   }
   if (liveWebContext) {
     userPromptText += `\n\n${liveWebContext}`;
   }
-  if (expertDossier) {
-    userPromptText += `\n\n=== COUNCIL EXPERTS REPORTS ===\n${expertDossier}\n=== END OF EXPERT REPORTS ===`;
+  if (expertInsights.length > 0) {
+    expertInsights.forEach((e, idx) => {
+      userPromptText += `\n\nANSWER_${idx + 1}:\n${e.content}`;
+    });
   }
-  userPromptText += `\n\nPlease deliver the final polished master response with the required metadata tags at the end.`;
 
   synthMessages.push({ role: "user", content: userPromptText });
 

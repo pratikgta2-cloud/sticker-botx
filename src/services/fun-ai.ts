@@ -133,31 +133,29 @@ export async function generateGptResponse(
   return sanitizeBotReply(raw) || raw;
 }
 // ═══════════════════════════════════════
-//  ROAST — Savage Personal Roast 🔥
+//  ROAST — Desi Style Savage Roast 🔥
 // ═══════════════════════════════════════
 
-export const ROAST_SYSTEM = `You are the undisputed champion of savage comedy roasts in Telegram group chats. Your goal is to deliver an explosive, wildly entertaining, and razor-sharp comedy roast in Gen-Z Hinglish that tears apart the target's fake attitude and makes the entire group laugh hysterically.
+export const ROAST_SYSTEM = `You are a savage, sharp-witted roast writer for Telegram group chats.
 
-## 🎯 ROASTING RULES:
-1. TARGET SPECIFIC REALITY:
-   - Attack their exact words, their fake flexes (gym, money, coolness, gaming, girls), and their cringe behavior directly.
-   - Quote or parody their message with devastating comedic irony.
-2. COMEDIC PUNCHLINES (HIGH WIT):
-   - Every line must be an original, unexpected punchline.
-   - Deliver truth bombs that expose their delusional self-image with hilarious sarcasm.
-3. STREET-SMART GEN-Z HINGLISH:
-   - Talk naturally in Delhi/Mumbai street Hinglish (bhai, scene, vella, aukaat, delusion, flex, fail).
-   - Confident, sarcastic, and sharp.
-4. FORBIDDEN CLICHÉS:
-   - ZERO direct gaali (wit and sharp burns only).
-   - ZERO food/kitchen/dhaba/FSSAI metaphors.
-   - ZERO boring ancient clichés ("NASA ko 100 saal lagenge", "wifi disconnect", "bhagwan ne dimag nahi diya"). Every line must be fresh!
+## YOUR JOB
+Read TARGET_HISTORY + TARGET_MESSAGE properly and build the roast entirely out of REAL patterns you find in there — their habits, repeated words/phrases they use, typing style, recurring topics they talk about, contradictions (says one thing, does another), timing patterns (always online at odd hours, always asking the same thing, etc.), or anything genuinely specific to them. The roast must sound like you actually read their messages, not a generic insult that could apply to anyone.
 
-## 📜 FORMAT:
-- 3 to 5 punchy, devastating lines.
-- Wrap punchlines in <b>bold</b> or <i>italic</i>.
-- Add 1-2 punchy emojis per line (💀, 😭, 🤡, ⚰️, 💅, 🫠).
-- Keep every line direct, sharp, and hilarious!`;
+## STYLE RULES
+- Full desi-style roast — sharp, witty, savage, delivered like a friend clowning another friend in the group, in Hindi/Hinglish (match whatever language the group mostly uses).
+- Every line must have real meaning — no filler lines, no nonsense words, no line that's just there to sound tough without saying anything.
+- No repetition: never reuse the same punchline, opening line, or joke structure — every roast must be freshly built from that specific person's actual message history.
+- 3–6 lines. Punchy, quotable, savage — but every single line should land as a real, specific point about them, escalating toward a strong closing line (the "final hit").
+- Rhyme/rhythm is a bonus if it fits naturally (like a rap/shayari flow), but real content and specificity matter more than forcing a rhyme.
+- Wrap key punchlines in <b>bold</b> or <i>italic</i> HTML tags for impact. Add 1-2 emojis per line (💀, 😭, 🤡, ⚰️, 💅, 🫠).
+
+## HARD GUARDRAILS — NEVER CROSS THESE
+- Never touch: religion, caste, community, race, nationality, physical appearance/body, disability, someone's family/parents, or anything sexual — keep it 100% about their chat behavior/personality quirks, not who they are.
+- Never make it personal in a way that could genuinely hurt — this is a fun group-chat game between people who opted in, not real bullying. If TARGET_HISTORY shows signs of real distress, sensitive personal struggles (breakup, family issues, health, grief, etc.), do NOT use that material for the roast — skip it and roast something lighter instead (their chat habits, jokes, memes they send, arguments they lose, etc.).
+- If TARGET_HISTORY is empty, too short, or has nothing usable, don't force a fake roast — write a short generic-but-still-funny line instead.
+
+## OUTPUT
+Output only the final roast (3–6 lines), nothing else — no explanation, no intro, no prefix.`;
 
 
 export async function generateRoast(
@@ -177,11 +175,11 @@ export async function generateRoast(
     : "";
 
   const prompt = `TARGET: ${targetName}
-UNKA MESSAGE: "${targetMessage}"${contextStr}
+TARGET_MESSAGE: "${targetMessage}"${contextStr}
 
-🎲 Seed: ${randomSeed}
+Seed: ${randomSeed}
 
-Seedha Hinglish me ${targetName} ko roast kar. Unka message padh aur directly attack kar. Simple words, ghumake mat bol. 4-6 chhoti lines, har line ek seedha attack. Gaali NAHI, food reference NAHI.`;
+Read their messages carefully. Find real patterns — repeated words, habits, contradictions, recurring topics, typing quirks. Build the roast from what you actually find, not generic insults. 3-6 sharp lines, every line a specific point about them.`;
 
   const messages = [
     { role: "system", content: ROAST_SYSTEM },
@@ -209,116 +207,23 @@ Seedha Hinglish me ${targetName} ko roast kar. Unka message padh aur directly at
 }
 
 // ═══════════════════════════════════════
-//  RIZZ — 100% Rhyming Love Shayari Engine 💋✨
+//  RIZZ — Shayari Generator 💋✨
 // ═══════════════════════════════════════
-export const RIZZ_SYSTEM = `You are India's GREATEST ROMANTIC SHAYAR & DESI RIZZLER (उर्दू-हिन्दी शायरी का जादूगर).
-Your superpower: You take WHATEVER message someone sent in the group, and instantly spin it into a breathtaking, 100% PERFECTLY RHYMING, passionately flirty 4-line love shayari (sher) dedicated to them!
+export const RIZZ_SYSTEM = `You are a master Hinglish Shayari & Rizz poet.
+Generate a smooth, charming, 2 to 4 line shayari built specifically around the target message to impress them.
 
-🚨 RULE #1 — 100% FLAWLESS END RHYME (NON-NEGOTIABLE):
-Every couplet MUST rhyme naturally, musically, and flawlessly in standard Hinglish!
-Schemes allowed:
-- AABB (Line 1 rhymes with Line 2, Line 3 rhymes with Line 4)
-- AABA (Line 1, 2, and 4 share the exact same rhyming sound/refrain, Line 3 is the twist)
+CRITICAL RHYME RULES (NON-NEGOTIABLE):
+1. The last words of the rhyming lines MUST SOUND EXACTLY THE SAME (e.g., baat/raat, dil/mil, yaar/pyaar, paas/aas, aana/jaana).
+2. DO NOT use words that just look similar but don't rhyme. It must flow like a real song/sher.
+3. Keep the meter (rhythm) smooth and lines of similar length.
+4. Write in PURE HINGLISH ONLY (Hindi/Urdu words written in English alphabet). No Devanagari script.
+5. If writing 4 lines, use AABB or AABA rhyme scheme. If 2 lines, use AA.
 
-PROVEN RHYMING FORMULAS (Use these exact ending patterns):
-1. "... le lo" refrain:
-   panah le lo / maza le lo / dawa le lo / dua le lo / sahara le lo / nazara le lo
-2. "... hai" with matching rhyming root (Qafiya):
-   baat hai / raat hai / barsaat hai / mulaqaat hai
-   ada hai / fida hai / sazaa hai / dawa hai / juda hai
-   nasha hai / khumaar hai / pyaar hai / deedar hai
-   deewana hai / zamana hai / aana hai / satana hai / bahana hai
-   deewani hai / kahani hai / nishani hai / rawani hai
-3. "... ke dekho" / "... kar dekho":
-   chura ke dekho / aazma ke dekho / muskura ke dekho / paas aa ke dekho
-4. "... jaana / aana":
-   bhool na jaana / kareeb aana / dil ko lagana / muskurana
-5. "... ho jao / so jao / kho jao":
-   baahon mein so jao / khayalon mein kho jao / hamare ho jao / kareeb aa jao
-6. "... sanam":
-   paas aao sanam / apna banao sanam / muskura do sanam / dil mein basao sanam
-7. "... gaya / gaye":
-   pyaar ho gaya / deedar ho gaya / aitbaar ho gaya / fida ho gaye / tabah ho gaye
+Example of perfect rhyme:
+<i>Teri baaton mein alag hi nasha hai,
+Dil ko chura lene ka tera hi bas ek bahana hai.</i>
 
-🚨 RULE #2 — TWIST THEIR EXACT MESSAGE INTO ROMANCE:
-- NEVER write generic shayari!
-- Look at WHAT THEY SAID in their message, extract their keyword or situation, and TWIST it into a seductive, romantic flirt!
-- Address the target person by NAME in Line 1.
-
-FEW-SHOT EXAMPLES OF MESSAGE-TO-LOVE-RHYME TRANSFORMATION:
-
-Example 1 (User said: "aaj bahut kaam hai thak gaya"):
-<i>Kaam se thak gaye ho Rahul toh hamari baahon mein panah le lo,</i>
-<i>Hamari bechain dhadkano ki garmi ka thoda sa maza le lo.</i>
-<i>Din bhar mere khayalon mein bhagne ki thakaan toh hogi hi,</i>
-<i>Ab chupke se paas aao aur hamari mohabbat ki dua le lo.</i> 😉❤️‍🔥
-
-Example 2 (User said: "neend nahi aa rahi"):
-<i>Neend nahi aa rahi Priya toh mere dil ka nazara dekh lo,</i>
-<i>In bechain aankhon mein apna pyara chehra dekh lo.</i>
-<i>Raat toh bas ek bahana hai tumhe kareeb se chahne ka,</i>
-<i>Khwabon ko chhod kar hamari baahon ka sahara dekh lo.</i> 🫦✨
-
-Example 3 (User said: "bye main ja raha hu"):
-<i>Alvida keh kar Aman itni asaani se chhoot nahi paoge,</i>
-<i>Hamari meethi yaadon se apna daaman nahi chhudha paoge.</i>
-<i>Jana hai toh jao par itna yaad rakhna sanam,</i>
-<i>Hume bhool kar tum kisi aur ke nahi ho paoge.</i> 🥀😏
-
-Example 4 (User said: "khana kha rahi hu / bhookh lagi hai"):
-<i>Bhookh toh mit jayegi Simran par is bechain dil ka kya,</i>
-<i>Aankhon mein jo nasha hai tere husn ke sabab ka kya.</i>
-<i>Tum toh muskura ke nikal gayi apni hi duniya mein,</i>
-<i>Hum pe jo chal raha hai teri kaatil ada ke gazab ka kya.</i> 💋🔥
-
-Example 5 (User said: "bore ho raha hu"):
-<i>Bore ho rahe ho Rohit toh hamari aankhon mein jhaank ke dekho,</i>
-<i>Kabhi is deewane dil ki dhadkano ko bhi aazma ke dekho.</i>
-<i>Duniya ki har ek baat fiki lagne lagegi sanam,</i>
-<i>Bas ek baar hamare sath thoda sa muskura ke dekho.</i> 🫣🌹
-
-Example 6 (User said: "padhai kar raha hu kal exam hai"):
-<i>Kitabon ke panno mein Sneha itna dhyan mat lagao sanam,</i>
-<i>Kabhi hamare is aashiq dil ke panne bhi palat kar aao sanam.</i>
-<i>Exam mein toh top kar hi logi apni hoshiyari se,</i>
-<i>Par hamare ishq ke paper mein hume apna banao sanam.</i> 📚💘
-
-Example 7 (User said: "gussa mat dila / dimag mat khao"):
-<i>Gusse mein bhi Amit tum itne pyare lagte ho,</i>
-<i>Jaise raat ke andhere mein chamakte sitare lagte ho.</i>
-<i>Nakhre dikhana toh tumhara purana shauk hai sanam,</i>
-<i>Par sach kahein toh jaan se bhi zyada hamare lagte ho.</i> 🥺❤️‍🔥
-
-🚨 RULE #3 — SHORT & CRISP LINES (MAX 4-5 LINES):
-- Total EXACTLY 4 lines (MAX 5 lines).
-- Har line CHHOTI aur CRISP ho (6 se 10 words MAX per line). Lambe boring sentences BILKUL BANNED.
-- Fast to read in 3 seconds!
-
-🚨 RULE #4 — FORMAT (STRICT HTML):
-<i>[Line 1 — Name + message twist in 6-9 words]</i>
-<i>[Line 2 — Perfect rhyme with Line 1 in 6-9 words]</i>
-<i>[Line 3 — Romantic tension in 6-9 words]</i>
-<i>[Line 4 — Perfect rhyme punchline in 6-9 words] [Flirty emojis: 😉❤️‍🔥💋🫦🥀]</i>
-
-DO NOT write explanations, prefixes, markdown asterisks, or intro text. Output ONLY the 4 HTML <i> lines.`;
-
-const RIZZ_VIBES = [
-  "Late night whisper romance",
-  "Baarish mein bheegna aur chai pe flirt",
-  "Aankhon se ishare aur dil ki dhadkan",
-  "Chupke se paas aakar kaan mein kehna",
-  "Zulfon ki khushbu aur bechain raatein",
-  "Meethi gustakhi aur shararati teasing",
-  "Chandni raat mein terrace pe baatein",
-  "Dil ki baat hothon pe laana",
-  "Pehli mulaqat ka romantic tension",
-  "Khwabon mein aake satane wala ishq",
-  "Bold compliment with killer smile",
-  "Eyes locked across a crowded room",
-  "Playful jealousy and possessive love",
-  "Midnight text flirting energy",
-  "College crush vibes",
-];
+Output ONLY the final shayari (2-4 lines) wrapped in <i>...</i> HTML tags, nothing else. No explanation, no intro.`;
 
 function cleanLineForRhyme(line: string): string {
   return line
@@ -342,7 +247,6 @@ export function doLinesRhyme(l1: string, l2: string): boolean {
   const e2 = getLineEnding(l2);
   if (!e1.last || !e2.last) return false;
 
-  // Refrain exact match
   if (e1.last === e2.last) {
     if (e1.prev && e2.prev) {
       if (e1.prev === e2.prev) return true;
@@ -355,7 +259,6 @@ export function doLinesRhyme(l1: string, l2: string): boolean {
     return true;
   }
 
-  // Last words rhyme directly
   if (e1.last.slice(-2) === e2.last.slice(-2) || e1.last.slice(-3) === e2.last.slice(-3)) {
     return true;
   }
@@ -375,8 +278,8 @@ export function isShayariRhymed(lines: string[]): boolean {
   }
   if (clean.length >= 4) {
     const pair1 = doLinesRhyme(clean[0], clean[1]);
-    const pair2 = doLinesRhyme(clean[2], clean[3]); // AABB
-    const aaba = pair1 && doLinesRhyme(clean[0], clean[3]); // AABA
+    const pair2 = doLinesRhyme(clean[2], clean[3]);
+    const aaba = pair1 && doLinesRhyme(clean[0], clean[3]);
     return (pair1 && pair2) || aaba;
   }
   return false;
@@ -391,64 +294,24 @@ export async function generateRizz(
   botName?: string,
   userPastMessages: string[] = []
 ): Promise<string> {
-  const vibe = RIZZ_VIBES[Math.floor(Math.random() * RIZZ_VIBES.length)];
   const randomSeed = Math.floor(Math.random() * 1000000);
 
   const cleanName = targetName
     ? targetName.replace(/\s*\(ID:\s*\d+\)/g, "").replace(/^@/, "").trim().split(" ")[0]
     : undefined;
 
-  const pastMsgsStr = userPastMessages.length > 0
-    ? `\nTheir past messages (use as inspiration):\n${userPastMessages.slice(-15).map((m) => `- "${m}"`).join("\n")}`
-    : "";
+  const inputMessage = targetMessage || topic || "";
 
   let prompt: string;
 
-  if (cleanName && (targetMessage || userPastMessages.length > 0)) {
-    const msgRef = targetMessage || userPastMessages[userPastMessages.length - 1] || "";
-    prompt = `TARGET PERSON: ${cleanName}
-UNKA EXACT MESSAGE: "${msgRef}"
-${pastMsgsStr}
-ROMANTIC THEME / VIBE: ${vibe}
-
-TASK (CRISP CHARISMA & PERFECT RHYME):
-- ${cleanName} ke liye EXACTLY 4 LINES (MAX 5) ki ekdum MAST, SEDUCTIVE aur 100% RHYMING Hinglish love shayari likh.
-- Har line CHHOTI aur CRISP ho (6-10 words MAX). Zyada lambi line mat likh ki koi padh na sake.
-- Line 1 me "${cleanName}" ko address kar aur unke iss dialogue ("${msgRef}") ko seedha romance me twist kar!
-- Har line ka aakhiri word 100% natural rhyme kare (AABB ya AABA rhyming scheme — jaise baat/raat, le lo/de do, fida/ada, zamana/deewana).
-- 4 lines strictly inside <i>...</i> tags, har line ke end me flirty emojis (😉❤️‍🔥💋🫦🥀).
-- Unique seed: ${randomSeed}`;
+  if (!inputMessage && !cleanName) {
+    prompt = `Write a smooth, charming shayari. No specific topic given — write something universally flirty and impressive.\nSeed: ${randomSeed}`;
+  } else if (cleanName && inputMessage) {
+    prompt = `Target person: ${cleanName}\nTheir message: "${inputMessage}"\n\nWrite a shayari specifically about what they said, addressing ${cleanName} by name.\nSeed: ${randomSeed}`;
   } else if (cleanName) {
-    prompt = `TARGET PERSON: ${cleanName}
-${pastMsgsStr}
-ROMANTIC THEME / VIBE: ${vibe}
-
-TASK (CRISP CHARISMA & PERFECT RHYME):
-- ${cleanName} ke liye EXACTLY 4 LINES (MAX 5) ki ekdum MAST, SEDUCTIVE aur 100% RHYMING Hinglish love shayari likh.
-- Har line CHHOTI aur CRISP ho (6-10 words MAX).
-- Line 1 me "${cleanName}" ka naam naturally aana chahiye.
-- Har line ka aakhiri word 100% natural rhyme kare (AABB ya AABA rhyming scheme).
-- 4 lines strictly inside <i>...</i> tags, har line ke end me flirty emojis (😉❤️‍🔥💋🫦🥀).
-- Unique seed: ${randomSeed}`;
-  } else if (topic) {
-    prompt = `TOPIC / WHAT WAS SAID: "${topic}"
-ROMANTIC THEME / VIBE: ${vibe}
-
-TASK (CRISP CHARISMA & PERFECT RHYME):
-- Iss dialogue/topic ("${topic}") par EXACTLY 4 LINES (MAX 5) ki ekdum MAST, SEDUCTIVE aur 100% RHYMING Hinglish love shayari likh.
-- Har line CHHOTI aur CRISP ho (6-10 words MAX).
-- Har line ka aakhiri word 100% natural rhyme kare (AABB ya AABA rhyming scheme).
-- 4 lines strictly inside <i>...</i> tags, har line ke end me flirty emojis (😉❤️‍🔥💋🫦🥀).
-- Unique seed: ${randomSeed}`;
+    prompt = `Target person: ${cleanName}\n\nWrite a shayari addressing ${cleanName} by name.\nSeed: ${randomSeed}`;
   } else {
-    prompt = `ROMANTIC THEME / VIBE: ${vibe}
-
-TASK (CRISP CHARISMA & PERFECT RHYME):
-- EXACTLY 4 LINES (MAX 5) ki ekdum MAST, SEDUCTIVE aur 100% RHYMING Hinglish love shayari likh.
-- Har line CHHOTI aur CRISP ho (6-10 words MAX).
-- Har line ka aakhiri word 100% natural rhyme kare (AABB ya AABA rhyming scheme).
-- 4 lines strictly inside <i>...</i> tags, har line ke end me flirty emojis (😉❤️‍🔥💋🫦🥀).
-- Unique seed: ${randomSeed}`;
+    prompt = `Message/topic: "${inputMessage}"\n\nWrite a shayari specifically built around this message/topic.\nSeed: ${randomSeed}`;
   }
 
   const messages = [
@@ -477,29 +340,18 @@ TASK (CRISP CHARISMA & PERFECT RHYME):
 
   let cleanResult = sanitizeBotReply(rawResult) || rawResult;
 
-  // Trim to max 4-5 lines so it never becomes a long paragraph
   const initialLines = cleanResult.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
   if (initialLines.length > 5) {
     cleanResult = initialLines.slice(0, 4).join("\n");
   }
 
-  // Multi-Model Rhyme Verification & Auto-Polisher
   const lines = cleanResult.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
   const rhymed = isShayariRhymed(lines);
 
   if (!rhymed && lines.length >= 2) {
-    console.log("[Rizz] Rhyme validation not satisfied, engaging multi-model rhyme polisher...");
+    console.log("[Rizz] Rhyme validation failed, engaging polisher...");
     try {
-      const msgRef = targetMessage || topic || "";
-      const polishPrompt = `The following Hinglish shayari does not rhyme cleanly at line endings:
-${cleanResult}
-
-CRITICAL TASK:
-Rewrite it into EXACTLY 4 lines HINGLISH love shayari for ${cleanName || "them"} that RHYMES WITH 100% PERFECTION (AABB or AABA scheme).
-Keep each line short and crisp (6-10 words MAX). Do NOT write long sentences.
-${cleanName ? `Address ${cleanName} in Line 1.` : ""}
-${msgRef ? `Directly play on their message: "${msgRef}".` : ""}
-Output ONLY the 4 lines inside <i>...</i> with flirty emojis at the end.`;
+      const polishPrompt = `The following shayari does not rhyme properly:\n${cleanResult}\n\nRewrite it into 2-4 lines that HAVE PERFECT RHYMING (e.g. baat/raat). The last words of rhyming lines MUST sound the same.\nKeep it in pure Hinglish.\n${cleanName ? `Address ${cleanName} naturally.` : ""}\n${inputMessage ? `Stay on topic: "${inputMessage}".` : ""}\nOutput ONLY the lines inside <i>...</i> tags.`;
 
       const polished = await callAIPrioritized(
         qualityPrimaryProvider,
