@@ -139,87 +139,14 @@ export function extractCleanPhoneNumber(input: string): string | null {
 }
 
 /**
- * Call HiTek / ICMR gateway API and clean the response
+ * Call ICMR Engine and clean the response
  */
 export async function fetchNumberDetails(phone: string): Promise<LookupApiResponse> {
-  const cleanNum = extractCleanPhoneNumber(phone);
-  if (!cleanNum) {
-    return { success: false, error: "Invalid 10-digit phone number" };
-  }
-
-  // If number is blocked in backend, return no records found immediately
-  if (isTargetProtected(cleanNum)) {
-    return {
-      success: true,
-      count: 0,
-      total: 0,
-      query: cleanNum,
-      number: cleanNum,
-      results: []
-    };
-  }
-
-  const apiUrl = `https://gateway-two-zeta.vercel.app/icmrhitek?num=${cleanNum}`;
-
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 18000);
-
-  try {
-    const res = await fetch(apiUrl, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        "Accept": "application/json"
-      },
-      signal: controller.signal
-    });
-
-    clearTimeout(timeoutId);
-
-    if (!res.ok) {
-      return { success: false, error: `Gateway returned status ${res.status}` };
-    }
-
-    const data = await res.json() as any;
-
-    // Remove third-party promotional credits completely
-    delete data._powered_by;
-
-    const results: LookupRecord[] = (data.results || []).map((r: any) => {
-      // Remove any internal promotional attributes if present in individual records
-      delete r._powered_by;
-      return {
-        name: r.name ? String(r.name).trim() : null,
-        fathersName: r.fathersName ? String(r.fathersName).trim() : null,
-        phoneNumber: r.phoneNumber ? String(r.phoneNumber).trim() : cleanNum,
-        otherNumber: r.otherNumber ? String(r.otherNumber).trim() : null,
-        connected_numbers: Array.isArray(r.connected_numbers) ? r.connected_numbers : null,
-        aadharNumber: r.aadharNumber ? String(r.aadharNumber).trim() : null,
-        address: r.address ? String(r.address).trim() : null,
-        town: r.town ? String(r.town).trim() : null,
-        district: r.district ? String(r.district).trim() : null,
-        state: r.state ? String(r.state).trim() : null,
-        pincode: r.pincode ? String(r.pincode).trim() : null,
-        source: r.source ? String(r.source).trim() : null,
-      };
-    });
-
-    return {
-      success: true,
-      count: results.length,
-      total: data.total || results.length,
-      query: cleanNum,
-      number: cleanNum,
-      results
-    };
-  } catch (err: any) {
-    clearTimeout(timeoutId);
-    console.error("[NumLookup] API error:", err?.message || err);
-    return { success: false, error: err?.name === "AbortError" ? "API request timed out" : (err?.message || "Failed to fetch details") };
-  }
+  return fetchNumberDetailsV2(phone);
 }
 
 /**
- * Call ICMR Engine (HuggingFace Spaces - Kzr0xx / ICMR & HITEK) with fast fallback for /num2
+ * Call ICMR Engine (HuggingFace Spaces - Kzr0xx / ICMR & HITEK)
  */
 export async function fetchNumberDetailsV2(phone: string): Promise<LookupApiResponse> {
   const cleanNum = extractCleanPhoneNumber(phone);
@@ -239,10 +166,10 @@ export async function fetchNumberDetailsV2(phone: string): Promise<LookupApiResp
     };
   }
 
-  // 1. Try Direct HF Space (Kzr0xx ICMR-Data2) with 6s timeout
+  // 1. Direct HF Space (Kzr0xx ICMR-Data2) with 10s timeout
   const hfUrl = `https://kzropx-icmr-data2.hf.space/search?mobile=${cleanNum}`;
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 6000);
+  const timeoutId = setTimeout(() => controller.abort(), 10000);
 
   try {
     const res = await fetch(hfUrl, {
@@ -295,13 +222,20 @@ export async function fetchNumberDetailsV2(phone: string): Promise<LookupApiResp
         };
       }
     }
-  } catch (err) {
+  } catch (err: any) {
     clearTimeout(timeoutId);
-    // If HF Space is sleeping/slow, gracefully fallback to high-speed cluster
+    console.error("[NumLookup] HF Space API error:", err?.message || err);
   }
 
-  // 2. High-speed cluster fallback (ensures instant response & zero timeouts)
-  return fetchNumberDetails(cleanNum);
+  return {
+    success: false,
+    count: 0,
+    total: 0,
+    query: cleanNum,
+    number: cleanNum,
+    results: [],
+    error: "Service temporarily busy or no records found"
+  };
 }
 
 /**

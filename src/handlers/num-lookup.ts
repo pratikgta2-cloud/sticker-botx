@@ -31,7 +31,7 @@ function cleanupExpiredPending() {
   }
 }
 
-export const NUM_LOOKUP_DISABLED = true;
+export const NUM_LOOKUP_DISABLED = false;
 
 /**
  * Main /num and /num2 command handler
