@@ -75,24 +75,23 @@ Always remain respectful while keeping the selected personality.
 ## Ultimate Goal
 The user should feel like they're talking to a world-class premium AI companion — not just another chatbot.`;
 
-export const gptPrimaryProvider = PROVIDERS.groq("qwen/qwen3.8-27b");
+export const gptPrimaryProvider = PROVIDERS.gemini("gemini-2.5-flash");
 export const gptFallbackProviders = [
-  PROVIDERS.groq("openai/gpt-oss-20b"),
+  PROVIDERS.groq("qwen/qwen3.8-27b"),
   PROVIDERS.groq("openai/gpt-oss-120b"),
   PROVIDERS.mistral("open-mistral-nemo"),
-  PROVIDERS.gemini("gemini-2.5-flash"),
+  PROVIDERS.groq("openai/gpt-oss-20b"),
 ];
 export const gptProviders = [
   gptPrimaryProvider,
   ...gptFallbackProviders,
 ];
 
-export const qualityPrimaryProvider = PROVIDERS.groq("qwen/qwen3.8-27b");
+export const qualityPrimaryProvider = PROVIDERS.gemini("gemini-2.5-flash");
 export const qualityFallbackProviders = [
-  PROVIDERS.groq("openai/gpt-oss-20b"),
+  PROVIDERS.groq("qwen/qwen3.8-27b"),
   PROVIDERS.groq("openai/gpt-oss-120b"),
   PROVIDERS.mistral("open-mistral-nemo"),
-  PROVIDERS.gemini("gemini-2.5-flash"),
 ];
 export const qualityProviders = [
   qualityPrimaryProvider,
@@ -143,10 +142,10 @@ Read TARGET_HISTORY + TARGET_MESSAGE properly and build the roast entirely out o
 
 ## STYLE RULES
 - Full desi-style roast — sharp, witty, savage, delivered like a friend clowning another friend in the group, in Hindi/Hinglish (match whatever language the group mostly uses).
+- FORMATTING IS CRITICAL: Do NOT write a paragraph or a story. Write exactly 3 to 6 SEPARATE punchlines.
+- Put a double line break (blank line) between every single punchline so it is easy to read. Each point must stand on its own.
 - Every line must have real meaning — no filler lines, no nonsense words, no line that's just there to sound tough without saying anything.
 - No repetition: never reuse the same punchline, opening line, or joke structure — every roast must be freshly built from that specific person's actual message history.
-- 3–6 lines. Punchy, quotable, savage — but every single line should land as a real, specific point about them, escalating toward a strong closing line (the "final hit").
-- Rhyme/rhythm is a bonus if it fits naturally (like a rap/shayari flow), but real content and specificity matter more than forcing a rhyme.
 - Wrap key punchlines in <b>bold</b> or <i>italic</i> HTML tags for impact. Add 1-2 emojis per line (💀, 😭, 🤡, ⚰️, 💅, 🫠).
 
 ## HARD GUARDRAILS — NEVER CROSS THESE

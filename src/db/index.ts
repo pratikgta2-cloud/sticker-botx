@@ -181,6 +181,18 @@ export async function ensureColumns() {
       await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS lang TEXT DEFAULT 'hi'`.catch(() => { });
       await db`ALTER TABLE group_settings ADD COLUMN IF NOT EXISTS genre_mode BOOLEAN DEFAULT FALSE`.catch(() => { });
       await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS lang TEXT DEFAULT 'hi'`.catch(() => { });
+      await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_name TEXT`.catch(() => { });
+      await db`
+        CREATE TABLE IF NOT EXISTS user_name_history (
+          id BIGSERIAL PRIMARY KEY,
+          telegram_id BIGINT NOT NULL,
+          first_name TEXT,
+          last_name TEXT,
+          username TEXT,
+          changed_at TIMESTAMPTZ DEFAULT now()
+        )
+      `.catch(() => { });
+      await db`CREATE INDEX IF NOT EXISTS idx_user_name_history_user_date ON user_name_history(telegram_id, changed_at DESC)`.catch(() => { });
 
       await db`
         CREATE TABLE IF NOT EXISTS tag_opt_outs (
@@ -272,12 +284,25 @@ export async function runFullMigrations(db: any = sql) {
       telegram_id BIGINT UNIQUE NOT NULL,
       username TEXT,
       first_name TEXT,
+      last_name TEXT,
       is_active BOOLEAN DEFAULT TRUE,
       last_image_url TEXT,
       last_enhanced_prompt TEXT,
       created_at TIMESTAMPTZ DEFAULT now()
     )
   `;
+
+  await db`
+    CREATE TABLE IF NOT EXISTS user_name_history (
+      id BIGSERIAL PRIMARY KEY,
+      telegram_id BIGINT NOT NULL,
+      first_name TEXT,
+      last_name TEXT,
+      username TEXT,
+      changed_at TIMESTAMPTZ DEFAULT now()
+    )
+  `;
+  await db`CREATE INDEX IF NOT EXISTS idx_user_name_history_user_date ON user_name_history(telegram_id, changed_at DESC)`.catch(() => { });
 
   await db`
     CREATE TABLE IF NOT EXISTS generations (
@@ -332,6 +357,7 @@ export async function runFullMigrations(db: any = sql) {
   await db`ALTER TABLE afk_status ADD COLUMN IF NOT EXISTS media_file_id TEXT`.catch(() => {});
   await db`ALTER TABLE afk_status ADD COLUMN IF NOT EXISTS media_type TEXT`.catch(() => {});
   await db`ALTER TABLE afk_status ADD COLUMN IF NOT EXISTS username TEXT`.catch(() => {});
+  await db`ALTER TABLE afk_status ADD COLUMN IF NOT EXISTS first_name TEXT`.catch(() => {});
 
   await db`
     CREATE TABLE IF NOT EXISTS bot_state (
@@ -881,8 +907,9 @@ const userSeenCache = new Map<number, { key: string; ts: number }>();
 const userCache = new Map<number, { user: any; ts: number }>();
 const USER_CACHE_TTL = 300_000; // 5 mins
 
-export async function upsertUser(telegramId: number, username?: string, firstName?: string) {
-  const cacheKey = `${username || ""}:${firstName || ""}`;
+export async function upsertUser(telegramId: number, username?: string, firstName?: string, lastName?: string) {
+  const cleanUsername = username ? username.replace(/^@/, "") : undefined;
+  const cacheKey = `${cleanUsername || ""}:${firstName || ""}:${lastName || ""}`;
   const seen = userSeenCache.get(telegramId);
   if (seen && seen.key === cacheKey && Date.now() - seen.ts < USER_CACHE_TTL) {
     return userCache.get(telegramId)?.user || null;
@@ -890,11 +917,12 @@ export async function upsertUser(telegramId: number, username?: string, firstNam
 
   const user = await writeAll(async (db) => {
     const [u] = await db`
-      INSERT INTO users (telegram_id, username, first_name)
-      VALUES (${telegramId}, ${username ?? null}, ${firstName ?? null})
+      INSERT INTO users (telegram_id, username, first_name, last_name)
+      VALUES (${telegramId}, ${cleanUsername ?? null}, ${firstName ?? null}, ${lastName ?? null})
       ON CONFLICT (telegram_id) DO UPDATE SET
-        username = COALESCE(${username ?? null}, users.username),
-        first_name = COALESCE(${firstName ?? null}, users.first_name)
+        username = COALESCE(${cleanUsername ?? null}, users.username),
+        first_name = COALESCE(${firstName ?? null}, users.first_name),
+        last_name = COALESCE(${lastName ?? null}, users.last_name)
       RETURNING *
     `;
     return u;
@@ -902,7 +930,82 @@ export async function upsertUser(telegramId: number, username?: string, firstNam
 
   userSeenCache.set(telegramId, { key: cacheKey, ts: Date.now() });
   if (user) userCache.set(telegramId, { user, ts: Date.now() });
+
+  // Record name change to history
+  await recordNameHistoryIfChanged(telegramId, firstName, lastName, cleanUsername).catch(() => {});
+
   return user;
+}
+
+export interface UserNameHistoryEntry {
+  id: number;
+  telegram_id: number;
+  first_name: string | null;
+  last_name: string | null;
+  username: string | null;
+  changed_at: Date;
+}
+
+export async function recordNameHistoryIfChanged(
+  telegramId: number,
+  firstName?: string,
+  lastName?: string,
+  username?: string
+) {
+  try {
+    const currentFirst = firstName || null;
+    const currentLast = lastName || null;
+    const currentUsername = username ? username.replace(/^@/, "") : null;
+
+    let latest: UserNameHistoryEntry | null = null;
+    for (const db of getAllReadDbs()) {
+      try {
+        const [row] = await db`
+          SELECT id, telegram_id, first_name, last_name, username, changed_at
+          FROM user_name_history
+          WHERE telegram_id = ${telegramId}
+          ORDER BY id DESC
+          LIMIT 1
+        `;
+        if (row) {
+          latest = row as unknown as UserNameHistoryEntry;
+          break;
+        }
+      } catch { }
+    }
+
+    if (
+      !latest ||
+      latest.first_name !== currentFirst ||
+      latest.last_name !== currentLast ||
+      latest.username !== currentUsername
+    ) {
+      await writeAll(async (db) => {
+        await db`
+          INSERT INTO user_name_history (telegram_id, first_name, last_name, username)
+          VALUES (${telegramId}, ${currentFirst}, ${currentLast}, ${currentUsername})
+        `;
+        return true;
+      });
+    }
+  } catch (err) {
+    console.error("[SangMata] Failed to record name history:", err);
+  }
+}
+
+export async function getUserNameHistory(telegramId: number): Promise<UserNameHistoryEntry[]> {
+  for (const db of getAllReadDbs()) {
+    try {
+      const rows = await db`
+        SELECT id, telegram_id, first_name, last_name, username, changed_at
+        FROM user_name_history
+        WHERE telegram_id = ${telegramId}
+        ORDER BY id ASC
+      `;
+      if (rows && rows.length > 0) return rows as unknown as UserNameHistoryEntry[];
+    } catch { }
+  }
+  return [];
 }
 
 export async function getUser(telegramId: number) {
@@ -914,7 +1017,7 @@ export async function getUser(telegramId: number) {
   for (const db of getAllReadDbs()) {
     try {
       const [user] = await db`
-        SELECT id, telegram_id, username, first_name, is_active, last_image_url, last_enhanced_prompt, created_at 
+        SELECT id, telegram_id, username, first_name, last_name, is_active, last_image_url, last_enhanced_prompt, created_at 
         FROM users 
         WHERE telegram_id = ${telegramId}
       `;
@@ -932,7 +1035,7 @@ export async function getUserByUsername(username: string) {
   for (const db of getAllReadDbs()) {
     try {
       const [user] = await db`
-        SELECT id, telegram_id, username, first_name, is_active, last_image_url, last_enhanced_prompt, created_at 
+        SELECT id, telegram_id, username, first_name, last_name, is_active, last_image_url, last_enhanced_prompt, created_at 
         FROM users 
         WHERE LOWER(username) = ${cleaned} 
         LIMIT 1
@@ -1412,18 +1515,20 @@ export async function setAfk(
   reason: string,
   mediaFileId?: string | null,
   mediaType?: string | null,
-  username?: string | null
+  username?: string | null,
+  firstName?: string | null
 ) {
   invalidateAfkCache();
   await sql`
-    INSERT INTO afk_status (telegram_id, reason, set_at, media_file_id, media_type, username)
-    VALUES (${telegramId}, ${reason}, now(), ${mediaFileId || null}, ${mediaType || null}, ${username || null})
+    INSERT INTO afk_status (telegram_id, reason, set_at, media_file_id, media_type, username, first_name)
+    VALUES (${telegramId}, ${reason}, now(), ${mediaFileId || null}, ${mediaType || null}, ${username || null}, ${firstName || null})
     ON CONFLICT (telegram_id) DO UPDATE SET
       reason = ${reason},
       set_at = now(),
       media_file_id = ${mediaFileId || null},
       media_type = ${mediaType || null},
-      username = ${username || null}
+      username = ${username || null},
+      first_name = ${firstName || null}
   `;
 }
 
@@ -1461,7 +1566,7 @@ export async function getAllAfk(): Promise<AfkRecord[]> {
   const rows = await sql`
     SELECT a.telegram_id, a.reason, a.set_at, a.media_file_id, a.media_type,
            COALESCE(a.username, u.username) AS username,
-           u.first_name AS first_name
+           COALESCE(a.first_name, u.first_name) AS first_name
     FROM afk_status a
     LEFT JOIN users u ON u.telegram_id = a.telegram_id
   `;
@@ -1470,20 +1575,26 @@ export async function getAllAfk(): Promise<AfkRecord[]> {
   return list;
 }
 
-let botStateCache: { value: boolean; timestamp: number } = { value: true, timestamp: Date.now() };
+let botStateCache: { value: boolean; timestamp: number } | null = null;
 
 export async function getBotState(): Promise<boolean> {
   const now = Date.now();
-  if (now - botStateCache.timestamp > 60000) {
-    // Non-blocking asynchronous refresh
-    sql`SELECT is_active FROM bot_state WHERE id = 1 LIMIT 1`
-      .then((rows) => {
-        if (rows.length > 0) {
-          botStateCache = { value: Boolean(rows[0].is_active), timestamp: Date.now() };
-        }
-      })
-      .catch(() => { });
+  
+  // Await the fetch on cold start or if cache is stale
+  if (!botStateCache || now - botStateCache.timestamp > 60000) {
+    try {
+      const rows = await sql`SELECT is_active FROM bot_state WHERE id = 1 LIMIT 1`;
+      if (rows.length > 0) {
+        botStateCache = { value: Boolean(rows[0].is_active), timestamp: now };
+      } else {
+        botStateCache = { value: true, timestamp: now };
+      }
+    } catch {
+      // Fallback on error
+      if (!botStateCache) botStateCache = { value: true, timestamp: now };
+    }
   }
+  
   return botStateCache.value;
 }
 

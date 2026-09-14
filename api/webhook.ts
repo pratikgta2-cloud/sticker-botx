@@ -137,13 +137,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const update = req.body;
 
   // ═══════════════════════════════════════
-  //  INSTANT RESPONSE — reply to Telegram immediately (200 OK),
-  //  then process the update in the background via waitUntil().
-  //  This is the Vercel-recommended pattern: Telegram never waits on
-  //  image generation / AI calls / DB writes, so webhook latency drops
-  //  from seconds to milliseconds and Telegram retries stop entirely.
+  //  PROCESS UPDATE WITH FULL CPU POWER
+  //  Vercel throttles CPU severely if we send the response early.
+  //  We must await bot.handleUpdate BEFORE sending res.status(200)
+  //  so that image editing and AI commands run at maximum speed.
   // ═══════════════════════════════════════
-  res.status(200).send("OK");
+
 
   waitUntil((async () => {
     try {
@@ -201,9 +200,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       console.log(`[WEBHOOK] OK (${Date.now() - start}ms)`);
+      if (!res.headersSent) res.status(200).send("OK");
     } catch (err) {
       console.error(`[WEBHOOK] Error (${Date.now() - start}ms):`, err instanceof Error ? err.message : err);
       if (err instanceof Error && err.stack) console.error(err.stack);
+      if (!res.headersSent) res.status(500).send("Error");
     }
   })());
+  
+  // If the background execution takes too long, send 200 OK after 8 seconds
+  // so Telegram doesn't retry, but we still gave it 8s of full CPU power.
+  setTimeout(() => {
+    if (!res.headersSent) {
+      console.log(`[WEBHOOK] Sending fallback 200 OK after 8s to prevent Telegram retry`);
+      res.status(200).send("OK");
+    }
+  }, 8000);
 }

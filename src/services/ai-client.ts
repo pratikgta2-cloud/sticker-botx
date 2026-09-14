@@ -78,7 +78,7 @@ export const VISION_PROVIDERS: AIProvider[] = [
 
 export type ChatMessage = { role: string; content: string | any[] };
 
-const REQUEST_TIMEOUT_MS = 6500;
+const REQUEST_TIMEOUT_MS = 5000;
 
 export function isAIRefusal(text: string): boolean {
   if (!text) return true;

@@ -62,6 +62,7 @@ export const defaultCommands = [
   { command: "tr", description: "🎙️ Transcribe replied voice note / audio into text" },
 
   { command: "ss", description: "🌐 Capture live website screenshot / preview (/ss <url>)" },
+  { command: "sg", description: "🔍 SangMata — Check user name and username history (/sg)" },
   { command: "num", description: "📱 Lookup mobile database records & info (/num <number>)" },
   { command: "afk", description: "Set Away From Keyboard status with reason" },
   { command: "ship", description: "Ship two users to find compatibility" },
