@@ -28,11 +28,11 @@ import { shouldSearchWeb, fetchLiveWebContext } from "../services/web-search.js"
 const OWNER_ID = 8703900525;
 
 const aiProviders = [
+  PROVIDERS.gemini("gemini-2.5-flash"),
   PROVIDERS.groq("qwen/qwen3.8-27b"),
   PROVIDERS.groq("openai/gpt-oss-20b"),
   PROVIDERS.groq("openai/gpt-oss-120b"),
   PROVIDERS.mistral("open-mistral-nemo"),
-  PROVIDERS.gemini("gemini-2.5-flash"),
 ];
 
 const TRIGGER_REGEX = /\b(kitten|paw\s?paw|paw|pawpaw|kitten\s?bot|cat\s?bot|meow\s?bot|mira)\b/i;

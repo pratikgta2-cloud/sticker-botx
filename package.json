@@ -11,6 +11,7 @@
     "start:render": "tsx src/server.ts",
     "start:server": "tsx src/server.ts",
     "migrate": "tsx src/db/migrate.ts",
+    "login:sangmata": "tsx scripts/login-sangmata.ts",
     "set-webhook": "tsx src/utils/set-webhook.ts"
   },
   "dependencies": {
@@ -30,7 +31,8 @@
     "postgres": "^3.4.9",
     "runes": "^0.4.3",
     "sharp": "^0.35.3",
-    "snapsave-media-downloader": "^2.4.0"
+    "snapsave-media-downloader": "^2.4.0",
+    "telegram": "^2.26.22"
   },
   "devDependencies": {
     "@types/node": "^26.1.1",

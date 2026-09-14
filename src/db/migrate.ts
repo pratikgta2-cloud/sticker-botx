@@ -54,7 +54,22 @@ async function migrate() {
     CREATE INDEX IF NOT EXISTS idx_user_threads_lookup
     ON user_threads (chat_id, user_id, id DESC)
   `;
-  console.log("Columns added, bot_sent_messages, group_moods, and user_threads tables created successfully");
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_name TEXT`;
+  await sql`
+    CREATE TABLE IF NOT EXISTS user_name_history (
+      id BIGSERIAL PRIMARY KEY,
+      telegram_id BIGINT NOT NULL,
+      first_name TEXT,
+      last_name TEXT,
+      username TEXT,
+      changed_at TIMESTAMPTZ DEFAULT now()
+    )
+  `;
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_user_name_history_user_date
+    ON user_name_history (telegram_id, changed_at DESC)
+  `;
+  console.log("Columns added, bot_sent_messages, group_moods, user_threads, and user_name_history created successfully");
   await sql.end();
 }
 

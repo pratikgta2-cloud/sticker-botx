@@ -70,18 +70,18 @@ const REASONER_MODELS: AIProvider[] = [
 ];
 
 const KNOWLEDGE_MODELS: AIProvider[] = [
+  PROVIDERS.gemini("gemini-2.5-flash"),
   PROVIDERS.groq("qwen/qwen3.8-27b"),
   PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
   PROVIDERS.mistral("open-mistral-nemo"),
-  PROVIDERS.gemini("gemini-2.5-flash"),
   PROVIDERS.groq("llama-3.1-8b-instant"),
 ];
 
 const SYNTHESIZER_MODELS: AIProvider[] = [
+  PROVIDERS.gemini("gemini-2.5-flash"),
   PROVIDERS.groq("llama-3.3-70b-versatile"),
   PROVIDERS.cerebras("gpt-oss-120b"),
   PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
-  PROVIDERS.openrouter("nvidia/nemotron-3-super-120b-a12b:free"),
   PROVIDERS.sambanova("Meta-Llama-3.3-70B-Instruct"),
   PROVIDERS.groq("qwen/qwen3.8-27b"),
 ];

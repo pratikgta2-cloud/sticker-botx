@@ -115,6 +115,7 @@ import { rememberHandler, forgetHandler, memoriesHandler, clearMemoryHandler } f
 
 import { groupBrainHandler } from "./handlers/groupbrain.js";
 import { numHandler, handleNumKeyReply } from "./handlers/num-lookup.js";
+import { historyHandler } from "./handlers/history.js";
 import { defaultCommands, ownerCommands } from "./utils/commands-list.js";
 import { generateImage, downloadImage } from "./services/image-gen.js";
 import { imageToSticker } from "./services/sticker.js";
@@ -305,10 +306,10 @@ bot.use(async (ctx, next) => {
   return currentContextStore.run(ctx, () => next());
 });
 
-// Middleware to log all message senders to db for username lookup cache
+// Middleware to log all message senders to db for username lookup cache & SangMata tracking
 bot.use(async (ctx, next) => {
   if (ctx.from) {
-    upsertUser(ctx.from.id, ctx.from.username, ctx.from.first_name).catch(() => { });
+    upsertUser(ctx.from.id, ctx.from.username, ctx.from.first_name, ctx.from.last_name).catch(() => { });
   }
   await next();
 });
@@ -512,9 +513,8 @@ bot.use(chatHistoryMiddleware);
 // OPTIMIZED: Both run fire-and-forget in parallel — never blocks command execution
 bot.use(async (ctx, next) => {
   if (ctx.message && ctx.from && ctx.chat) {
-    // Fire-and-forget: AFK checks run in background, don't block the command handler
-    void handleAfkReturn(ctx).catch(() => { });
-    void handleAfkMention(ctx).catch(() => { });
+    void handleAfkReturn(ctx).catch((err) => { console.error("[AFK-Return] Error:", err?.message); });
+    void handleAfkMention(ctx).catch((err) => { console.error("[AFK-Mention] Error:", err?.message); });
   }
   await next();
 });
@@ -1038,6 +1038,12 @@ bot.use(async (ctx, next) => {
 
   // If user invokes the bot in any way in a group
   if (isCommand || isMentioned || isReplyToBot || isInsta || isYoutube || isNote) {
+    // Exempt /rem command from admin checks (bot can always delete its own messages)
+    if (isCommand && text.toLowerCase().startsWith("/rem")) {
+      await next();
+      return;
+    }
+
     const isAdmin = await isBotAdminInGroup(ctx);
     if (!isAdmin) {
       await sendMakeBotAdminAlert(ctx);
@@ -1272,6 +1278,7 @@ bot.command("gif", gifHandler);
 bot.command("wrap", wrapHandler);
 bot.command("stats", statsHandler);
 bot.command("support", supportTicketHandler);
+bot.command(["sg", "history", "namehistory", "names"], historyHandler);
 
 bot.command("mod", modPanelHandler);
 

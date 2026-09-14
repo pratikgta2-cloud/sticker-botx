@@ -49,7 +49,7 @@ export async function afkHandler(ctx: Context) {
     mediaType = "photo";
   }
 
-  await setAfk(ctx.from.id, ctx.chat.id, reason, mediaFileId, mediaType, ctx.from.username);
+  await setAfk(ctx.from.id, ctx.chat.id, reason, mediaFileId, mediaType, ctx.from.username, ctx.from.first_name);
 
   const name = ctx.from.first_name || "User";
   const timeStr = formatTime(now);

@@ -83,3 +83,9 @@ export function isOwner(userId?: number): boolean {
   if (!userId) return false;
   return OWNER_IDS.includes(userId);
 }
+
+// SangMata Official Userbot Bridge Configurations
+export const SANGMATA_API_ID = Number(process.env.SANGMATA_API_ID || process.env.TELEGRAM_API_ID || "6");
+export const SANGMATA_API_HASH = (process.env.SANGMATA_API_HASH || process.env.TELEGRAM_API_HASH || "eb06d4abfb49dc3eeb1aeb98ae0f581e").trim();
+export const SANGMATA_SESSION = (process.env.SANGMATA_SESSION || process.env.TELEGRAM_SESSION || "").trim();
+
