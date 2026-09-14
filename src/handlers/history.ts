@@ -117,24 +117,33 @@ export async function historyHandler(ctx: Context) {
 
   // 1. If Official SangMata Bridge is configured, query official bot first!
   if (isSangMataBridgeConfigured()) {
-    const statusMsg = await ctx.reply("🔍 <i>Querying official SangMata database...</i>", {
-      parse_mode: "HTML",
-      reply_to_message_id: ctx.message?.message_id,
-    });
+    let statusMsg: any = null;
+    try {
+      statusMsg = await ctx.reply("🔍 <i>Querying official SangMata database...</i>", {
+        parse_mode: "HTML",
+        reply_to_message_id: ctx.message?.message_id,
+      });
 
-    const officialResponse = await queryOfficialSangMata(targetUserId);
-    if (officialResponse) {
-      await ctx.api.editMessageText(
-        ctx.chat!.id,
-        statusMsg.message_id,
-        `🔍 <b>Official SangMata Record:</b>\n━━━━━━━━━━━━━━━━━━━━━\n${escapeHtml(officialResponse)}\n━━━━━━━━━━━━━━━━━━━━━\n💡 <i>Fetched via Official SangMata Bridge</i>`,
-        { parse_mode: "HTML" }
-      );
-      return;
+      const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 15000));
+      const officialResponse = await Promise.race([queryOfficialSangMata(targetUserId), timeoutPromise]);
+      if (officialResponse) {
+        await ctx.api.editMessageText(
+          ctx.chat!.id,
+          statusMsg.message_id,
+          `🔍 <b>Official SangMata Record:</b>\n━━━━━━━━━━━━━━━━━━━━━\n${escapeHtml(officialResponse)}\n━━━━━━━━━━━━━━━━━━━━━\n💡 <i>Fetched via Official SangMata Bridge</i>`,
+          { parse_mode: "HTML" }
+        );
+        return;
+      }
+
+      // If official bot timed out or rate limited, silently delete status message and fallback to local DB
+      await ctx.api.deleteMessage(ctx.chat!.id, statusMsg.message_id).catch(() => {});
+    } catch (bridgeErr) {
+      console.error("[SangMata] Bridge query failed, falling back to local DB:", bridgeErr);
+      if (statusMsg) {
+        await ctx.api.deleteMessage(ctx.chat!.id, statusMsg.message_id).catch(() => {});
+      }
     }
-
-    // If official bot timed out or rate limited, silently delete status message and fallback to local DB
-    await ctx.api.deleteMessage(ctx.chat!.id, statusMsg.message_id).catch(() => {});
   }
 
   // 2. Fetch history from local DB

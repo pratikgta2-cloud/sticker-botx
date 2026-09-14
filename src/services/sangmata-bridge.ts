@@ -1,15 +1,26 @@
-import { TelegramClient } from "telegram";
-import { StringSession } from "telegram/sessions/index.js";
 import { SANGMATA_SESSION, SANGMATA_API_ID, SANGMATA_API_HASH } from "../config.js";
 
-let client: TelegramClient | null = null;
+let client: any = null;
 let isConnecting = false;
+let importFailed = false;
 
 export function isSangMataBridgeConfigured(): boolean {
-  return !!(SANGMATA_SESSION && SANGMATA_SESSION.length > 20);
+  return !!(SANGMATA_SESSION && SANGMATA_SESSION.length > 20 && !importFailed);
 }
 
-export async function getSangMataClient(): Promise<TelegramClient | null> {
+async function loadTelegramClient() {
+  try {
+    const { TelegramClient } = await import("telegram");
+    const { StringSession } = await import("telegram/sessions/index.js");
+    return { TelegramClient, StringSession };
+  } catch (err) {
+    console.error("[SangMata Bridge] Failed to load telegram library:", err);
+    importFailed = true;
+    return null;
+  }
+}
+
+export async function getSangMataClient(): Promise<any | null> {
   if (!isSangMataBridgeConfigured()) return null;
 
   if (client && client.connected) {
@@ -26,8 +37,14 @@ export async function getSangMataClient(): Promise<TelegramClient | null> {
 
   try {
     isConnecting = true;
-    const session = new StringSession(SANGMATA_SESSION);
-    client = new TelegramClient(session, SANGMATA_API_ID, SANGMATA_API_HASH, {
+    const tg = await loadTelegramClient();
+    if (!tg) {
+      isConnecting = false;
+      return null;
+    }
+
+    const session = new tg.StringSession(SANGMATA_SESSION);
+    client = new tg.TelegramClient(session, SANGMATA_API_ID, SANGMATA_API_HASH, {
       connectionRetries: 3,
     });
     await client.connect();
@@ -48,12 +65,10 @@ export async function queryOfficialSangMata(targetUserId: number): Promise<strin
 
   for (const botUsername of candidateBots) {
     try {
-      // Send query to SangMata bot (just user ID)
       const sent = await tgClient.sendMessage(botUsername, {
         message: `${targetUserId}`,
       });
 
-      // Poll for reply (max 8 seconds)
       const start = Date.now();
       while (Date.now() - start < 8000) {
         await new Promise((r) => setTimeout(r, 800));
