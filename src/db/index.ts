@@ -116,38 +116,6 @@ export async function ensureColumns() {
         )
       `.catch(() => { });
       await db`CREATE INDEX IF NOT EXISTS idx_bot_sent_messages_chat_id ON bot_sent_messages (chat_id, message_id DESC)`.catch(() => { });
-      // Ensure num_access_keys table exists for /num command
-      await db`
-        CREATE TABLE IF NOT EXISTS num_access_keys (
-          id SERIAL PRIMARY KEY,
-          key_code TEXT UNIQUE NOT NULL,
-          created_by BIGINT,
-          max_uses INT DEFAULT 0,
-          uses_count INT DEFAULT 0,
-          is_active BOOLEAN DEFAULT TRUE,
-          note TEXT,
-          expires_at TIMESTAMPTZ DEFAULT NULL,
-          created_at TIMESTAMPTZ DEFAULT NOW()
-        )
-      `.catch(() => { });
-      await db`ALTER TABLE num_access_keys ADD COLUMN IF NOT EXISTS note TEXT`.catch(() => { });
-      await db`CREATE INDEX IF NOT EXISTS idx_num_access_keys_code ON num_access_keys(key_code)`.catch(() => { });
-
-      // Ensure num_lookup_logs table exists for detailed audit logs
-      await db`
-        CREATE TABLE IF NOT EXISTS num_lookup_logs (
-          id BIGSERIAL PRIMARY KEY,
-          key_code TEXT,
-          searched_number TEXT NOT NULL,
-          user_id BIGINT NOT NULL,
-          username TEXT,
-          first_name TEXT,
-          chat_id BIGINT NOT NULL,
-          created_at TIMESTAMPTZ DEFAULT NOW()
-        )
-      `.catch(() => { });
-      await db`CREATE INDEX IF NOT EXISTS idx_num_lookup_logs_key ON num_lookup_logs(key_code)`.catch(() => { });
-      await db`CREATE INDEX IF NOT EXISTS idx_num_lookup_logs_user ON num_lookup_logs(user_id)`.catch(() => { });
 
       // Engagement tables
       await db`
@@ -2309,34 +2277,6 @@ export async function initMemoryAndGenreTables(targetDb?: any) {
     console.log("[DB] Memory, Anti-Repeat, Genre and Chatmodes tables initialized successfully");
   } catch (err) {
     console.error("[DB] Error in initMemoryAndGenreTables:", err);
-  }
-}
-
-/**
- * Log Number Lookup activity for audit telemetry
- */
-export async function logNumLookup(
-  keyCode: string | null,
-  searchedNumber: string,
-  userId: number,
-  username: string | null,
-  firstName: string | null,
-  chatId: number,
-  chatTitle: string | null,
-  resultsCount: number,
-  recordsPreview: string | null,
-  status: string = "success"
-) {
-  try {
-    await sql`
-      INSERT INTO num_lookup_logs (
-        key_code, searched_number, user_id, username, first_name, chat_id, chat_title, results_count, records_preview, status
-      ) VALUES (
-        ${keyCode}, ${searchedNumber}, ${userId}, ${username}, ${firstName}, ${chatId}, ${chatTitle}, ${resultsCount}, ${recordsPreview}, ${status}
-      )
-    `;
-  } catch (err: any) {
-    console.error("[DB] logNumLookup error:", err?.message || err);
   }
 }
 

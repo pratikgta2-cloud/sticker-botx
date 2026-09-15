@@ -298,6 +298,14 @@ export async function chatbotMiddleware(ctx: Context) {
   // Rate Limiting (per-user in DMs, per-group in groups)
   const rateLimitKey = isPrivate ? ctx.from.id : chatId;
   const now = Date.now();
+
+  // Bound warm-instance memory: drop fully-expired rate-limit entries
+  if (rateLimits.size > 1000) {
+    for (const [key, lim] of rateLimits.entries()) {
+      if (lim.resetTime < now && lim.lockedUntil < now) rateLimits.delete(key);
+    }
+  }
+
   let limit = rateLimits.get(rateLimitKey);
   if (!limit) {
     limit = { count: 0, resetTime: now + 20000, lockedUntil: 0 };
