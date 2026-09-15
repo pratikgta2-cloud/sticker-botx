@@ -11,10 +11,6 @@
     {
       "path": "/api/admin?endpoint=consolidate-style",
       "schedule": "0 0 * * *"
-    },
-    {
-      "path": "/api/admin?endpoint=auto-wrap",
-      "schedule": "29 18 * * *"
     }
   ],
   "rewrites": [
