@@ -35,11 +35,6 @@ export async function chatmodeHandler(ctx: Context) {
 
   const lang = await getLangForContext(ctx);
   const isGroup = ctx.chat.type === "group" || ctx.chat.type === "supergroup";
-  if (!isGroup) {
-    await ctx.reply(lang === "en" ? "❌ This command only works in groups! 🐾" : "❌ Ye command sirf groups mein kaam karta hai! 🐾");
-    return;
-  }
-
   const userId = ctx.from.id;
   const replyToId = ctx.message?.message_id;
 
@@ -47,9 +42,9 @@ export async function chatmodeHandler(ctx: Context) {
   const parts = rawText.split(/\s+/);
   const subcommand = parts[1]?.toLowerCase();
 
-  // 0. /chatmode on / off (Admin/Owner Only)
+  // 0. /chatmode on / off
   if (subcommand === "on" || subcommand === "off") {
-    const hasPermission = await isAdmin(ctx, userId);
+    const hasPermission = isGroup ? await isAdmin(ctx, userId) : true;
     if (!hasPermission) {
       await ctx.reply(
         lang === "en"
@@ -65,9 +60,13 @@ export async function chatmodeHandler(ctx: Context) {
 
     if (enabled) {
       await ctx.reply(
-        lang === "en"
-          ? "🤖 Chat Mode **ON**! The bot will now reply whenever mentioned. ✨"
-          : "🤖 Chat Mode **ON**! Ab jab bhi mujhe tag karoge, main jawab dungi. ✨",
+        isGroup
+          ? (lang === "en"
+              ? "🤖 Chat Mode **ON**! The bot will now reply when mentioned or replied to. ✨"
+              : "🤖 Chat Mode **ON**! Ab jab bhi mujhe tag karoge ya reply karoge, main jawab dungi. ✨")
+          : (lang === "en"
+              ? "🤖 Chat Mode **ON**! Bot will now chat with you. ✨"
+              : "🤖 Chat Mode **ON**! Ab main aapse private chat me baatein karungi. ✨"),
         {
           parse_mode: "Markdown",
           reply_to_message_id: replyToId
@@ -75,9 +74,13 @@ export async function chatmodeHandler(ctx: Context) {
       );
     } else {
       await ctx.reply(
-        lang === "en"
-          ? "🤖 Chat Mode **OFF**! Bot is now in normal mode."
-          : "🤖 Chat Mode **OFF**! Bot ab normal mode pe hai.",
+        isGroup
+          ? (lang === "en"
+              ? "🤖 Chat Mode **OFF**! Bot is now silent in this group 💤"
+              : "🤖 Chat Mode **OFF**! Bot ab group me silent mode pe hai 💤")
+          : (lang === "en"
+              ? "🤖 Chat Mode **OFF**! Bot will no longer auto-chat in DM 💤"
+              : "🤖 Chat Mode **OFF**! Bot ab private chat me auto-reply nahi karega 💤"),
         {
           parse_mode: "Markdown",
           reply_to_message_id: replyToId
@@ -93,12 +96,12 @@ export async function chatmodeHandler(ctx: Context) {
     for (const mode of MODE_CATALOG) {
       listText += `• **${mode.name}** (\`${mode.id}\`)\n  _${mode.description}_\n\n`;
     }
-    listText += "💡 _Admins can set a mode with_ `/chatmode set <mode_id>`\n_Members can vote with_ `/chatmode vote <mode_id>`";
+    listText += "💡 _Set a mode with_ `/chatmode set <mode_id>`\n" + (isGroup ? "_Members can vote with_ `/chatmode vote <mode_id>`" : "");
     await ctx.reply(listText, { parse_mode: "Markdown", reply_to_message_id: replyToId });
     return;
   }
 
-  // 2. /chatmode set <mode_id> (Admin Only)
+  // 2. /chatmode set <mode_id>
   if (subcommand === "set") {
     const targetModeId = parts[2]?.toLowerCase();
     if (!targetModeId) {
@@ -106,7 +109,7 @@ export async function chatmodeHandler(ctx: Context) {
       return;
     }
 
-    const hasPermission = await isAdmin(ctx, userId);
+    const hasPermission = isGroup ? await isAdmin(ctx, userId) : true;
     if (!hasPermission) {
       await ctx.reply("❌ Sirf group admins ya owner hi chat mode change kar sakte hain! 🛡️", { reply_to_message_id: replyToId });
       return;
@@ -119,11 +122,12 @@ export async function chatmodeHandler(ctx: Context) {
     }
 
     await setActiveChatMode(ctx.chat.id, targetModeId, userId);
-    await ctx.reply(`🤖 **Chat Mode set to: ${config.name}!** ✨\n\n_${config.description}_`, { parse_mode: "Markdown", reply_to_message_id: replyToId });
+    await setGroupSetting(ctx.chat.id, "chatbot_enabled", true);
+    await ctx.reply(`🤖 **Chat Mode set to: ${config.name}!** ✨\nChat mode is now **ON**.\n\n_${config.description}_`, { parse_mode: "Markdown", reply_to_message_id: replyToId });
     return;
   }
 
-  // 3. /chatmode custom <prompt> (Admin Only)
+  // 3. /chatmode custom <prompt>
   if (subcommand === "custom") {
     const customPrompt = parts.slice(2).join(" ").trim();
     if (!customPrompt) {
@@ -131,19 +135,24 @@ export async function chatmodeHandler(ctx: Context) {
       return;
     }
 
-    const hasPermission = await isAdmin(ctx, userId);
+    const hasPermission = isGroup ? await isAdmin(ctx, userId) : true;
     if (!hasPermission) {
       await ctx.reply("❌ Sirf group admins ya owner hi custom prompt set kar sakte hain! 🛡️", { reply_to_message_id: replyToId });
       return;
     }
 
     await setActiveChatMode(ctx.chat.id, "custom", userId, customPrompt);
-    await ctx.reply("🤖 **Custom Chat Mode enabled!** ✨\nBot ab aapke custom instructions follow karega.", { reply_to_message_id: replyToId });
+    await setGroupSetting(ctx.chat.id, "chatbot_enabled", true);
+    await ctx.reply("🤖 **Custom Chat Mode enabled & turned ON!** ✨\nBot ab aapke custom instructions follow karega.", { reply_to_message_id: replyToId });
     return;
   }
 
   // 4. /chatmode vote <mode_id>
   if (subcommand === "vote") {
+    if (!isGroup) {
+      await ctx.reply("❌ Voting sirf groups mein kaam karti hai! 🐾", { reply_to_message_id: replyToId });
+      return;
+    }
     const targetModeId = parts[2]?.toLowerCase();
     if (!targetModeId) {
       await ctx.reply("❌ Usage: `/chatmode vote <mode_id>`\nUse `/chatmode list` to see IDs.", { parse_mode: "Markdown", reply_to_message_id: replyToId });
@@ -175,11 +184,12 @@ export async function chatmodeHandler(ctx: Context) {
         await ctx.reply("❌ Vote register karne me error aaya!", { reply_to_message_id: replyToId });
       }
     }
+    return;
   }
 
   // 5. /chatmode revert or /chatmode automatic (Admin/Owner Only)
   if (subcommand === "revert" || subcommand === "automatic") {
-    const hasPermission = await isAdmin(ctx, userId);
+    const hasPermission = isGroup ? await isAdmin(ctx, userId) : true;
     if (!hasPermission) {
       await ctx.reply("❌ Sirf group admins ya owner hi chatbot settings revert kar sakte hain! 🛡️", { reply_to_message_id: replyToId });
       return;
@@ -201,16 +211,18 @@ export async function chatmodeHandler(ctx: Context) {
   // Default / status: /chatmode or /chatmode status
   const activeMode = await getActiveChatMode(ctx.chat.id);
   const settings = await getGroupSettings(ctx.chat.id);
-  const voteTallies = await getVoteTally(ctx.chat.id);
+  const voteTallies = isGroup ? await getVoteTally(ctx.chat.id) : {};
 
-  let statusText = `🤖 **Group Chatbot Status**\n`;
+  let statusText = isGroup ? `🤖 **Group Chatbot Status**\n` : `🤖 **Chatbot Status**\n`;
   statusText += `━━━━━━━━━━━━━━━━━━━━━\n\n`;
-  statusText += `• **Auto Chatbot (Tag triggers):** ${settings && settings.chatbot_enabled ? "ON ✅" : "OFF ❌"}\n`;
-  statusText += `• **Genre Mode:** ${settings && settings.genre_mode ? "ON ✅" : "OFF ❌"}\n`;
+  statusText += `• **Chat Mode (Auto-Reply):** ${settings && settings.chatbot_enabled ? "ON ✅" : "OFF ❌"}\n`;
+  if (isGroup) {
+    statusText += `• **Genre Mode:** ${settings && settings.genre_mode ? "ON ✅" : "OFF ❌"}\n`;
+  }
   statusText += `• **Current Persona Mode:** **${activeMode.name}** (\`${activeMode.id}\`)\n`;
   statusText += `  _${activeMode.description}_\n\n`;
 
-  if (Object.keys(voteTallies).length > 0) {
+  if (isGroup && Object.keys(voteTallies).length > 0) {
     statusText += `🗳️ **Current Vote Status (3 votes changes mode):**\n`;
     for (const [mid, count] of Object.entries(voteTallies)) {
       const config = getChatModeConfig(mid);
@@ -220,11 +232,18 @@ export async function chatmodeHandler(ctx: Context) {
   }
 
   statusText += `💡 **Commands:**\n`;
+  statusText += `• \`/chatmode on\` — Chat mode chalu karo\n`;
+  statusText += `• \`/chatmode off\` — Chat mode band karo (silent)\n`;
   statusText += `• \`/chatmode list\` — Preset options dekho\n`;
-  statusText += `• \`/chatmode vote <id>\` — Mode change karne ka vote do\n`;
-  statusText += `• \`/chatmode set <id>\` — Mode change karo (Admin)\n`;
-  statusText += `• \`/chatmode custom <prompt>\` — Custom prompt set karo (Admin)\n`;
-  statusText += `• \`/chatmode automatic\` — Revert to automatic default setup (Admin)\n`;
+  if (isGroup) {
+    statusText += `• \`/chatmode vote <id>\` — Mode change karne ka vote do\n`;
+    statusText += `• \`/chatmode set <id>\` — Mode change karo (Admin)\n`;
+    statusText += `• \`/chatmode custom <prompt>\` — Custom prompt set karo (Admin)\n`;
+    statusText += `• \`/chatmode automatic\` — Revert to automatic default setup (Admin)\n`;
+  } else {
+    statusText += `• \`/chatmode set <id>\` — Persona change karo\n`;
+    statusText += `• \`/chatmode custom <prompt>\` — Custom prompt set karo\n`;
+  }
 
   await ctx.reply(statusText, { parse_mode: "Markdown", reply_to_message_id: replyToId });
 }
