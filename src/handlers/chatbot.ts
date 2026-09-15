@@ -274,19 +274,18 @@ export async function chatbotMiddleware(ctx: Context) {
     }
   }
 
-  // In groups, verify chatbot is enabled and message addresses the bot
-  if (isGroup) {
-    const settings = await getGroupSettings(chatId);
-    if (!settings.chatbot_enabled) return;
+  // Verify chatbot is explicitly enabled via /chatmode on (DMs & groups)
+  const settings = await getGroupSettings(chatId);
+  if (!settings.chatbot_enabled) return;
 
+  // In groups, strictly require direct mention (@bot) or direct reply to bot message
+  // Absolutely NO random keyword triggers (paw, kitten, mira) and NO jumping into 3rd-party chats
+  if (isGroup) {
     const textLower = textInput.toLowerCase();
     const isReplyToBot = ctx.message.reply_to_message?.from?.id === botId;
     const isMentioned = textLower.includes(`@${botUsername.toLowerCase()}`);
-    const startsWithTrigger = /^(kitten|paw\s?paw|paw|pawpaw|mira)\b/i.test(textInput.trim());
-    const hasTriggerWord = TRIGGER_REGEX.test(textLower);
-    const hasReplyAndTrigger = Boolean(ctx.message.reply_to_message && hasTriggerWord);
 
-    if (!isMentioned && !isReplyToBot && !startsWithTrigger && !hasReplyAndTrigger) return;
+    if (!isMentioned && !isReplyToBot) return;
   }
 
   if (!textInput && !ctx.message.photo && !ctx.message.sticker) return;
