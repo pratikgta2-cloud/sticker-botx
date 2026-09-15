@@ -624,6 +624,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
           }
 
+          let chatTitle = "Chat";
+          if (targetId < 0) {
+            for (const d of getAllReadDbs()) {
+              try {
+                const gRows = await d`SELECT title FROM group_metadata WHERE chat_id = ${targetId} LIMIT 1`;
+                if (gRows.length > 0 && gRows[0].title) {
+                  chatTitle = gRows[0].title;
+                  break;
+                }
+              } catch { }
+            }
+          }
+
           const syntheticUpdate: any = {
             update_id: Math.floor(Date.now() % 2147483647),
             message: {
@@ -637,7 +650,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               chat: {
                 id: targetId,
                 type: String(chatId).startsWith("-100") ? "supergroup" : "private",
-                title: "Chat"
+                title: chatTitle
               },
               date: Math.floor(Date.now() / 1000),
               text: text,
@@ -648,18 +661,59 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           if (replyToMsgId) {
             const numId = parseInt(String(replyToMsgId), 10);
             if (!isNaN(numId) && numId > 0) {
-              syntheticUpdate.message.reply_to_message = {
-                message_id: numId,
+              let replyRow: any = null;
+              for (const d of getAllReadDbs()) {
+                try {
+                  const rows = await d`
+                    SELECT * FROM chat_messages 
+                    WHERE (telegram_msg_id = ${numId} OR id = ${numId}) 
+                    LIMIT 1
+                  `;
+                  if (rows.length > 0) {
+                    replyRow = rows[0];
+                    break;
+                  }
+                } catch { }
+              }
+
+              const rSenderId = replyRow?.user_id ? Number(replyRow.user_id) : (replyToUserId ? parseInt(String(replyToUserId), 10) : 1000000);
+              const rFirstName = replyRow?.first_name || replyToUserName || "Member";
+              const rUsername = replyRow?.username || replyToUsername || undefined;
+              const rText = replyRow?.message || replyToText || "Message";
+
+              const replyObj: any = {
+                message_id: replyRow?.telegram_msg_id ? Number(replyRow.telegram_msg_id) : numId,
                 from: {
-                  id: replyToUserId ? parseInt(String(replyToUserId), 10) : 1000000,
-                  is_bot: false,
-                  first_name: replyToUserName || "Member",
-                  username: replyToUsername || undefined
+                  id: rSenderId,
+                  is_bot: replyRow ? Boolean(replyRow.is_from_bot) : false,
+                  first_name: rFirstName,
+                  username: rUsername
                 },
                 chat: syntheticUpdate.message.chat,
                 date: Math.floor(Date.now() / 1000),
-                text: replyToText || "Message"
+                text: rText
               };
+
+              if (replyRow?.photo_file_id) {
+                const pid = replyRow.photo_file_id;
+                replyObj.photo = [
+                  { file_id: pid, file_unique_id: `fid_${pid.slice(-8)}`, width: 1280, height: 720 }
+                ];
+              }
+
+              if (replyRow?.sticker_file_id) {
+                const sid = replyRow.sticker_file_id;
+                replyObj.sticker = {
+                  file_id: sid,
+                  file_unique_id: `sid_${sid.slice(-8)}`,
+                  width: 512,
+                  height: 512,
+                  is_animated: false,
+                  is_video: false
+                };
+              }
+
+              syntheticUpdate.message.reply_to_message = replyObj;
             }
           }
 
@@ -1193,11 +1247,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         m.media_url = `/api/admin?endpoint=media-proxy&fileId=${encodeURIComponent(fileId)}`;
         if (stickerFileId || msgText.startsWith("[sticker")) {
           m.media_type = "sticker";
-        } else if (msgText.startsWith("[voice note")) {
+        } else if (msgText.startsWith("[voice note") || msgText.includes("voice note")) {
           m.media_type = "voice";
-        } else if (msgText.startsWith("[audio")) {
+        } else if (msgText.startsWith("[audio") || msgText.includes("audio:")) {
           m.media_type = "audio";
-        } else if (msgText.startsWith("[video") || msgText.startsWith("[gif")) {
+        } else if (msgText.startsWith("[video message") || msgText.startsWith("[video note")) {
+          m.media_type = "video_note";
+        } else if (msgText.startsWith("[gif") || msgText.startsWith("[animation")) {
+          m.media_type = "animation";
+        } else if (msgText.startsWith("[video")) {
           m.media_type = "video";
         } else if (msgText.startsWith("[document")) {
           m.media_type = "document";
@@ -1205,10 +1263,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           m.media_type = "photo";
         }
       } else if (m.media_url) {
-        if (m.media_url.includes(".webm") || m.media_url.includes(".mp4")) {
+        if (m.media_url.includes(".webm") || m.media_url.includes(".mp4") || m.media_url.includes(".mov")) {
           m.media_type = "video";
-        } else if (m.media_url.includes(".oga") || m.media_url.includes(".ogg") || m.media_url.includes(".mp3")) {
+        } else if (m.media_url.includes(".oga") || m.media_url.includes(".ogg") || m.media_url.includes(".mp3") || m.media_url.includes(".wav") || m.media_url.includes(".m4a")) {
           m.media_type = "audio";
+        } else if (m.media_url.includes(".gif")) {
+          m.media_type = "animation";
+        } else if (m.media_url.includes(".webp")) {
+          m.media_type = "sticker";
+        } else if (m.media_url.includes(".pdf") || m.media_url.includes(".zip")) {
+          m.media_type = "document";
         } else {
           m.media_type = "photo";
         }
