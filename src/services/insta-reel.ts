@@ -80,6 +80,33 @@ export async function downloadInstagramReel(url: string): Promise<Buffer> {
     console.warn("[Insta] igdl primary engine failed:", err.message);
   }
 
+  // Engine 2: SnapSave Downloader (snapsave-media-downloader)
+  try {
+    const { snapsave } = await import("snapsave-media-downloader");
+    const snapRes: any = await snapsave(cleanedUrl);
+    if (snapRes?.success && snapRes.data?.media && Array.isArray(snapRes.data.media) && snapRes.data.media.length > 0) {
+      const videoItem = snapRes.data.media.find((m: any) => m.type === "video" || m.url?.includes(".mp4")) || snapRes.data.media[0];
+      if (videoItem?.url && videoItem.url.startsWith("http")) {
+        return await fetchVideoBuffer(videoItem.url, undefined, 25000);
+      }
+    }
+    if (cleanedUrl !== url) {
+      try {
+        const snapFallback: any = await snapsave(url);
+        if (snapFallback?.success && snapFallback.data?.media && Array.isArray(snapFallback.data.media) && snapFallback.data.media.length > 0) {
+          const videoItem = snapFallback.data.media.find((m: any) => m.type === "video" || m.url?.includes(".mp4")) || snapFallback.data.media[0];
+          if (videoItem?.url && videoItem.url.startsWith("http")) {
+            return await fetchVideoBuffer(videoItem.url, undefined, 25000);
+          }
+        }
+      } catch (err: any) {
+        console.warn("[Insta] snapsave original URL fallback failed:", err.message);
+      }
+    }
+  } catch (err: any) {
+    console.warn("[Insta] snapsave engine failed:", err.message);
+  }
+
   throw new Error("Could not extract video media from Instagram URL. Link may be private or invalid.");
 }
 
