@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Paw Paw Bot — Admin Control Center</title>
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
@@ -1090,6 +1090,9 @@
       background: rgba(11, 9, 20, 0.95);
       position: relative;
       min-width: 0;
+      min-height: 0;
+      height: 100%;
+      overflow: hidden;
     }
     .nlc-chat-header {
       padding: 10px 16px;
@@ -1115,6 +1118,10 @@
       font-size: 0.95rem;
       color: #fff;
       font-family: 'Outfit', sans-serif;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
     }
     .nlc-header-sub {
       font-size: 0.72rem;
@@ -1125,6 +1132,7 @@
     }
     .nlc-messages-wrap {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
       padding: 16px;
       display: flex;
@@ -1300,33 +1308,21 @@
       border-color: #ff0044;
       color: #ff0044;
     }
-    .nlc-mob-fab {
-      display: none;
-      position: absolute;
-      bottom: 70px;
-      right: 14px;
-      background: linear-gradient(135deg, var(--pink), #8B5CF6);
-      color: #FFF;
-      font-size: 0.78rem;
-      font-weight: 800;
-      padding: 8px 14px;
-      border-radius: 24px;
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      box-shadow: 0 6px 20px rgba(236, 72, 153, 0.5);
-      cursor: pointer;
-      z-index: 25;
-      align-items: center;
-      gap: 6px;
-      user-select: none;
-    }
-    .nlc-mob-fab:active {
-      transform: scale(0.95);
-    }
     @media (max-width: 900px) {
       .nlc-layout {
-        height: calc(100dvh - 120px);
-        min-height: 480px;
+        height: calc(100dvh - 105px);
+        min-height: 460px;
         border-radius: 12px;
+        position: relative;
+        overflow: hidden;
+      }
+      .nlc-main {
+        min-height: 0;
+        height: 100%;
+        overflow: hidden;
+      }
+      .nlc-messages-wrap {
+        min-height: 0;
       }
       .nlc-sidebar {
         position: fixed;
@@ -1336,13 +1332,16 @@
         width: min(320px, 86vw);
         height: 100dvh;
         transform: translateX(-100%);
-        z-index: 130;
+        z-index: 150;
         box-shadow: none;
         transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
       }
       .nlc-sidebar.open {
         transform: translateX(0);
         box-shadow: 0 0 50px rgba(0, 0, 0, 0.95);
+      }
+      .nlc-backdrop {
+        z-index: 145;
       }
       .nlc-mob-btn {
         display: inline-flex;
@@ -1364,56 +1363,84 @@
         display: inline-flex;
       }
       .nlc-mob-fab {
-        display: inline-flex;
+        display: none !important;
       }
     }
     @media (max-width: 640px) {
       .nlc-chat-header {
-        padding: 8px 10px;
+        padding: 6px 10px;
+        height: 48px;
+        min-height: 48px;
         gap: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
       }
       .nlc-header-avatar {
-        width: 32px;
-        height: 32px;
-        font-size: 0.95rem;
+        width: 30px;
+        height: 30px;
+        font-size: 0.9rem;
+        border-radius: 8px;
+        flex-shrink: 0;
       }
       .nlc-header-title {
-        font-size: 0.85rem;
+        font-size: 0.84rem;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+        min-width: 0;
+        flex: 1;
       }
       .nlc-header-sub {
         display: none !important;
       }
+      #nlc-action-link, #nlc-action-members {
+        display: none !important;
+      }
       .nlc-messages-wrap {
-        padding: 10px;
+        padding: 8px;
+        min-height: 0;
       }
       .nlc-msg-row {
         max-width: 94%;
+        gap: 6px;
       }
       .nlc-input-container {
-        padding: 8px 10px;
-        padding-bottom: max(8px, env(safe-area-inset-bottom, 8px));
+        padding: 6px 10px;
+        padding-bottom: max(6px, env(safe-area-inset-bottom, 6px));
       }
       .nlc-input-row {
         flex-direction: column;
         align-items: stretch;
-        gap: 6px;
+        gap: 4px;
       }
       .nlc-quick-chips {
         display: flex;
-        gap: 5px;
+        gap: 4px;
         overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
         padding-bottom: 2px;
       }
+      .nlc-quick-chips::-webkit-scrollbar {
+        display: none;
+      }
       .nlc-quick-chips .btn {
-        padding: 4px 8px;
-        font-size: 0.72rem;
+        padding: 3px 6px;
+        font-size: 0.68rem;
         white-space: nowrap;
       }
+      #nlc-msg-input {
+        font-size: 16px !important; /* Prevents iOS Safari auto-zoom */
+        padding: 7px 10px;
+        min-height: 36px;
+      }
+      #nlc-search {
+        font-size: 16px !important;
+      }
       #nlc-send-btn {
-        padding: 6px 12px;
+        padding: 7px 14px;
+        font-size: 0.8rem;
       }
     }
   </style>
@@ -1890,11 +1917,6 @@
                 <button class="btn btn-s" onclick="nlcFetchDelta(true)">🔄 Sync</button>
               </div>
             </div>
-
-            <!-- Mobile Floating Switcher FAB -->
-            <button class="nlc-mob-fab" onclick="nlcToggleSidebar(true)" title="Switch Group or DM">
-              💬 Switch Chat
-            </button>
 
             <!-- Messages Stream -->
             <div class="nlc-messages-wrap" id="nlc-messages-wrap" onscroll="nlcHandleScroll()">

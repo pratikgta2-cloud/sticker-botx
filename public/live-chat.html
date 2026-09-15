@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Paw Paw Live Chat — Spy Recon & Real-Time Control Center</title>
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📡</text></svg>">
@@ -327,6 +327,9 @@
       background: var(--bg);
       position: relative;
       min-width: 0;
+      min-height: 0;
+      height: 100%;
+      overflow: hidden;
     }
 
     .chat-header {
@@ -369,6 +372,14 @@
       display: flex;
       align-items: center;
       gap: 6px;
+      min-width: 0;
+    }
+
+    #header-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
     }
 
     .chat-header-sub {
@@ -507,31 +518,6 @@
       color: var(--pink);
     }
 
-    .mob-fab-chat {
-      display: none;
-      position: fixed;
-      bottom: 82px;
-      right: 14px;
-      background: linear-gradient(135deg, var(--pink), var(--violet));
-      color: #FFF;
-      font-size: 0.78rem;
-      font-weight: 800;
-      padding: 9px 15px;
-      border-radius: 24px;
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      box-shadow: 0 6px 20px rgba(244, 63, 94, 0.55);
-      cursor: pointer;
-      z-index: 30;
-      align-items: center;
-      gap: 6px;
-      transition: 0.2s transform, 0.2s box-shadow;
-      user-select: none;
-    }
-
-    .mob-fab-chat:active {
-      transform: scale(0.94);
-    }
-
     .desktop-text {
       display: inline;
     }
@@ -543,6 +529,7 @@
     /* Messages Stream Container */
     .messages-wrap {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
       padding: 16px;
       display: flex;
@@ -1147,7 +1134,7 @@
         transform: translateX(100%);
         width: min(360px, 90vw);
         height: 100dvh;
-        z-index: 50;
+        z-index: 120;
         box-shadow: none;
         transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
       }
@@ -1158,25 +1145,48 @@
     }
 
     @media (max-width: 900px) {
-      html, body, .app {
+      html, body {
+        height: 100% !important;
+        position: fixed;
+        inset: 0;
+        overflow: hidden !important;
+        overscroll-behavior: none;
+      }
+      .app {
         height: 100dvh !important;
+        width: 100vw !important;
+        overflow: hidden !important;
+        position: relative;
+      }
+      .main {
+        min-height: 0;
+        height: 100% !important;
         overflow: hidden;
+      }
+      .messages-wrap {
+        min-height: 0;
       }
       .sidebar {
         position: fixed;
         top: 0;
         bottom: 0;
         left: 0;
-        width: min(340px, 86vw);
+        width: min(320px, 86vw);
         height: 100dvh;
         transform: translateX(-100%);
-        z-index: 50;
+        z-index: 130;
         box-shadow: none;
         transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
       }
       .sidebar.open {
         transform: translateX(0);
         box-shadow: 0 0 50px rgba(0, 0, 0, 0.95);
+      }
+      .sidebar-backdrop {
+        z-index: 125;
+      }
+      .intel-backdrop {
+        z-index: 115;
       }
       .mob-menu-btn {
         display: inline-flex;
@@ -1185,7 +1195,7 @@
         display: inline-flex;
       }
       .mob-fab-chat {
-        display: inline-flex;
+        display: none !important;
       }
     }
 
@@ -1197,25 +1207,52 @@
         display: inline !important;
       }
       .chat-header {
-        padding: 8px 10px;
+        height: 52px;
+        min-height: 52px;
+        padding: 0 10px;
         gap: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
       }
       .chat-header-info {
-        gap: 6px;
+        gap: 8px;
         flex: 1;
         min-width: 0;
+      }
+      .mob-menu-btn {
+        padding: 5px 9px;
+        border-radius: 12px;
+        font-size: 0.76rem;
+        gap: 4px;
+      }
+      .mob-chat-badge {
+        font-size: 0.62rem;
+        padding: 1px 5px;
       }
       .chat-header-avatar {
         width: 32px;
         height: 32px;
-        font-size: 0.95rem;
+        font-size: 0.92rem;
         border-radius: 8px;
+        flex-shrink: 0;
       }
       .chat-header-title {
-        font-size: 0.84rem;
+        font-size: 0.85rem;
+        gap: 5px;
+        min-width: 0;
+        flex: 1;
+      }
+      #header-title {
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+        min-width: 0;
+      }
+      #header-badge {
+        font-size: 0.56rem;
+        padding: 1px 4px;
+        flex-shrink: 0;
       }
       .chat-header-sub {
         display: none !important;
@@ -1224,32 +1261,90 @@
         display: none !important;
       }
       .header-actions {
-        gap: 4px;
+        gap: 5px;
         flex-shrink: 0;
       }
       .header-actions .btn {
-        padding: 5px 8px;
-        font-size: 0.74rem;
+        width: 34px;
+        height: 34px;
+        padding: 0;
+        font-size: 0.88rem;
+        justify-content: center;
+        border-radius: 10px;
       }
       .messages-wrap {
-        padding: 10px;
+        padding: 10px 8px;
+        min-height: 0;
       }
       .msg-row {
         max-width: 92%;
+        gap: 6px;
+      }
+      .msg-avatar {
+        width: 28px;
+        height: 28px;
+        font-size: 0.72rem;
+      }
+      .msg-bubble {
+        padding: 7px 10px;
+        font-size: 0.86rem;
+        border-radius: 12px;
+      }
+      .msg-meta {
+        font-size: 0.68rem;
+        gap: 4px;
+      }
+      .msg-media-preview {
+        max-width: 100% !important;
+      }
+      .msg-actions {
+        top: -6px;
+        right: 4px;
+        padding: 2px 4px;
+        gap: 2px;
+      }
+      .act-btn {
+        padding: 2px 4px;
+        font-size: 0.72rem;
       }
       .composer {
-        padding: 8px 10px;
+        padding: 6px 10px;
         padding-bottom: max(8px, env(safe-area-inset-bottom, 8px));
+        background: rgba(10, 13, 24, 0.96);
       }
       .quick-chips-row {
-        padding-bottom: 4px;
+        gap: 4px;
+        padding-bottom: 3px;
+        margin-bottom: 3px;
+        scrollbar-width: none;
+      }
+      .quick-chips-row::-webkit-scrollbar {
+        display: none;
+      }
+      .chip-btn {
+        padding: 3px 6px;
+        font-size: 0.66rem;
+        border-radius: 8px;
       }
       .comp-textarea {
-        font-size: 0.84rem;
+        font-size: 16px !important; /* Prevents iOS Safari auto-zoom */
         padding: 7px 10px;
+        min-height: 38px;
+        max-height: 75px;
+        line-height: 1.35;
+      }
+      .composer-actions {
+        gap: 4px;
       }
       .composer-actions .btn {
-        padding: 6px 10px;
+        height: 38px;
+        padding: 0 10px;
+        font-size: 0.8rem;
+        border-radius: 10px;
+      }
+      /* Prevent iOS zoom on search inputs */
+      .search-inp {
+        font-size: 16px !important;
       }
     }
   </style>
@@ -1364,11 +1459,6 @@
         </div>
       </header>
 
-      <!-- Mobile Floating Quick Switcher -->
-      <button class="mob-fab-chat" onclick="toggleSidebar(true)" title="Switch Group or DM">
-        💬 Switch Chat
-      </button>
-
       <!-- Message Feed -->
       <div class="messages-wrap" id="messages-wrap" onscroll="handleScroll()">
         <div class="messages-feed" id="messages-feed">
@@ -1399,7 +1489,8 @@
         <div class="quick-chips-row">
           <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.72rem; font-weight:800; color:var(--cyan); background:rgba(6,247,210,0.1); border:1px solid rgba(6,247,210,0.3); padding:3px 8px; border-radius:6px; cursor:pointer; user-select:none; margin-right:4px;" title="Checked: Executes as Command/AI and outputs to GC. Unchecked: Sends raw text message from bot.">
             <input type="checkbox" id="mode-command-toggle" checked style="accent-color:var(--cyan); cursor:pointer">
-            <span>⚡ Exec Output to GC</span>
+            <span class="desktop-text">⚡ Exec Output to GC</span>
+            <span class="mob-text">⚡ GC Exec</span>
           </label>
           <button class="chip-btn" onclick="insertPrompt('paw isko roast kar')">🔥 Savage Roast</button>
           <button class="chip-btn" onclick="insertPrompt('paw ek killer pickup line sunao')">💘 Rizz</button>
@@ -1409,7 +1500,7 @@
         </div>
 
         <div class="composer-input-row">
-          <textarea id="comp-inp" class="comp-textarea" rows="1" placeholder="Type message or /command as Paw Paw bot (Enter to send, Shift+Enter for newline)..." onkeydown="handleKeyDown(event)"></textarea>
+          <textarea id="comp-inp" class="comp-textarea" rows="1" placeholder="Type message or /command as Paw Paw bot..." onkeydown="handleKeyDown(event)"></textarea>
           
           <div class="composer-actions">
             <input type="file" id="media-file-inp" style="display:none" accept="image/*" onchange="handleFileSelected(this)">
