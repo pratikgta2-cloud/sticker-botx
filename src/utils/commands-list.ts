@@ -21,6 +21,7 @@ export const defaultCommands = [
   { command: "emojikang", description: "Kang premium emoji as regular sticker (/ek)" },
   { command: "emojipack", description: "Clone entire premium emoji pack as sticker pack (/ep)" },
   { command: "rmbg", description: "✂️ Remove background from photo/sticker (AI backgroundremover)" },
+  { command: "edit", description: "🎨 Image Editor Studio — 30+ filters & effects (reply to photo/sticker)" },
 
   { command: "upscale", description: "✨ AI Image Upscaler — 2x/4x/8x Real-ESRGAN GPU HD" },
   { command: "clonekang", description: "Clone entire replied sticker pack into your pack" },
@@ -63,7 +64,6 @@ export const defaultCommands = [
 
   { command: "ss", description: "🌐 Capture live website screenshot / preview (/ss <url>)" },
   { command: "sg", description: "🔍 SangMata — Check user name and username history (/sg)" },
-  { command: "num", description: "📱 Lookup mobile database records & info (/num <number>)" },
   { command: "afk", description: "Set Away From Keyboard status with reason" },
   { command: "ship", description: "Ship two users to find compatibility" },
   { command: "crush", description: "Find your random crush of the day" },

@@ -23,6 +23,7 @@ export const INLINE_COMMANDS: InlineCmdDef[] = [
   { cmd: "rotate", category: "image", categoryLabel: "🎨 Image & Sticker", title: "🔄 360° Rotate Animated Sticker (/ani rotate)", description: "Full 360 degree spin animation, no background change", messageText: (q) => `/ani rotate360 ${q || "fast"}`.trim() },
   { cmd: "upscale", category: "image", categoryLabel: "🎨 Image & Sticker", title: "✨ AI Image Upscaler (/upscale)", description: "2x/4x/8x Real-ESRGAN GPU HD upscaling", messageText: (q) => `/upscale ${q || "4x"}` },
   { cmd: "rmbg", category: "image", categoryLabel: "🎨 Image & Sticker", title: "✂️ Remove Background (/rmbg)", description: "AI background remover for photo or sticker", messageText: () => `/rmbg` },
+  { cmd: "edit", category: "image", categoryLabel: "🎨 Image & Sticker", title: "🎛️ Image Editor Studio (/edit)", description: "Reply to a photo/sticker with /edit — 30+ filters & effects", messageText: () => `/edit` },
   { cmd: "emoji", category: "image", categoryLabel: "🎨 Image & Sticker", title: "🚗 Emoji Sticker Maker (/emoji)", description: "Vector emoji sticker from word", messageText: (q) => `/emoji ${q || "cat"}` },
   { cmd: "dubu", category: "image", categoryLabel: "🎨 Image & Sticker", title: "🐻 Cartoon Dubu Sticker (/dubu)", description: "Cute cartoon character sticker", messageText: (q) => `/dubu ${q || "love"}` },
   { cmd: "gif", category: "image", categoryLabel: "🎨 Image & Sticker", title: "🎬 WebM Animated GIF (/gif)", description: "Search & generate animated WebM sticker loops", messageText: (q) => `/gif ${q || "cat dance"}` },
@@ -135,7 +136,6 @@ export const INLINE_COMMANDS: InlineCmdDef[] = [
 
   // 💻 DEV TOOLS & UTILITIES
   { cmd: "ss", category: "devtools", categoryLabel: "💻 Dev Tools", title: "🌐 Web Screenshot (/ss)", description: "Live website screenshot (mobile, fullpage, dark)", messageText: (q) => `/ss ${q || "https://google.com"}` },
-  { cmd: "num", category: "devtools", categoryLabel: "💻 Dev Tools", title: "📱 Mobile Lookup (/num)", description: "Lookup mobile database records & operator info", messageText: (q) => `/num ${q || "9876543210"}` },
 
   // 🧠 PSYCHO MODE
   { cmd: "psycho", category: "psycho", categoryLabel: "🧠 Psycho Mode", title: "🧠 AI Psycho Profile (/psycho)", description: "Savage psychological breakdown of user", messageText: (q) => `/psycho ${q || "@user"}` },
@@ -220,7 +220,7 @@ export const CATEGORY_DIRECTORIES = [
   { key: "engagement", title: "📢 Group Engagement Tools", desc: "Type '@bot group' — /leaderboard, /mycount, /all, /wrap", sample: "/leaderboard" },
   { key: "mod", title: "🛡️ Moderation & Shield", desc: "Type '@bot mod' — /mod panel, /ban, /mute, /warn, /rules", sample: "/mod" },
   { key: "voice", title: "🎵 Voice Notes & Audio", desc: "Type '@bot voice' — /say, /voice, /voices, /tr", sample: "/say Hello everyone" },
-  { key: "devtools", title: "💻 Dev Tools & Utilities", desc: "Type '@bot tools' — /ss live screenshot, /num lookup", sample: "/ss https://google.com" },
+  { key: "devtools", title: "💻 Dev Tools & Utilities", desc: "Type '@bot tools' — /ss live screenshot", sample: "/ss https://google.com" },
   { key: "psycho", title: "🧠 Psycho & Dark Mode", desc: "Type '@bot psycho' — /psycho, /expose, /fakechat", sample: "/psycho" },
 ];
 
@@ -329,7 +329,7 @@ export async function handleInlineQuery(ctx: Context) {
         },
       })),
       ...INLINE_COMMANDS.filter((c) =>
-        ["gen", "txt", "upscale", "mmfs", "gpt", "solve", "say", "tr", "roast", "quote", "wrap", "num", "mod", "leaderboard", "ship"].includes(c.cmd)
+        ["gen", "txt", "upscale", "mmfs", "gpt", "solve", "say", "tr", "roast", "quote", "wrap", "edit", "mod", "leaderboard", "ship"].includes(c.cmd)
       ).map((c, idx): InlineQueryResultArticle => ({
         type: "article",
         id: `featured_${c.cmd}_${idx}`,

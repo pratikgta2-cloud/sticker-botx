@@ -114,7 +114,6 @@ import { chatmodeHandler, genremodeHandler, forgetgroupHandler, groupMemoryHandl
 import { rememberHandler, forgetHandler, memoriesHandler, clearMemoryHandler } from "./handlers/memory-commands.js";
 
 import { groupBrainHandler } from "./handlers/groupbrain.js";
-import { numHandler, handleNumKeyReply } from "./handlers/num-lookup.js";
 import { historyHandler } from "./handlers/history.js";
 import { defaultCommands, ownerCommands } from "./utils/commands-list.js";
 import { generateImage, downloadImage } from "./services/image-gen.js";
@@ -566,6 +565,11 @@ export async function isBotAdminInGroup(ctx: Context): Promise<boolean> {
   if (!chatId) return false;
 
   const now = Date.now();
+  if (groupBotAdminCache.size > 500) {
+    for (const [cid, entry] of groupBotAdminCache.entries()) {
+      if (now - entry.cachedAt > 60_000) groupBotAdminCache.delete(cid);
+    }
+  }
   const cached = groupBotAdminCache.get(chatId);
 
   // If cached and valid (60s for true, 10s for false so promotion is quickly recognized)
@@ -591,6 +595,11 @@ async function sendMakeBotAdminAlert(ctx: Context) {
   if (!chatId) return;
 
   const now = Date.now();
+  if (lastAdminWarningTimestamp.size > 500) {
+    for (const [cid, ts] of lastAdminWarningTimestamp.entries()) {
+      if (now - ts > 60_000) lastAdminWarningTimestamp.delete(cid);
+    }
+  }
   const lastSent = lastAdminWarningTimestamp.get(chatId) || 0;
   // Anti-spam warning cooldown: at most once every 6 seconds per group
   if (now - lastSent < 6000) return;
@@ -790,13 +799,26 @@ const instaCooldowns = new Map<number, number>();
 const INSTA_COOLDOWN_MS = 5000; // 5 seconds per user
 const disabledInstaChats = new Set<number>();
 
+function pruneInstaCooldowns(now: number) {
+  for (const [userId, nextAllowed] of instaCooldowns.entries()) {
+    if (nextAllowed <= now) instaCooldowns.delete(userId);
+  }
+}
+
+function markInstaDisabled(chatId: number) {
+  // Bound warm-instance memory: group_settings DB is the source of truth, so
+  // clearing the negative cache only costs one extra DB read per chat.
+  if (disabledInstaChats.size >= 1000) disabledInstaChats.clear();
+  disabledInstaChats.add(chatId);
+}
+
 async function isInstaEnabled(chatId: number): Promise<boolean> {
   if (!chatId) return true;
   if (disabledInstaChats.has(chatId)) return false;
   try {
     const settings = await getGroupSettings(chatId);
     if (settings && settings.insta_enabled === false) {
-      disabledInstaChats.add(chatId);
+      markInstaDisabled(chatId);
       return false;
     }
   } catch (e) { }
@@ -808,7 +830,7 @@ async function setInstaEnabled(chatId: number, enabled: boolean): Promise<void> 
   if (enabled) {
     disabledInstaChats.delete(chatId);
   } else {
-    disabledInstaChats.add(chatId);
+    markInstaDisabled(chatId);
   }
   try {
     await setGroupSetting(chatId, "insta_enabled", enabled);
@@ -834,6 +856,7 @@ async function handleInstaDownload(ctx: any, targetUrl?: string) {
   const userId = ctx.from?.id;
   if (userId && userId !== OWNER_ID) {
     const now = Date.now();
+    pruneInstaCooldowns(now);
     const nextAllowed = instaCooldowns.get(userId) || 0;
     if (now < nextAllowed) {
       await ctx.reply("⏱️ Thoda ruko! Instagram reel downloading cooldown active hai.");
@@ -1210,8 +1233,7 @@ bot.command("help", async (ctx) => {
     `  • <code>/voices</code> — List all 28+ TTS voices\n` +
     `  • <code>/tr [lang]</code> — Transcribe voice note to text (Whisper AI)\n\n` +
     `💻 <b>DEV TOOLS & UTILITIES</b>\n` +
-    `  • <code>/ss &lt;url&gt;</code> — Live website screenshot & preview (mobile, fullpage, dark)\n` +
-    `  • <code>/num &lt;number&gt;</code> — Lookup mobile database records & address details 📱\n\n` +
+    `  • <code>/ss &lt;url&gt;</code> — Live website screenshot & preview (mobile, fullpage, dark)\n\n` +
     `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
     `💡 <i>Tip: Tap the button below to search & use commands inline!</i>`;
 
@@ -1382,7 +1404,6 @@ bot.command("sen", sendHandler);
 bot.command(["fflood", "flood", "userflood", "slowuser"], ffloodHandler);
 bot.command("wri", writeHandler);
 bot.command("check", checkHandler);
-bot.command(["num", "num2", "number", "whois", "hitek", "numkey", "addnumkey"], numHandler);
 
 bot.command("afk", afkHandler);
 
@@ -1565,7 +1586,7 @@ bot.on("callback_query:data", async (ctx) => {
   const data = ctx.callbackQuery.data;
 
   // ── Edit Image callback router ──
-  if (data.startsWith("edit_")) {
+  if (data.startsWith("edit_") || data.startsWith("editcat_")) {
     await editCallbackHandler(ctx);
     return;
   }
@@ -1799,14 +1820,12 @@ bot.on("callback_query:data", async (ctx) => {
 bot.on("inline_query", handleInlineQuery);
 
 // ═══════════════════════════════════════
-//  NUMBER LOOKUP KEY INTERCEPTOR
+//  MEME TEXT REPLY INTERCEPTOR
 // ═══════════════════════════════════════
 bot.use(async (ctx, next) => {
   if (ctx.message?.text) {
     const memeHandled = await handleMemeTextReply(ctx);
     if (memeHandled) return;
-    const handled = await handleNumKeyReply(ctx);
-    if (handled) return;
   }
   await next();
 });

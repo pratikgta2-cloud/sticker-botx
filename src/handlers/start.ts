@@ -1166,14 +1166,6 @@ const FEATURE_INFO: Record<string, { text: string; category: string }> = {
       `• /ss dark <url> — 🌙 Dark mode capture\n` +
       `• Reply to any message containing a URL with /ss!`,
   },
-  num: {
-    category: "devtools",
-    text:
-      `📱 MOBILE LOOKUP (/num)\n` +
-      `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-      `📌 Command: /num <number>\n\n` +
-      `Mobile database records, operator & details lookup!`,
-  },
 };
 
 // ═══════════════════════════════════════

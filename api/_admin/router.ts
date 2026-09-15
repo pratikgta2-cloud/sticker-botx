@@ -1,5 +1,4 @@
 import { VercelRequest, VercelResponse } from "@vercel/node";
-import accessKeysHandler from "./access-keys.js";
 import aiConsoleHandler from "./ai-console.js";
 import broadcastLogsHandler from "./broadcast-logs.js";
 import broadcastTriggerHandler from "./broadcast-trigger.js";
@@ -18,7 +17,6 @@ import toggleUserHandler from "./toggle-user.js";
 import usersHandler from "./users.js";
 
 const routes: Record<string, (req: VercelRequest, res: VercelResponse) => any> = {
-  "access-keys": accessKeysHandler,
   "ai-console": aiConsoleHandler,
   "broadcast-logs": broadcastLogsHandler,
   "broadcast-trigger": broadcastTriggerHandler,
