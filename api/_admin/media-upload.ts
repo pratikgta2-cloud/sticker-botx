@@ -10,7 +10,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const key = req.query.key;
-  if (key !== "Pratik8901") {
+  if (key !== "Pratik8901" && key !== "cyraxzod") {
     return res.status(401).json({ error: "Unauthorized" });
   }
 
@@ -23,7 +23,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, "");
     const buffer = Buffer.from(cleanBase64, "base64");
 
-    const targetOwner = OWNER_ID || 8703900525;
+    const targetOwner = OWNER_ID || 8247812602;
     try {
       const sent = await bot.api.sendPhoto(targetOwner, new InputFile(buffer, filename), {
         caption: "📎 Broadcast Attachment Uploaded",

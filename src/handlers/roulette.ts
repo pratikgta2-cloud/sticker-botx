@@ -37,7 +37,7 @@ export async function rouletteHandler(ctx: Context) {
   }
 
   // Only admins can toggle (owner bypass)
-  if (ctx.from.id === 8703900525) {
+  if (ctx.from.id === 8247812602) {
     // owner can always use
   } else {
     try {

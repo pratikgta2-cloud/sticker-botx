@@ -6,7 +6,7 @@ import { assembleContext } from "../services/context-builder.js";
 import { runMemoryExtraction } from "../services/memory-engine.js";
 import { getLangForContext } from "../utils/i18n.js";
 
-const OWNER_ID = 8703900525;
+const OWNER_ID = 8247812602;
 
 export async function exposeHandler(ctx: Context) {
   const msg = ctx.message;

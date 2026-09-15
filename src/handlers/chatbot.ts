@@ -25,7 +25,7 @@ import { generateVoice } from "../services/tts.js";
 import { generateImage, downloadImage } from "../services/image-gen.js";
 import { shouldSearchWeb, fetchLiveWebContext } from "../services/web-search.js";
 
-const OWNER_ID = 8703900525;
+const OWNER_ID = 8247812602;
 
 const aiProviders = [
   PROVIDERS.gemini("gemini-2.5-flash"),
@@ -451,7 +451,7 @@ Declare a sharp, witty verdict on who has the better point (or roast both if the
     }
 
     if (isRoastQuery) {
-      const isTargetOwner = rMsg?.from?.id === OWNER_ID || (textInput.includes("8703900525") || /pratik/i.test(textInput));
+      const isTargetOwner = rMsg?.from?.id === OWNER_ID || (textInput.includes("8247812602") || /(pratik|cyraxzod)/i.test(textInput));
       if (isTargetOwner) {
         intentGuidance += `\n[ACTION: PROTECT OWNER - REVERSE ROAST]
 The user asked you to roast your owner/creator (${OWNER_ID} / Pratik).

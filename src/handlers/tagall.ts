@@ -11,7 +11,7 @@ const aiProviders = [
   PROVIDERS.gemini("gemini-2.5-flash"),
 ];
 
-const OWNER_ID = 8703900525;
+const OWNER_ID = 8247812602;
 
 /** Inline keyboard for instant Opt Out / Opt In */
 export function tagOptKeyboard() {

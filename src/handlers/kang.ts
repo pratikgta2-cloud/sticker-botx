@@ -322,7 +322,7 @@ function isPackFullError(err: any): boolean {
 
 function getErrorMessage(err: any): string {
   if (isNotWhitelistedError(err)) {
-    return "Bot ko sticker set banane ka permission nahi hai!\nOwner ko contact karo: @Pratik8901";
+    return "Bot ko sticker set banane ka permission nahi hai!\nOwner ko contact karo: @cyraxzod";
   }
   if (isPeerIdError(err)) {
     return "Pehle bot ko private chat me /start karo, phir group me /kang use karo!\n\n👉 /start in private chat with bot";

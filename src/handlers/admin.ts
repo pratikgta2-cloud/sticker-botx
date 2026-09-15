@@ -2,7 +2,7 @@ import { Context, InlineKeyboard } from "grammy";
 import { getUserStats, getAllUsers, getAllGroupChats, getUserChats, getUserByUsername, setActive, saveBroadcastLog, getBroadcastRecipientsForDelete, markBroadcastLogDeleted } from "../db/index.js";
 import { callAIRace, PROVIDERS } from "../services/ai-client.js";
 
-const OWNER_ID = 8703900525;
+const OWNER_ID = 8247812602;
 
 export const BROADCAST_MESSAGE =
   `🐱 _*Paw Paw Bot is here!*_ 🐾\n\n` +
@@ -900,7 +900,7 @@ export async function sendUpdateHandler(ctx: Context) {
 
 🚀 Live & Deployed on Vercel Production!`;
 
-  const OWNER_IDS = [8703900525];
+  const OWNER_IDS = [8247812602];
   let count = 0;
   for (const ownerId of OWNER_IDS) {
     try {

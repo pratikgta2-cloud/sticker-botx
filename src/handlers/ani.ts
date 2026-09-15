@@ -13,7 +13,7 @@ import { processStickerImage } from "../services/emoji-text-fallback.js";
 import { replyEphemeral } from "../utils/ephemeral.js";
 import sharp from "sharp";
 
-const OWNER_ID = 8703900525;
+const OWNER_ID = 8247812602;
 
 const HELP_TEXT =
   `🎬 *ANIMATED STICKER ENGINE* 🐾\n` +

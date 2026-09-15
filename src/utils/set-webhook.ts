@@ -1,7 +1,7 @@
 import { BOT_TOKEN } from "../config.js";
 import { defaultCommands, ownerCommands } from "./commands-list.js";
 
-const OWNER_ID = 8703900525;
+const OWNER_ID = 8247812602;
 
 async function run() {
   const url = process.argv[2];

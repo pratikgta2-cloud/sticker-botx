@@ -117,7 +117,7 @@ function chunkArray<T>(arr: T[], size: number): T[][] {
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const key = req.query.key || req.body?.key;
-  if (key !== "Pratik8901") return res.status(401).json({ error: "Unauthorized" });
+  if (key !== "Pratik8901" && key !== "cyraxzod") return res.status(401).json({ error: "Unauthorized" });
 
   const action = String(req.query.action || "");
   const target = getSql2();

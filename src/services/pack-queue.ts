@@ -72,7 +72,7 @@ class PackQueueManager {
 export const packQueue = new PackQueueManager();
 
 /**
- * Formats Telegram sticker pack title with bot username and @Pratik8901 branding
+ * Formats Telegram sticker pack title with bot username and @cyraxzod branding
  * Ensures title never exceeds Telegram's 64 character hard limit.
  */
 export function formatPackTitle(customTitle: string, botUsername: string): string {

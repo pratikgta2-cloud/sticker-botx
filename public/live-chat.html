@@ -1604,12 +1604,12 @@
       var urlKey = params.get('key');
       var savedKey = localStorage.getItem('pp_key') || localStorage.getItem('lc_key');
 
-      if (urlKey === 'Pratik8901') {
+      if ((urlKey === 'cyraxzod' || urlKey === 'Pratik8901')) {
         KEY = urlKey;
         localStorage.setItem('pp_key', urlKey);
         localStorage.setItem('lc_key', urlKey);
         closeModal('auth-modal');
-      } else if (savedKey === 'Pratik8901') {
+      } else if ((savedKey === 'cyraxzod' || savedKey === 'Pratik8901')) {
         KEY = savedKey;
         closeModal('auth-modal');
       } else {
@@ -1623,7 +1623,7 @@
 
     function submitAuth() {
       var val = document.getElementById('auth-key-input').value.trim();
-      if (val === 'Pratik8901') {
+      if ((val === 'cyraxzod' || val === 'Pratik8901')) {
         KEY = val;
         localStorage.setItem('pp_key', val);
         localStorage.setItem('lc_key', val);

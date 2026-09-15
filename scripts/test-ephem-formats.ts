@@ -5,7 +5,7 @@ const BOT_TOKEN = process.env.BOT_TOKEN;
 
 async function test() {
   const chatId = -1004391522075; // Group where bot is admin
-  const userId = 8703900525; // Owner ID
+  const userId = 8247812602; // Owner ID
 
   // Format 1: ephemeral_message_parameters object with receiver_user_id
   const r1 = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {

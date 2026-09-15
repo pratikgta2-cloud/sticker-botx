@@ -19,7 +19,7 @@ export async function checkHandler(ctx: Context) {
       `❌ **Usage**:\n` +
       `• \`/check <userid>\`\n` +
       `• \`/check <@username>\` (must be registered in database)\n\n` +
-      `Example: \`/check 8703900525\` or \`/check @username\``,
+      `Example: \`/check 8247812602\` or \`/check @username\``,
       { parse_mode: "Markdown" }
     );
     return;

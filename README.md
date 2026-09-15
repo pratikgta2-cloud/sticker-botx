@@ -205,4 +205,4 @@ This project is configured to run on Vercel serverless functions in Webhook mode
 *   **grammY:** [grammY Framework License](https://grammy.dev/)
 *   **Edge TTS / travisvn:** Edge TTS implementation.
 *   **Dudu-Bubu Art:** Third party copyrighted IP (Dudu & Bubu bear cartoon models). Use responsibly.
-*   Built and maintained by **Pratik** (Support: [@Pratik8901](https://t.me/Pratik8901)).
+*   Built and maintained by **Pratik** (Support: [@cyraxzod](https://t.me/cyraxzod)).

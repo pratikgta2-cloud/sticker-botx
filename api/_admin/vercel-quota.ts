@@ -6,7 +6,7 @@ const TEAM_ID = "team_A9m6GGCDcPPDxgkvnDl8lDSx";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const key = req.query.key;
-  if (key !== "Pratik8901") {
+  if (key !== "Pratik8901" && key !== "cyraxzod") {
     return res.status(401).json({ error: "Unauthorized. Key parameter required (?key=Pratik8901)" });
   }
 

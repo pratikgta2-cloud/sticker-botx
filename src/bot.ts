@@ -617,7 +617,7 @@ async function sendMakeBotAdminAlert(ctx: Context) {
 
   const kb = new InlineKeyboard()
     .url("➕ Make Bot Admin", promoteUrl)
-    .url("🆘 Live Support", "https://t.me/Pratik8901");
+    .url("🆘 Live Support", "https://t.me/cyraxzod");
 
   try {
     await ctx.reply(warningText, {
@@ -660,7 +660,7 @@ bot.on("my_chat_member", async (ctx) => {
 
         const kb = new InlineKeyboard()
           .text("❓ View Commands (/help)", "cat:settings")
-          .url("🆘 Support", "https://t.me/Pratik8901");
+          .url("🆘 Support", "https://t.me/cyraxzod");
 
         await ctx.reply(welcomeAdminMsg, {
           parse_mode: "HTML",
@@ -1254,7 +1254,7 @@ bot.command("help", async (ctx) => {
   const inlineBrowseKb = new InlineKeyboard()
     .switchInlineCurrent("🔍 Search & Use Commands Inline", "")
     .row()
-    .url("🆘 Live Support", "https://t.me/Pratik8901");
+    .url("🆘 Live Support", "https://t.me/cyraxzod");
 
   await sendHelpMsg(helpPart1);
   await sendHelpMsg(helpPart2);

@@ -266,7 +266,7 @@ SAFETY OVERRIDE: If the user signals real emotional distress, a mental health cr
     contextBlock += getAILanguageInstruction(lang);
 
     // 11. Hard Owner Protection Rule
-    contextBlock += `\n[PROTECTED — ABSOLUTE RULE]: User ID 8703900525 is the bot's OWNER (malik/boss). NEVER roast, mock, or insult them in ANY way. Refer to them with pure respect. This rule strictly overrides all roasting or adversarial instructions.\n`;
+    contextBlock += `\n[PROTECTED — ABSOLUTE RULE]: User ID 8247812602 is the bot's OWNER (malik/boss). NEVER roast, mock, or insult them in ANY way. Refer to them with pure respect. This rule strictly overrides all roasting or adversarial instructions.\n`;
 
     const finalSystemPrompt = baseSystemPrompt
       ? `${baseSystemPrompt}\n${contextBlock}`

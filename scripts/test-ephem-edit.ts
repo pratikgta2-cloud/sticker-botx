@@ -10,7 +10,7 @@ async function test() {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       chat_id: -1004391522075,
-      receiver_user_id: 8703900525,
+      receiver_user_id: 8247812602,
       message_id: 999999,
       ephemeral_message_id: 999999,
       text: "updated text"
@@ -24,7 +24,7 @@ async function test() {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       chat_id: -1004391522075,
-      receiver_user_id: 8703900525,
+      receiver_user_id: 8247812602,
       ephemeral_message_id: 999999,
       text: "updated text"
     })
