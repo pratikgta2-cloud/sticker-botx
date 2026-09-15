@@ -71,7 +71,7 @@ import { isUserFloodThrottled } from "./services/flood-control.js";
 import { screenshotHandler, screenshotCallbackHandler } from "./handlers/screenshot.js";
 
 import { gifHandler } from "./handlers/gif.js";
-import { wrapHandler, wrapCallbackHandler, checkAndSendAutoWrapped, startWrapCronScheduler } from "./handlers/wrap.js";
+import { wrapHandler, wrapCallbackHandler } from "./handlers/wrap.js";
 import { statsHandler } from "./handlers/stats.js";
 import { supportTicketHandler, supportCallbackHandler } from "./handlers/support.js";
 import {
@@ -429,9 +429,6 @@ bot.use(async (ctx, next) => {
 
     const isCommand = Boolean(msg.text?.startsWith("/") || msg.caption?.startsWith("/"));
     if (!isCommand && !isGame) {
-      // Check & send automated weekly/monthly group wrapped if due
-      void checkAndSendAutoWrapped(ctx).catch(() => { });
-
       // AI Game Winner Congratulation & Loser Roast Commentary
       void handleGameCommentary(ctx).catch(() => { });
 
@@ -1854,8 +1851,6 @@ async function main() {
   } catch (err: any) {
     console.error("Auto-sync failed on startup:", err.message);
   }
-
-  startWrapCronScheduler(bot);
 
   bot.start({
     onStart: (info) => {

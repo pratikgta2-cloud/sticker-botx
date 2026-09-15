@@ -210,90 +210,17 @@ export async function wrapCallbackHandler(ctx: Context) {
   }
 }
 
-/** Broadcast automated daily/weekly wrap card to all active group chats at 11:59 PM */
-export async function sendAutoWrapToAllGroups(botInstance: any, forcePeriod?: "daily" | "weekly") {
-  const period = forcePeriod || "daily";
-  console.log(`[AUTO-WRAP] Running automated 11:59 PM ${period.toUpperCase()} wrap delivery...`);
-
-  try {
-    // Find all active group chats from past 24 hours
-    const activeGroups = await sql`
-      SELECT DISTINCT group_id, COALESCE(chat_title, 'Group Chat') as group_title
-      FROM chat_messages
-      WHERE group_id < 0 AND created_at >= now() - INTERVAL '24 hours'
-    `;
-
-    if (!activeGroups || activeGroups.length === 0) {
-      console.log(`[AUTO-WRAP] No active group chats found in past 24 hours.`);
-      return;
-    }
-
-    for (const g of activeGroups) {
-      const groupId = Number(g.group_id);
-      const title = g.group_title || "Group Chat";
-
-      try {
-        const data = await fetchGroupWrappedData(groupId, title, period);
-        if (data.totalMsgs === 0) continue;
-
-        const imageBuffer = await renderMasterWrapCard(data);
-
-        const caption =
-          `🎁 *AUTOMATED ${period.toUpperCase()} WRAPPED (11:59 PM)* 🐾\n` +
-          `━━━━━━━━━━━━━━━━━━━━━\n\n` +
-          `💬 *Total Yaps:* ${data.totalMsgs.toLocaleString()}\n` +
-          `👥 *Active Members:* ${data.totalChatters}\n` +
-          `🏆 *Top Yapper:* ${data.topChatters[0]?.firstName || "Squad Champion"}\n` +
-          `🎭 *Group Vibe:* ${data.groupVibe}\n\n` +
-          `✨ *Daily Paw Paw Wrap Deck Ready!*`;
-
-        await botInstance.api.sendPhoto(groupId, new InputFile(imageBuffer, `auto-wrapped-${groupId}.png`), {
-          caption,
-          parse_mode: "Markdown",
-          reply_markup: wrapMenuKeyboard(period, groupId),
-        });
-
-        console.log(`[AUTO-WRAP] Sent ${period} wrap to group ${groupId} (${title})`);
-      } catch (err: any) {
-        console.error(`[AUTO-WRAP-ERR] Group ${groupId}:`, err?.message || err);
-      }
-    }
-  } catch (err: any) {
-    console.error("[AUTO-WRAP-CRON-ERR]:", err?.message || err);
-  }
+/** Broadcast automated daily/weekly wrap card to all active group chats (Disabled) */
+export async function sendAutoWrapToAllGroups(_botInstance: any, _forcePeriod?: "daily" | "weekly") {
+  console.log("[AUTO-WRAP] Automatic wrap delivery is disabled by user request. Skipping.");
 }
 
-let lastAutoWrapSentDate = "";
-
-/** In-memory background scheduler running every 60s checking for 23:59 IST (11:59 PM IST) */
-export function startWrapCronScheduler(botInstance: any) {
-  setInterval(async () => {
-    try {
-      const nowIST = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
-      const hours = nowIST.getHours();
-      const minutes = nowIST.getMinutes();
-      const dateStr = nowIST.toISOString().slice(0, 10);
-      const dayOfWeek = nowIST.getDay(); // 0 = Sunday
-
-      if (hours === 23 && minutes === 59 && lastAutoWrapSentDate !== dateStr) {
-        lastAutoWrapSentDate = dateStr;
-        console.log(`[CRON-SCHEDULER] Firing 11:59 PM IST Auto-Wrap for date: ${dateStr}`);
-
-        // Send Daily Wrap
-        await sendAutoWrapToAllGroups(botInstance, "daily");
-
-        // On Sunday night at 11:59 PM, also send Weekly Wrap
-        if (dayOfWeek === 0) {
-          await sendAutoWrapToAllGroups(botInstance, "weekly");
-        }
-      }
-    } catch (err: any) {
-      console.error("[CRON-SCHEDULER-ERR]:", err?.message || err);
-    }
-  }, 60000);
+/** In-memory background scheduler running every 60s checking for 23:59 IST (Disabled) */
+export function startWrapCronScheduler(_botInstance: any) {
+  console.log("[CRON-SCHEDULER] Auto-wrap cron scheduler is disabled by user request.");
 }
 
-/** Silent background check */
+/** Silent background check (Disabled) */
 export async function checkAndSendAutoWrapped(_ctx: Context) {
-  // Silent check
+  // Automatic wrap delivery is disabled
 }

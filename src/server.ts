@@ -4,7 +4,6 @@ import path from "path";
 import { bot, currentContextStore } from "./bot.js";
 import { initDB } from "./db/index.js";
 import { BOT_TOKEN, OWNER_ID } from "./config.js";
-import { startWrapCronScheduler } from "./handlers/wrap.js";
 import { callAIRace, PROVIDERS } from "./services/ai-client.js";
 
 const PORT = Number(process.env.PORT) || 7860;
@@ -192,8 +191,6 @@ Personality:
     } catch (e: any) {
       console.warn("⚠️ Failed to delete webhook:", e.message);
     }
-
-    startWrapCronScheduler(bot);
 
     bot.start({
       onStart: (info) => {
