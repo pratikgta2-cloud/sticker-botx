@@ -1256,20 +1256,164 @@
       gap: 6px;
       align-items: center;
     }
+    .nlc-quick-chips {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .nlc-backdrop {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      z-index: 120;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+    }
+    .nlc-backdrop.open {
+      display: block;
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .nlc-sb-close-btn {
+      display: none;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      color: #FFF;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      align-items: center;
+      justify-content: center;
+      transition: 0.15s;
+    }
+    .nlc-sb-close-btn:hover {
+      background: rgba(255, 0, 68, 0.2);
+      border-color: #ff0044;
+      color: #ff0044;
+    }
+    .nlc-mob-fab {
+      display: none;
+      position: absolute;
+      bottom: 70px;
+      right: 14px;
+      background: linear-gradient(135deg, var(--pink), #8B5CF6);
+      color: #FFF;
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 8px 14px;
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 6px 20px rgba(236, 72, 153, 0.5);
+      cursor: pointer;
+      z-index: 25;
+      align-items: center;
+      gap: 6px;
+      user-select: none;
+    }
+    .nlc-mob-fab:active {
+      transform: scale(0.95);
+    }
     @media (max-width: 900px) {
+      .nlc-layout {
+        height: calc(100dvh - 120px);
+        min-height: 480px;
+        border-radius: 12px;
+      }
       .nlc-sidebar {
-        position: absolute;
+        position: fixed;
         top: 0;
         bottom: 0;
-        left: -320px;
-        z-index: 30;
+        left: 0;
+        width: min(320px, 86vw);
+        height: 100dvh;
+        transform: translateX(-100%);
+        z-index: 130;
+        box-shadow: none;
+        transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
       }
       .nlc-sidebar.open {
-        left: 0;
-        box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+        transform: translateX(0);
+        box-shadow: 0 0 50px rgba(0, 0, 0, 0.95);
       }
       .nlc-mob-btn {
         display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: linear-gradient(135deg, rgba(255, 121, 198, 0.22), rgba(189, 147, 249, 0.25));
+        border: 1px solid rgba(255, 121, 198, 0.45);
+        color: #FFF;
+        padding: 5px 10px;
+        border-radius: 20px;
+        font-size: 0.78rem;
+        font-weight: 800;
+        cursor: pointer;
+        flex-shrink: 0;
+        box-shadow: 0 2px 8px rgba(255, 121, 198, 0.2);
+        white-space: nowrap;
+      }
+      .nlc-sb-close-btn {
+        display: inline-flex;
+      }
+      .nlc-mob-fab {
+        display: inline-flex;
+      }
+    }
+    @media (max-width: 640px) {
+      .nlc-chat-header {
+        padding: 8px 10px;
+        gap: 6px;
+      }
+      .nlc-header-avatar {
+        width: 32px;
+        height: 32px;
+        font-size: 0.95rem;
+      }
+      .nlc-header-title {
+        font-size: 0.85rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .nlc-header-sub {
+        display: none !important;
+      }
+      .nlc-messages-wrap {
+        padding: 10px;
+      }
+      .nlc-msg-row {
+        max-width: 94%;
+      }
+      .nlc-input-container {
+        padding: 8px 10px;
+        padding-bottom: max(8px, env(safe-area-inset-bottom, 8px));
+      }
+      .nlc-input-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+      }
+      .nlc-quick-chips {
+        display: flex;
+        gap: 5px;
+        overflow-x: auto;
+        padding-bottom: 2px;
+      }
+      .nlc-quick-chips .btn {
+        padding: 4px 8px;
+        font-size: 0.72rem;
+        white-space: nowrap;
+      }
+      #nlc-send-btn {
+        padding: 6px 12px;
       }
     }
   </style>
@@ -1694,10 +1838,16 @@
       <!-- Native Live Chat Tab (Unified & Fast) -->
       <div class="tab-c" id="tab-livechat">
         <div class="nlc-layout">
+          <!-- Mobile Backdrop -->
+          <div class="nlc-backdrop" id="nlc-backdrop" onclick="nlcToggleSidebar(false)"></div>
+
           <!-- Channels & DMs Sidebar -->
           <div class="nlc-sidebar" id="nlc-sb-pane">
             <div class="nlc-sb-head">
-              <input type="text" id="nlc-search" class="inp" placeholder="🔍 Search groups or users..." oninput="nlcFilterChats(this.value)">
+              <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
+                <input type="text" id="nlc-search" class="inp" placeholder="🔍 Search groups or users..." oninput="nlcFilterChats(this.value)" style="flex:1;margin:0">
+                <button class="nlc-sb-close-btn" onclick="nlcToggleSidebar(false)" title="Close Chats">✕</button>
+              </div>
               <div class="nlc-sb-tabs">
                 <button class="nlc-tab-btn active" id="nlc-tab-all" onclick="nlcSwitchCategory('all')">🌐 All</button>
                 <button class="nlc-tab-btn" id="nlc-tab-groups" onclick="nlcSwitchCategory('groups')">👥 Groups (<span id="nlc-grp-cnt">0</span>)</button>
@@ -1723,20 +1873,28 @@
           <!-- Active Message Feed Area -->
           <div class="nlc-main">
             <div class="nlc-chat-header">
-              <div style="display:flex;align-items:center;gap:10px">
-                <button class="btn btn-s btn-c nlc-mob-btn" onclick="nlcToggleSidebar()">☰ Chats</button>
+              <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
+                <button class="nlc-mob-btn" onclick="nlcToggleSidebar(true)" title="Open Channels & DMs">
+                  💬 <span>Chats</span> <span id="nlc-mob-badge" style="font-size:0.65rem;background:var(--pink);color:#fff;padding:1px 5px;border-radius:10px;margin-left:2px">0</span>
+                </button>
                 <div class="nlc-header-avatar" id="nlc-h-avatar">🌐</div>
-                <div>
+                <div style="min-width:0;flex:1">
                   <div class="nlc-header-title" id="nlc-h-title">Global Live Firehose</div>
                   <div class="nlc-header-sub" id="nlc-h-sub">Streaming all incoming messages from every group & DM in real-time</div>
                 </div>
               </div>
-              <div style="display:flex;gap:6px;align-items:center">
+              <div style="display:flex;gap:5px;align-items:center;flex-shrink:0">
+                <a href="/live-chat" target="_blank" class="btn btn-s btn-c" title="Open Full Dedicated Live Chat Screen" style="text-decoration:none">↗ Full</a>
                 <button class="btn btn-s btn-c" id="nlc-action-link" style="display:none" onclick="nlcCopyGroupLink()">🔗 Link</button>
                 <button class="btn btn-s btn-c" id="nlc-action-members" style="display:none" onclick="nlcOpenMembersModal()">👥 Members</button>
-                <button class="btn btn-s" onclick="nlcFetchDelta(true)">🔄 Refresh</button>
+                <button class="btn btn-s" onclick="nlcFetchDelta(true)">🔄 Sync</button>
               </div>
             </div>
+
+            <!-- Mobile Floating Switcher FAB -->
+            <button class="nlc-mob-fab" onclick="nlcToggleSidebar(true)" title="Switch Group or DM">
+              💬 Switch Chat
+            </button>
 
             <!-- Messages Stream -->
             <div class="nlc-messages-wrap" id="nlc-messages-wrap" onscroll="nlcHandleScroll()">
@@ -1762,13 +1920,16 @@
                 <button class="nlc-cancel-reply" onclick="nlcCancelReply()">✕</button>
               </div>
               <div class="nlc-input-row">
-                <input type="text" id="nlc-msg-input" class="inp" placeholder="Type message or /command as Paw Paw Bot..." onkeypress="if(event.key==='Enter')nlcSendMessage()">
-                <div class="nlc-input-actions">
+                <div class="nlc-quick-chips">
                   <button class="btn btn-s btn-c" title="Quick AI Burn" onclick="nlcInsertText('paw isko roast kar')">🔥 Roast</button>
                   <button class="btn btn-s btn-c" title="Rizz Shayari" onclick="nlcInsertText('paw ek killer pickup line sunao')">💘 Rizz</button>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;flex:1">
+                  <input type="text" id="nlc-msg-input" class="inp" placeholder="Type message or /command as Paw Paw Bot..." onkeypress="if(event.key==='Enter')nlcSendMessage()" style="margin:0;flex:1">
                   <button class="btn btn-s" id="nlc-send-btn" onclick="nlcSendMessage()">⚡ Send</button>
                 </div>
               </div>
+            </div>
             </div>
           </div>
         </div>
@@ -3371,6 +3532,12 @@
       });
 
       listEl.innerHTML = h || '<div style="color:var(--muted);font-size:0.8rem;text-align:center;padding:1.5rem">No chats found</div>';
+
+      var nlcBadge = document.getElementById('nlc-mob-badge');
+      if (nlcBadge) {
+        var total = (nlcChats ? nlcChats.length : 0) + (nlcDms ? nlcDms.length : 0);
+        nlcBadge.textContent = total > 0 ? total : items.length;
+      }
     }
 
     function nlcSelectChat(chatId, title, avatar, invite) {
@@ -3407,10 +3574,7 @@
       nlcRenderSidebar();
       nlcFetchDelta(true);
 
-      var sb = document.getElementById('nlc-sb-pane');
-      if (sb && window.innerWidth < 900) {
-        sb.classList.remove('open');
-      }
+      nlcToggleSidebar(false);
     }
 
     function nlcFetchDelta(force) {
@@ -3726,9 +3890,18 @@
       showGroup(0, nlcActiveChatId, nlcActiveChatTitle);
     }
 
-    function nlcToggleSidebar() {
+    function nlcToggleSidebar(forceState) {
       var sb = document.getElementById('nlc-sb-pane');
-      if (sb) sb.classList.toggle('open');
+      var bd = document.getElementById('nlc-backdrop');
+      if (!sb) return;
+      var isOpen = (typeof forceState === 'boolean') ? forceState : !sb.classList.contains('open');
+      if (isOpen) {
+        sb.classList.add('open');
+        if (bd) bd.classList.add('open');
+      } else {
+        sb.classList.remove('open');
+        if (bd) bd.classList.remove('open');
+      }
     }
 
     // ══════════ Database Interactive CRUD Manager ══════════
