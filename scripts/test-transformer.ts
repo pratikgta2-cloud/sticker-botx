@@ -29,7 +29,7 @@ async function run() {
       message_id: 1,
       date: 123,
       chat: { id: 123, type: "private" },
-      from: { id: 8703900525, is_bot: false, first_name: "test" },
+      from: { id: 8247812602, is_bot: false, first_name: "test" },
       text: "/test",
       entities: [{ type: "bot_command", offset: 0, length: 5 }]
     }

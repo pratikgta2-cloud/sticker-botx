@@ -49,7 +49,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        chat_id: 8703900525,
+        chat_id: 8247812602,
         text: "🐾 <b>Paw Paw Bot Diagnostic Ping!</b>\nTelegram API send test is working! 🚀",
         parse_mode: "HTML",
       }),

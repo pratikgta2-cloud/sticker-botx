@@ -1,6 +1,6 @@
 # 🚀 Paw Paw AI Bot — Ultimate Master Documentation (DAY 1 TO NOW)
 
-> **Owner**: @Pratik8901  
+> **Owner**: @cyraxzod  
 > **Bot Name**: Paw Paw AI / Sticker Bot  
 > **Persona**: Srijana's Best Friend (100% Female Identity)  
 > **Production Web App**: [https://sticker-bot-nu.vercel.app](https://sticker-bot-nu.vercel.app)  

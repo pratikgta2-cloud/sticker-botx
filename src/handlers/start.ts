@@ -27,7 +27,7 @@ import {
 import { getLangForContext, getWelcomeMessage, getCategoryMessages, getFeatureInfo, getHelpText, t, type Lang } from "../utils/i18n.js";
 
 const BOT_USERNAME = "PawPawKitten_bot";
-const OWNER_ID = 8703900525;
+const OWNER_ID = 8247812602;
 
 // ═══════════════════════════════════════
 //  CATEGORY HEADERS

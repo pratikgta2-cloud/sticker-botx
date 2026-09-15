@@ -3,7 +3,7 @@ import { clearChatHistory } from "../services/chat-history.js";
 import { clearUserMemoryDb } from "../services/memory-engine.js";
 import { getLangForContext } from "../utils/i18n.js";
 
-const OWNER_ID = 8703900525;
+const OWNER_ID = 8247812602;
 
 export async function clearHandler(ctx: Context) {
   const replyToId = ctx.message?.message_id;

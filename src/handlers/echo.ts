@@ -85,7 +85,7 @@ export async function echoHandler(ctx: Context) {
   const lang = await getLangForContext(ctx);
 
   // 1. Cooldown check (Owner bypass)
-  const isOwnerUser = requesterId === 8703900525;
+  const isOwnerUser = requesterId === 8247812602;
   if (!isOwnerUser && isEchoOnCooldown(requesterId)) {
     const remainingSecs = Math.ceil((2 * 60 * 1000 - (Date.now() - (echoCooldowns.get(requesterId) || 0))) / 1000);
     await ctx.reply(

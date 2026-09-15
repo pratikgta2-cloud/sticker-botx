@@ -15,7 +15,7 @@ const promoMessageHtml = `✨ <b>Paw Paw Bot</b> • @PawPawKitten_bot 🐾
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 ⚡️ <b>100% Free</b> • <b>Lag-Free</b> • <b>24/7 Online</b>
-👑 <b>Owner:</b> @Pratik8901
+👑 <b>Owner:</b> @cyraxzod
 
 👉 <b>Add to Group:</b> <a href="https://t.me/PawPawKitten_bot?startgroup=true">@PawPawKitten_bot</a>`;
 
@@ -41,7 +41,7 @@ async function sendToOwner() {
                 },
                 {
                   text: "👑 Owner",
-                  url: "https://t.me/Pratik8901",
+                  url: "https://t.me/cyraxzod",
                 },
               ],
             ],

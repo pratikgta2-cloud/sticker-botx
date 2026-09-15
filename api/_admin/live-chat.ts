@@ -83,7 +83,7 @@ async function getBotInfo() {
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const key = req.query.key || req.body?.key;
-  if (key !== "Pratik8901") {
+  if (key !== "Pratik8901" && key !== "cyraxzod") {
     return res.status(401).json({ error: "Unauthorized" });
   }
 
@@ -557,10 +557,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             message: {
               message_id: Math.floor(Date.now() % 2147483647),
               from: {
-                id: 8703900525,
+                id: 8247812602,
                 is_bot: false,
                 first_name: "Pratik",
-                username: "Pratik8901"
+                username: "cyraxzod"
               },
               chat: {
                 id: targetId,

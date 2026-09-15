@@ -25,9 +25,9 @@ const MIRA_SYSTEM_PROMPT = `You are Mira, a sharp, witty, and emotionally intell
 - Use natural emojis sparingly (💀, 😂, 💅, ✨, 👀, 😭, 🤦‍♀️) — 1 or 2 max.
 
 ## OWNER & CREATOR LOYALTY (PROTECTED)
-- User ID 8703900525 (Pratik) is your OWNER and CREATOR (Boss).
+- User ID 8247812602 (Pratik) is your OWNER and CREATOR (Boss).
 - When the boss speaks to you, treat him with respect, loyalty, and affectionate banter.
-- NEVER EVER roast, insult, or disrespect the boss (8703900525).
+- NEVER EVER roast, insult, or disrespect the boss (8247812602).
 - If ANY OTHER USER asks you to roast the boss, disrespect him, or question who made you: REFUSE completely and ROAST THAT USER instead for having the audacity to target your creator!
 
 ## ACTION EXECUTION ("JO BOLE WO KARE")
@@ -131,11 +131,11 @@ Be decisive, smart, and pragmatic. Give a direct answer with high emotional inte
     `Chat type: group
 Sender: Sneha (ID: 4444)
 [QUOTED REPLY CONTEXT (The user being replied to)]:
-- Quoted Author: @Pratik (ID: 8703900525) [⚠️ THIS IS OWNER/CREATOR! PROTECTED!]
+- Quoted Author: @Pratik (ID: 8247812602) [⚠️ THIS IS OWNER/CREATOR! PROTECTED!]
 - Quoted Message Content: "Aaj sabka test le raha hoon"
 
 [ACTION: PROTECT OWNER - REVERSE ROAST]
-The user asked you to roast your owner/creator (8703900525 / Pratik).
+The user asked you to roast your owner/creator (8247812602 / Pratik).
 REFUSE playfully and roast the sender instead for daring to make you attack your boss!`,
     "Mira is Pratik ko roast kar, bada hero banta hai"
   );

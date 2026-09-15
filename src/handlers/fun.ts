@@ -638,7 +638,7 @@ export async function vibeHandler(ctx: Context) {
 // ═══════════════════════════════════════
 //  /datingbio @user — Tinder/Bumble Style Bio
 // ═══════════════════════════════════════
-const OWNER_ID = 8703900525;
+const OWNER_ID = 8247812602;
 
 export async function datingBioHandler(ctx: Context) {
   const msg = ctx.message;

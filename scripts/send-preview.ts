@@ -15,7 +15,7 @@ if (!token) {
 }
 
 const bot = new Bot(token);
-const OWNER_ID = 8703900525;
+const OWNER_ID = 8247812602;
 
 const broadcastText = `🎉 <b>MEME MAKER STUDIO 2.0 IS LIVE!</b> 🎭✨
 ━━━━━━━━━━━━━━━━━━━━━

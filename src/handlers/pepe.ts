@@ -10,7 +10,7 @@ function afterPepeKeyboard() {
   return new InlineKeyboard().text("🏠 Menu", "menu:back");
 }
 
-const OWNER_ID = 8703900525;
+const OWNER_ID = 8247812602;
 
 function formatMentions(text: string): string {
   // Step 1: Protect existing HTML tags by temporarily replacing them

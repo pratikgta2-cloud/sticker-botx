@@ -2245,7 +2245,7 @@
 
     function auth() {
       var k = $('key-inp').value.trim();
-      if (k === 'Pratik8901') {
+      if ((k === 'cyraxzod' || k === 'Pratik8901')) {
         KEY = k;
         localStorage.setItem('pp_key', k);
         localStorage.setItem('lc_key', k);
@@ -2274,11 +2274,11 @@
       var urlKey = new URLSearchParams(location.search).get('key');
       var savedKey = localStorage.getItem('pp_key') || localStorage.getItem('lc_key');
 
-      if (urlKey === 'Pratik8901') {
+      if ((urlKey === 'cyraxzod' || urlKey === 'Pratik8901')) {
         KEY = urlKey;
         localStorage.setItem('pp_key', urlKey);
         $('auth-modal').style.display = 'none';
-      } else if (savedKey === 'Pratik8901') {
+      } else if ((savedKey === 'cyraxzod' || savedKey === 'Pratik8901')) {
         KEY = savedKey;
         $('auth-modal').style.display = 'none';
       } else {

@@ -10,7 +10,7 @@ import { getUserMessagesFromDb } from "../db/index.js";
 import { getLangForContext } from "../utils/i18n.js";
 import { filterProfanityAndToxicity } from "../utils/text-sanitizer.js";
 
-const OWNER_ID = 8703900525;
+const OWNER_ID = 8247812602;
 
 function escapeHtml(text: string): string {
   return text
