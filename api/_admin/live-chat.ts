@@ -558,20 +558,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             downloadedMediaType = "video";
             isReelDownload = true;
 
-            const trimmed = text.trim();
-            const isPureUrlOrCmd = trimmed === instaUrl ||
-              trimmed.replace(instaUrl, "").trim().length === 0 ||
-              /^\/(?:reel|insta|ig|r)\s+/i.test(trimmed);
+            // Strip the URL and commands so NO reel link is ever sent in the caption
+            const cleanComment = text
+              .replace(instaUrl, "")
+              .replace(/^\/(?:reel|insta|ig|r)\s*/i, "")
+              .replace(/https?:\/\/[^\s]+/gi, "")
+              .trim();
 
-            if (isPureUrlOrCmd) {
-              downloadedCaption = "🎥 *Instagram Reel*";
-            } else {
-              downloadedCaption = text;
-            }
+            downloadedCaption = cleanComment || "";
             console.log(`[LIVE-CHAT] Successfully downloaded Instagram reel (${videoBuf.length} bytes)`);
           }
         } catch (instaErr: any) {
-          console.warn("[LIVE-CHAT] Instagram reel download failed, falling back to message dispatch:", instaErr?.message);
+          console.warn("[LIVE-CHAT] Instagram reel download failed:", instaErr?.message);
+        }
+
+        // USER RULE: "i want ki reels ka link na jaye bas video jaye"
+        // If it was a reel URL and downloading failed, NEVER send the link as text!
+        if (!downloadedMediaBuf) {
+          return res.status(400).json({
+            error: "Reel video download nahi ho saki! Link private ya expired ho sakti hai. (Link GC me nahi bheji gayi)."
+          });
         }
       } else if (ytUrl) {
         try {
@@ -582,20 +588,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             downloadedMediaName = "short.mp4";
             downloadedMediaType = "video";
 
-            const trimmed = text.trim();
-            const isPureUrlOrCmd = trimmed === ytUrl ||
-              trimmed.replace(ytUrl, "").trim().length === 0 ||
-              /^\/(?:yt|ytdl|ytshort|shorts)\s+/i.test(trimmed);
+            const cleanComment = text
+              .replace(ytUrl, "")
+              .replace(/^\/(?:yt|ytdl|ytshort|shorts)\s*/i, "")
+              .replace(/https?:\/\/[^\s]+/gi, "")
+              .trim();
 
-            if (isPureUrlOrCmd) {
-              downloadedCaption = ytRes.title ? `▶️ *${ytRes.title}*` : "▶️ *YouTube Video*";
-            } else {
-              downloadedCaption = text;
-            }
+            downloadedCaption = cleanComment || "";
             console.log(`[LIVE-CHAT] Successfully downloaded YouTube video (${ytRes.buffer.length} bytes)`);
           }
         } catch (ytErr: any) {
-          console.warn("[LIVE-CHAT] YouTube video download failed, falling back to message dispatch:", ytErr?.message);
+          console.warn("[LIVE-CHAT] YouTube video download failed:", ytErr?.message);
+        }
+
+        if (!downloadedMediaBuf) {
+          return res.status(400).json({
+            error: "YouTube video download nahi ho saki. (Link GC me nahi bheji gayi)."
+          });
         }
       }
 
@@ -694,8 +703,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
       }
       if (downloadedMediaBuf) {
-        extra.caption = downloadedCaption;
-        extra.parse_mode = "Markdown";
+        if (downloadedCaption && downloadedCaption.trim().length > 0) {
+          extra.caption = downloadedCaption;
+          extra.parse_mode = "Markdown";
+        }
       } else if (text) {
         extra.caption = text;
       }
@@ -732,39 +743,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               else if (finalMediaType === "document") sentMsg = await bot.api.sendDocument(targetId, mediaInput, extra);
               else sentMsg = await bot.api.sendPhoto(targetId, mediaInput, extra);
             } catch (retryErr: any) {
-              if (downloadedMediaBuf) {
-                console.warn("[LIVE-CHAT] Telegram sendVideo failed for downloaded media, falling back to text:", retryErr?.message);
-                const payload: any = { chat_id: targetId, text: text };
-                const tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify(payload)
-                });
-                const tgData = await tgRes.json();
-                if (tgData.ok) {
-                  sentMsg = tgData.result;
-                  finalMediaType = null;
-                } else {
-                  throw retryErr;
-                }
-              } else {
-                throw retryErr;
-              }
-            }
-          } else if (downloadedMediaBuf) {
-            console.warn("[LIVE-CHAT] Telegram sendVideo failed for downloaded media, falling back to text:", tgMediaErr?.message);
-            const payload: any = { chat_id: targetId, text: text };
-            const tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload)
-            });
-            const tgData = await tgRes.json();
-            if (tgData.ok) {
-              sentMsg = tgData.result;
-              finalMediaType = null;
-            } else {
-              throw tgMediaErr;
+              throw retryErr;
             }
           } else {
             throw tgMediaErr;
@@ -824,7 +803,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         savedMediaUrl = mediaUrl;
       }
 
-      const messageContent = downloadedMediaBuf ? (downloadedCaption || text || "🎥 Instagram Reel") : (text || (finalMediaType ? `[${finalMediaType.toUpperCase()}]` : ""));
+      const messageContent = downloadedMediaBuf ? (downloadedCaption || "🎥 Reel Video") : (text || (finalMediaType ? `[${finalMediaType.toUpperCase()}]` : ""));
 
       // Save sent message to chat_messages DB
       await logChatMessage(
