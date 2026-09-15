@@ -1899,11 +1899,13 @@
             mediaHtml = '<div class="msg-media-preview"><img src="' + esc(m.media_url) + '" onclick="openLightbox(\'' + esc(m.media_url) + '\')"></div>';
           } else if (m.sticker_file_id) {
             mediaHtml = '<img src="' + esc(m.media_url) + '" class="msg-sticker">';
-          } else if (m.media_url.match(/\.(mp3|ogg|wav|m4a)/i)) {
+          } else if (m.media_url.match(/\.(mp3|ogg|wav|m4a)/i) || m.media_url.indexOf('type=voice') !== -1 || m.media_url.indexOf('type=audio') !== -1) {
             mediaHtml = '<div class="audio-player-card">' +
               '<button class="audio-play-btn" onclick="playAudioStream(\'' + esc(m.media_url) + '\', this)">▶</button>' +
-              '<span style="font-size:0.75rem; color:var(--muted)">Voice Note</span>' +
+              '<span style="font-size:0.75rem; color:var(--muted)">Voice / Audio Note</span>' +
             '</div>';
+          } else if (m.media_url.match(/\.(mp4|webm|mov)/i) || m.media_url.indexOf('type=video') !== -1 || m.media_type === 'video') {
+            mediaHtml = '<div class="msg-media-preview" style="max-width:320px;margin-top:6px;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,0.1)"><video src="' + esc(m.media_url) + '" controls playsinline preload="metadata" style="width:100%;max-height:360px;border-radius:12px;background:#000;display:block"></video></div>';
           } else {
             mediaHtml = '<div style="margin-top:6px"><a href="' + esc(m.media_url) + '" target="_blank" style="color:var(--cyan); font-size:0.8rem">📎 View Attached Media</a></div>';
           }
@@ -2061,7 +2063,12 @@
       }
 
       var btn = document.getElementById('btn-send');
-      if (btn) { btn.disabled = true; btn.textContent = '...'; }
+      var isInsta = /https?:\/\/(?:www\.)?(?:instagram\.com\/(?:reel|reels|p|tv|share\/reel)\/|instagr\.am\/)/i.test(text);
+      var isYt = /https?:\/\/(?:www\.)?(?:youtube\.com\/(?:shorts\/|watch\?v=)|youtu\.be\/)/i.test(text);
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = isInsta ? '📥 Downloading Reel...' : (isYt ? '📥 Downloading Video...' : '...');
+      }
 
       var isCmdToggle = document.getElementById('mode-command-toggle');
       var isCommandMode = isCmdToggle ? isCmdToggle.checked : (text.startsWith('/') || /^(?:paw\s?paw|kitten|bot\b|mira\b)/i.test(text.trim()));
@@ -2091,7 +2098,10 @@
         if (d.success) {
           inp.value = '';
           cancelReply();
-          if (d.commandExecuted) {
+          if (d.reelDownloaded) {
+            toast('🎥 Reel downloaded & sent to GC! 🚀');
+            setTimeout(function () { fetchLiveStream(false); }, 1000);
+          } else if (d.commandExecuted) {
             toast('⚡ Command executed! Output sent to GC');
             setTimeout(function () { fetchLiveStream(false); }, 1500);
           } else {

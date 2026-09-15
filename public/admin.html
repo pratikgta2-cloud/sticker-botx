@@ -3654,6 +3654,8 @@
         if (m.media_url) {
           if (m.media_url.match(/\.(jpg|jpeg|png|webp)/i) || m.photo_file_id) {
             mediaHtml = '<div style="margin-top:6px;max-width:280px;border-radius:8px;overflow:hidden"><img src="' + esc(m.media_url) + '" style="width:100%;height:auto;display:block"></div>';
+          } else if (m.media_url.match(/\.(mp4|webm|mov)/i) || m.media_url.indexOf('type=video') !== -1 || m.media_type === 'video') {
+            mediaHtml = '<div style="margin-top:6px;max-width:280px;border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,0.1)"><video src="' + esc(m.media_url) + '" controls playsinline preload="metadata" style="width:100%;max-height:320px;border-radius:8px;background:#000;display:block"></video></div>';
           } else {
             mediaHtml = '<div style="margin-top:6px"><a href="' + esc(m.media_url) + '" target="_blank" style="color:var(--cyan);font-size:0.78rem">📎 Open Attached Media</a></div>';
           }
@@ -3776,7 +3778,12 @@
       }
 
       var sendBtn = document.getElementById('nlc-send-btn');
-      if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = '...'; }
+      var isInsta = /https?:\/\/(?:www\.)?(?:instagram\.com\/(?:reel|reels|p|tv|share\/reel)\/|instagr\.am\/)/i.test(text);
+      var isYt = /https?:\/\/(?:www\.)?(?:youtube\.com\/(?:shorts\/|watch\?v=)|youtu\.be\/)/i.test(text);
+      if (sendBtn) {
+        sendBtn.disabled = true;
+        sendBtn.textContent = isInsta ? '📥 Downloading Reel...' : (isYt ? '📥 Downloading Video...' : '...');
+      }
 
       var payload = {
         action: 'send',
@@ -3799,6 +3806,9 @@
         if (d.success) {
           inp.value = '';
           nlcCancelReply();
+          if (d.reelDownloaded) {
+            toast('🎥 Reel downloaded & sent to GC! 🚀');
+          }
           if (d.message) {
             nlcAppendMessages([d.message], false);
             nlcScrollToBottom(true);

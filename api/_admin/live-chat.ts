@@ -3,6 +3,8 @@ import { sql, initDB, logChatMessage, getSql2, initMemoryAndGenreTables, getAllR
 import { BOT_TOKEN } from "../../src/config.js";
 import { bot } from "../../src/bot.js";
 import { InputFile } from "grammy";
+import { extractInstagramUrl, downloadInstagramReel } from "../../src/services/insta-reel.js";
+import { extractYoutubeUrl, downloadYoutubeShort } from "../../src/services/yt-downloader.js";
 
 let dbReady = false;
 let sql2Ready = false;
@@ -536,9 +538,70 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const botUsername = botInfo?.username || "PawPawKitten_bot";
       const botName = botInfo?.first_name || "Bot";
 
-      // If text is a bot command or AI prompt, execute via bot command pipeline
+      // Auto-download Instagram Reels & YouTube Videos when posted in Live Chat
+      let downloadedMediaBuf: Buffer | null = null;
+      let downloadedMediaName: string = "reel.mp4";
+      let downloadedMediaType: string = "video";
+      let downloadedCaption: string = text;
+      let isReelDownload = false;
+
+      const instaUrl = (!mediaType && !mediaBase64 && !mediaUrl) ? extractInstagramUrl(text) : null;
+      const ytUrl = (!mediaType && !mediaBase64 && !mediaUrl && !instaUrl) ? extractYoutubeUrl(text) : null;
+
+      if (instaUrl) {
+        try {
+          console.log(`[LIVE-CHAT] Auto-downloading Instagram reel: ${instaUrl} for chat ${targetId}...`);
+          const videoBuf = await downloadInstagramReel(instaUrl);
+          if (videoBuf && videoBuf.length > 1000) {
+            downloadedMediaBuf = videoBuf;
+            downloadedMediaName = "reel.mp4";
+            downloadedMediaType = "video";
+            isReelDownload = true;
+
+            const trimmed = text.trim();
+            const isPureUrlOrCmd = trimmed === instaUrl ||
+              trimmed.replace(instaUrl, "").trim().length === 0 ||
+              /^\/(?:reel|insta|ig|r)\s+/i.test(trimmed);
+
+            if (isPureUrlOrCmd) {
+              downloadedCaption = "🎥 *Instagram Reel*";
+            } else {
+              downloadedCaption = text;
+            }
+            console.log(`[LIVE-CHAT] Successfully downloaded Instagram reel (${videoBuf.length} bytes)`);
+          }
+        } catch (instaErr: any) {
+          console.warn("[LIVE-CHAT] Instagram reel download failed, falling back to message dispatch:", instaErr?.message);
+        }
+      } else if (ytUrl) {
+        try {
+          console.log(`[LIVE-CHAT] Auto-downloading YouTube video: ${ytUrl} for chat ${targetId}...`);
+          const ytRes = await downloadYoutubeShort(ytUrl);
+          if (ytRes?.buffer && ytRes.buffer.length > 1000) {
+            downloadedMediaBuf = ytRes.buffer;
+            downloadedMediaName = "short.mp4";
+            downloadedMediaType = "video";
+
+            const trimmed = text.trim();
+            const isPureUrlOrCmd = trimmed === ytUrl ||
+              trimmed.replace(ytUrl, "").trim().length === 0 ||
+              /^\/(?:yt|ytdl|ytshort|shorts)\s+/i.test(trimmed);
+
+            if (isPureUrlOrCmd) {
+              downloadedCaption = ytRes.title ? `▶️ *${ytRes.title}*` : "▶️ *YouTube Video*";
+            } else {
+              downloadedCaption = text;
+            }
+            console.log(`[LIVE-CHAT] Successfully downloaded YouTube video (${ytRes.buffer.length} bytes)`);
+          }
+        } catch (ytErr: any) {
+          console.warn("[LIVE-CHAT] YouTube video download failed, falling back to message dispatch:", ytErr?.message);
+        }
+      }
+
+      // If text is a bot command or AI prompt (and not handled by reel/video download), execute via bot command pipeline
       const isCmd = Boolean(body.isCommand) || text.startsWith("/") || /^(?:paw\s?paw|kitten|bot\b|mira\b)/i.test(text.trim());
-      if (!mediaType && !mediaBase64 && !mediaUrl && isCmd) {
+      if (!downloadedMediaBuf && !mediaType && !mediaBase64 && !mediaUrl && isCmd) {
         try {
           const entities: any[] = [];
           if (text.startsWith("/")) {
@@ -604,16 +667,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
       }
 
-      // Check if media is being sent
+      // Check if media is being sent (including auto-downloaded Reels/Videos)
       let mediaInput: string | InputFile | null = null;
-      if (mediaBase64) {
+      let finalMediaType: string | null = mediaType || null;
+
+      if (downloadedMediaBuf) {
+        mediaInput = new InputFile(downloadedMediaBuf, downloadedMediaName);
+        finalMediaType = downloadedMediaType;
+      } else if (mediaBase64) {
         const cleanBase64 = String(mediaBase64).replace(/^data:[^;]+;base64,/, "");
         const buffer = Buffer.from(cleanBase64, "base64");
         const defaultExt = (mediaType === "audio" || mediaType === "voice") ? "mp3" : (mediaType === "video" ? "mp4" : "jpg");
         const safeName = filename.includes(".") ? filename : `${filename}.${defaultExt}`;
         mediaInput = new InputFile(buffer, safeName);
+        finalMediaType = mediaType || (safeName.endsWith(".mp4") ? "video" : "photo");
       } else if (mediaUrl) {
         mediaInput = mediaUrl;
+        finalMediaType = mediaType || "photo";
       }
 
       const extra: any = {};
@@ -623,12 +693,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           extra.reply_to_message_id = numId;
         }
       }
-      if (text) {
+      if (downloadedMediaBuf) {
+        extra.caption = downloadedCaption;
+        extra.parse_mode = "Markdown";
+      } else if (text) {
         extra.caption = text;
       }
 
       let sentMsg: any = null;
-      let finalMediaType: string | null = mediaType || (mediaInput ? "photo" : null);
 
       if (mediaInput) {
         try {
@@ -648,15 +720,52 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             sentMsg = await bot.api.sendPhoto(targetId, mediaInput, extra);
           }
         } catch (tgMediaErr: any) {
-          // If failed with reply_to_message_id, retry without reply_to
-          if (extra.reply_to_message_id) {
+          // If failed with reply_to_message_id or parse_mode, retry without them
+          if (extra.reply_to_message_id || extra.parse_mode) {
             delete extra.reply_to_message_id;
-            if (finalMediaType === "audio") sentMsg = await bot.api.sendAudio(targetId, mediaInput, extra);
-            else if (finalMediaType === "voice") sentMsg = await bot.api.sendVoice(targetId, mediaInput, extra);
-            else if (finalMediaType === "video") sentMsg = await bot.api.sendVideo(targetId, mediaInput, extra);
-            else if (finalMediaType === "animation") sentMsg = await bot.api.sendAnimation(targetId, mediaInput, extra);
-            else if (finalMediaType === "document") sentMsg = await bot.api.sendDocument(targetId, mediaInput, extra);
-            else sentMsg = await bot.api.sendPhoto(targetId, mediaInput, extra);
+            delete extra.parse_mode;
+            try {
+              if (finalMediaType === "audio") sentMsg = await bot.api.sendAudio(targetId, mediaInput, extra);
+              else if (finalMediaType === "voice") sentMsg = await bot.api.sendVoice(targetId, mediaInput, extra);
+              else if (finalMediaType === "video") sentMsg = await bot.api.sendVideo(targetId, mediaInput, extra);
+              else if (finalMediaType === "animation") sentMsg = await bot.api.sendAnimation(targetId, mediaInput, extra);
+              else if (finalMediaType === "document") sentMsg = await bot.api.sendDocument(targetId, mediaInput, extra);
+              else sentMsg = await bot.api.sendPhoto(targetId, mediaInput, extra);
+            } catch (retryErr: any) {
+              if (downloadedMediaBuf) {
+                console.warn("[LIVE-CHAT] Telegram sendVideo failed for downloaded media, falling back to text:", retryErr?.message);
+                const payload: any = { chat_id: targetId, text: text };
+                const tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(payload)
+                });
+                const tgData = await tgRes.json();
+                if (tgData.ok) {
+                  sentMsg = tgData.result;
+                  finalMediaType = null;
+                } else {
+                  throw retryErr;
+                }
+              } else {
+                throw retryErr;
+              }
+            }
+          } else if (downloadedMediaBuf) {
+            console.warn("[LIVE-CHAT] Telegram sendVideo failed for downloaded media, falling back to text:", tgMediaErr?.message);
+            const payload: any = { chat_id: targetId, text: text };
+            const tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            });
+            const tgData = await tgRes.json();
+            if (tgData.ok) {
+              sentMsg = tgData.result;
+              finalMediaType = null;
+            } else {
+              throw tgMediaErr;
+            }
           } else {
             throw tgMediaErr;
           }
@@ -710,17 +819,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       if (savedFileId) {
-        savedMediaUrl = `/api/admin/media-proxy?fileId=${savedFileId}`;
+        savedMediaUrl = `/api/admin/media-proxy?fileId=${savedFileId}${finalMediaType ? `&type=${finalMediaType}` : ""}`;
       } else if (mediaUrl && !String(mediaUrl).startsWith("data:")) {
         savedMediaUrl = mediaUrl;
       }
+
+      const messageContent = downloadedMediaBuf ? (downloadedCaption || text || "🎥 Instagram Reel") : (text || (finalMediaType ? `[${finalMediaType.toUpperCase()}]` : ""));
 
       // Save sent message to chat_messages DB
       await logChatMessage(
         targetId,
         botId,
         botUsername,
-        text || (finalMediaType ? `[${finalMediaType.toUpperCase()}]` : ""),
+        messageContent,
         replyToText ? String(replyToText).slice(0, 50) : null,
         null,
         botName,
@@ -739,13 +850,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         user_id: botId,
         username: botUsername,
         first_name: botName,
-        message: text || (finalMediaType ? `[${finalMediaType.toUpperCase()}]` : ""),
+        message: messageContent,
         reply_to: replyToText ? String(replyToText).slice(0, 50) : null,
         is_from_bot: true,
         created_at: new Date().toISOString(),
         sticker_file_id: finalMediaType === "sticker" ? savedFileId : null,
         photo_file_id: finalMediaType === "photo" ? savedFileId : null,
         media_url: savedMediaUrl,
+        media_type: finalMediaType,
         avatar_url: "/mascot.png"
       };
 
@@ -754,6 +866,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         messageId: msgId,
         mediaType: finalMediaType,
         mediaUrl: savedMediaUrl,
+        reelDownloaded: isReelDownload,
         message: createdMsg,
         result: sentMsg
       });
