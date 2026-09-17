@@ -15,6 +15,7 @@ import { getUserByUsername, getRecentChatMessages, getUserMessagesFromDb } from 
 import { assembleContext } from "../services/context-builder.js";
 import { runMemoryExtraction, getUserMemoriesForPrompt, getUserMemoriesByUsername } from "../services/memory-engine.js";
 import { getLangForContext } from "../utils/i18n.js";
+import { isOwner } from "../config.js";
 
 function formatMentions(text: string): string {
   // Step 1: Protect existing HTML tags by temporarily replacing them
@@ -688,7 +689,6 @@ export async function vibeHandler(ctx: Context) {
 // ═══════════════════════════════════════
 //  /datingbio @user — Tinder/Bumble Style Bio
 // ═══════════════════════════════════════
-const OWNER_ID = 8247812602;
 
 export async function datingBioHandler(ctx: Context) {
   const msg = ctx.message;
@@ -751,7 +751,7 @@ export async function datingBioHandler(ctx: Context) {
   // Resolve where to reply
   const targetReplyId = explicitReplyId || getLatestMessageIdForUser(chatId, targetUserId) || msg?.message_id;
 
-  if (targetUserId === OWNER_ID && ctx.from?.id !== OWNER_ID) {
+  if (isOwner(targetUserId) && !isOwner(ctx.from?.id)) {
     await ctx.reply("Owner ka dating bio nahi banega! 🫡", { reply_to_message_id: targetReplyId });
     return;
   }

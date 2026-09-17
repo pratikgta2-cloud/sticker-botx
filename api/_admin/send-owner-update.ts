@@ -1,8 +1,6 @@
 import { VercelRequest, VercelResponse } from "@vercel/node";
-import { BOT_TOKEN } from "../../src/config.js";
+import { BOT_TOKEN, OWNER_IDS } from "../../src/config.js";
 import { Bot } from "grammy";
-
-const OWNER_IDS = [8247812602];
 
 export const UPDATE_SUMMARY = `🌟 <b>STICKER BOT MAJOR SYSTEM UPDATE RELEASE</b> 🚀
 ━━━━━━━━━━━━━━━━━━━━━

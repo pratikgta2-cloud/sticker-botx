@@ -4,8 +4,7 @@ import { getChatHistoryAsync } from "../services/chat-history.js";
 import { afterJudgeKeyboard } from "../utils/keyboard.js";
 import { assembleContext } from "../services/context-builder.js";
 import { runMemoryExtraction } from "../services/memory-engine.js";
-
-const OWNER_ID = 8247812602;
+import { isOwner } from "../config.js";
 
 function escapeHtml(text: string): string {
   return text
@@ -49,7 +48,7 @@ export async function judgeHandler(ctx: Context) {
     const rawHistory = await getChatHistoryAsync(chatId, 50);
     const validHistory = rawHistory
       .filter((m) => {
-        if (!m.text || m.userId === OWNER_ID || m.userId === ctx.me?.id) return false;
+        if (!m.text || isOwner(m.userId) || m.userId === ctx.me?.id) return false;
         // Ignore commands and cricket number spam
         if (m.text.startsWith("/") || /^\d{1,3}$/.test(m.text.trim())) return false;
         return true;

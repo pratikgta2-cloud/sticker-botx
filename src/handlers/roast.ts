@@ -9,8 +9,7 @@ import { pickRoastGenre, describeGenre } from "../services/roast-genres.js";
 import { getUserMessagesFromDb } from "../db/index.js";
 import { getLangForContext } from "../utils/i18n.js";
 import { filterProfanityAndToxicity } from "../utils/text-sanitizer.js";
-
-const OWNER_ID = 8247812602;
+import { isOwner } from "../config.js";
 
 function escapeHtml(text: string): string {
   return text
@@ -197,7 +196,7 @@ export async function roastHandler(ctx: Context) {
   }
 
   // Owner is off-limits (unless the owner is roasting himself)
-  if (targetUserId === OWNER_ID && ctx.from?.id !== OWNER_ID) {
+  if (isOwner(targetUserId) && !isOwner(ctx.from?.id)) {
     await ctx.reply("🍲 *Mere malik ko fry karun?!* Unhi ke diye huye ration se mera kitchen chalta hai! 🐱🫡", {
       parse_mode: "Markdown",
       reply_to_message_id: explicitReplyId || msg?.message_id,
@@ -235,7 +234,7 @@ export async function roastHandler(ctx: Context) {
   // Scenario A: Resolved target (by reply or mention)
   if (targetUserId && chatId) {
     // Read extensive chat history (up to 300)
-    const history = (await getChatHistoryAsync(chatId, 300)).filter((m) => m.userId !== OWNER_ID);
+    const history = (await getChatHistoryAsync(chatId, 300)).filter((m) => !isOwner(m.userId));
 
     // Fetch deep database history for ammo (150+ messages)
     const dbArchive = await getUserMessagesFromDb(chatId, targetUserId, 150);
@@ -371,7 +370,7 @@ MISSION: Unleash an UNFILTERED, BRUTAL, GOD-TIER SAVAGE ROAST ("Banda ro de leve
 
   // Scenario B: No reply and no mention — roast based on recent chat (random target)
   if (chatId && ctx.chat?.type !== "private") {
-    const history = (await getChatHistoryAsync(chatId, 300)).filter((m) => m.userId !== OWNER_ID);
+    const history = (await getChatHistoryAsync(chatId, 300)).filter((m) => !isOwner(m.userId));
     let filteredHistory = history.filter((m) => m.userId !== ctx.me?.id);
 
     if (filteredHistory.length === 0 && ctx.from) {

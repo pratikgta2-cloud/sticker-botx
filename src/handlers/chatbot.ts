@@ -1,5 +1,5 @@
 import { Context, InputFile } from "grammy";
-import { BOT_TOKEN } from "../config.js";
+import { BOT_TOKEN, isOwner } from "../config.js";
 import {
   getGroupSettings,
   initGroupSettingsTable,
@@ -375,7 +375,7 @@ export async function chatbotMiddleware(ctx: Context) {
       const rUserId = rMsg.from.id;
       const rText = rMsg.text || rMsg.caption || (rMsg.sticker ? `[Sticker: ${rMsg.sticker.emoji || "sticker"}]` : "[Media/Photo]");
       const rIsBot = rUserId === botId;
-      const rIsOwner = rUserId === OWNER_ID;
+      const rIsOwner = isOwner(rUserId);
 
       replyTargetBlock = `\n[QUOTED REPLY CONTEXT (The user being replied to)]:
 - Quoted Author: ${rAuthor} (ID: ${rUserId})${rIsOwner ? " [⚠️ THIS IS OWNER/CREATOR! PROTECTED!]" : ""}${rIsBot ? " [This was your own previous message]" : ""}
@@ -446,10 +446,10 @@ Declare a sharp, witty verdict on who has the better point (or roast both if the
     }
 
     if (isRoastQuery) {
-      const isTargetOwner = rMsg?.from?.id === OWNER_ID || (textInput.includes("8247812602") || /(pratik|cyraxzod)/i.test(textInput));
+      const isTargetOwner = isOwner(rMsg?.from?.id) || (textInput.includes("8247812602") || textInput.includes("7024246514") || textInput.includes("8857254625") || /(pratik|cyraxzod)/i.test(textInput));
       if (isTargetOwner) {
         intentGuidance += `\n[ACTION: PROTECT OWNER - REVERSE ROAST]
-The user asked you to roast your owner/creator (${OWNER_ID} / Pratik).
+The user asked you to roast your owner/creator (Bot Owner).
 REFUSE playfully and roast the sender instead for daring to make you attack your boss!`;
       } else {
         const roastVictim = rMsg?.from?.username ? `@${rMsg.from.username}` : (rMsg?.from?.first_name || "the sender");
@@ -624,7 +624,7 @@ ${recentMessagesBlock || (isPrivate ? "Private 1-on-1 direct message with Kitten
 ${userThreadStr ? `\nYOUR RECENT THREAD WITH THIS USER:\n${userThreadStr}` : ""}
 ---
 
-Sender: ${ctx.from.first_name || ctx.from.username || "User"} (ID: ${ctx.from.id})${ctx.from.id === OWNER_ID ? " [👑 THIS IS YOUR OWNER/CREATOR!]" : ""}
+Sender: ${ctx.from.first_name || ctx.from.username || "User"} (ID: ${ctx.from.id})${isOwner(ctx.from.id) ? " [👑 THIS IS YOUR OWNER/CREATOR!]" : ""}
 Chat type: ${isPrivate ? "private DM" : "group"}
 
 CRITICAL INSTRUCTION: You MUST reply directly to the CURRENT MESSAGE below. Use the recent messages only for background context. Do not get stuck answering an old message!
@@ -830,7 +830,7 @@ export async function chatmodeHandler(ctx: Context) {
     return;
   }
 
-  if (ctx.from.id !== OWNER_ID) {
+  if (!isOwner(ctx.from.id)) {
     try {
       const member = await ctx.api.getChatMember(ctx.chat.id, ctx.from.id);
       if (!["creator", "administrator"].includes(member.status)) {

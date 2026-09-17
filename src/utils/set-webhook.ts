@@ -1,7 +1,5 @@
-import { BOT_TOKEN } from "../config.js";
+import { BOT_TOKEN, OWNER_IDS } from "../config.js";
 import { defaultCommands, ownerCommands } from "./commands-list.js";
-
-const OWNER_ID = 8247812602;
 
 async function run() {
   const url = process.argv[2];
@@ -50,17 +48,19 @@ async function run() {
     const cmdData1 = await cmdRes1.json() as any;
     console.log("Default commands status:", cmdData1.ok ? "SUCCESS" : `FAILED: ${cmdData1.description}`);
 
-    console.log("Setting owner-specific admin command list...");
-    const cmdRes2 = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/setMyCommands`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        commands: ownerCommands,
-        scope: { type: "chat", chat_id: OWNER_ID }
-      }),
-    });
-    const cmdData2 = await cmdRes2.json() as any;
-    console.log("Owner commands status:", cmdData2.ok ? "SUCCESS" : `FAILED: ${cmdData2.description}`);
+    console.log("Setting owner-specific admin command list for all owners...");
+    for (const ownerId of OWNER_IDS) {
+      const cmdRes2 = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/setMyCommands`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          commands: ownerCommands,
+          scope: { type: "chat", chat_id: ownerId }
+        }),
+      });
+      const cmdData2 = await cmdRes2.json() as any;
+      console.log(`Owner (${ownerId}) commands status:`, cmdData2.ok ? "SUCCESS" : `FAILED: ${cmdData2.description}`);
+    }
 
     console.log("Setting bot description...");
     const descText =

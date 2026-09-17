@@ -5,8 +5,7 @@ import { getUserByUsername, getUserMessagesFromDb } from "../db/index.js";
 import { assembleContext } from "../services/context-builder.js";
 import { runMemoryExtraction } from "../services/memory-engine.js";
 import { getLangForContext } from "../utils/i18n.js";
-
-const OWNER_ID = 8247812602;
+import { isOwner } from "../config.js";
 
 export async function exposeHandler(ctx: Context) {
   const msg = ctx.message;
@@ -67,7 +66,7 @@ export async function exposeHandler(ctx: Context) {
   }
 
   // Owner is off-limits (unless the owner is exposing himself)
-  if (targetUserId === OWNER_ID && ctx.from?.id !== OWNER_ID) {
+  if (isOwner(targetUserId) && !isOwner(ctx.from?.id)) {
     await ctx.reply(
         isEn
           ? "🚨 *Exposing the Boss?!* Their record is pristine and certified platinum — even investigators bow down! 🐱🫡"
@@ -83,7 +82,7 @@ export async function exposeHandler(ctx: Context) {
   // 3. Fallback: latest message sender in group
   if (!targetUserId) {
     const history = await getChatHistoryAsync(chatId, 150);
-    const filteredHistory = history.filter((m) => m.userId !== OWNER_ID && m.userId !== ctx.me?.id);
+    const filteredHistory = history.filter((m) => !isOwner(m.userId) && m.userId !== ctx.me?.id);
 
     if (filteredHistory.length === 0) {
       await ctx.reply(

@@ -24,7 +24,7 @@ export const BROADCAST_MESSAGE =
   `Add me to your group chats & promote me to admin to unlock all features! 🐾\n\n` +
   `👉 [Add Paw Paw Bot to Group](https://t.me/PawPawKitten_bot?startgroup=true)`;
 
-import { isOwner } from "../config.js";
+import { isOwner, OWNER_IDS } from "../config.js";
 
 export function isAdmin(userId?: number): boolean {
   return isOwner(userId);
@@ -210,7 +210,7 @@ export async function executeBroadcastDispatch(
     const userMap = new Map<number, any>();
     for (const u of rawUsers) {
       const tid = Number(u.telegram_id);
-      if (tid > 0 && !userMap.has(tid) && tid !== OWNER_ID) {
+      if (tid > 0 && !userMap.has(tid) && !isOwner(tid)) {
         userMap.set(tid, u);
       }
     }
@@ -250,7 +250,7 @@ export async function executeBroadcastDispatch(
     if (activeUsers.length > 0) {
       for (const u of activeUsers) {
         const targetChatId = Number(u.telegram_id);
-        if (targetChatId === OWNER_ID) continue;
+        if (isOwner(targetChatId)) continue;
 
         try {
           const res = await sendSafeBroadcastMessage(ctx, targetChatId, reply, broadcastText);
@@ -568,7 +568,7 @@ export async function adminCallbackHandler(ctx: Context) {
       // Users (DMs)
       for (const u of activeUsers) {
         const targetChatId = Number(u.telegram_id);
-        if (targetChatId === OWNER_ID) continue;
+        if (isOwner(targetChatId)) continue;
         try {
           const res = await sendSafeBroadcastMessage(ctx, targetChatId, null, BROADCAST_MESSAGE);
           userSuccess++;
@@ -633,7 +633,7 @@ export async function adminCallbackHandler(ctx: Context) {
 
       for (const u of activeUsers) {
         const targetChatId = Number(u.telegram_id);
-        if (targetChatId === OWNER_ID) continue;
+        if (isOwner(targetChatId)) continue;
 
         try {
           const res = await sendSafeBroadcastMessage(ctx, targetChatId, null, BROADCAST_MESSAGE);
@@ -900,7 +900,6 @@ export async function sendUpdateHandler(ctx: Context) {
 
 🚀 Live & Deployed on Vercel Production!`;
 
-  const OWNER_IDS = [8247812602];
   let count = 0;
   for (const ownerId of OWNER_IDS) {
     try {

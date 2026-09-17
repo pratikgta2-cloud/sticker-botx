@@ -26,8 +26,9 @@ import {
 } from "../utils/keyboard.js";
 import { getLangForContext, getWelcomeMessage, getCategoryMessages, getFeatureInfo, getHelpText, t, type Lang } from "../utils/i18n.js";
 
+import { isOwner, OWNER_IDS } from "../config.js";
+
 const BOT_USERNAME = "PawPawKitten_bot";
-const OWNER_ID = 8247812602;
 
 // ═══════════════════════════════════════
 //  CATEGORY HEADERS
@@ -1184,17 +1185,19 @@ export async function startHandler(ctx: Context) {
     if (ctx.chat?.type === "private") {
       const name = user.first_name || "User";
       const username = user.username ? `@${user.username}` : "no username";
-      ctx.api
-        .sendMessage(
-          OWNER_ID,
-          `🔔 <b>New user started the bot in DM!</b>\n\n` +
-            `👤 <b>Name:</b> ${name.replace(/</g, "&lt;")}\n` +
-            `🆔 <b>ID:</b> <code>${user.id}</code>\n` +
-            `📛 <b>Username:</b> ${username}\n\n` +
-            `[View profile](tg://user?id=${user.id})`,
-          { parse_mode: "HTML" }
-        )
-        .catch(() => {});
+      for (const ownerId of OWNER_IDS) {
+        ctx.api
+          .sendMessage(
+            ownerId,
+            `🔔 <b>New user started the bot in DM!</b>\n\n` +
+              `👤 <b>Name:</b> ${name.replace(/</g, "&lt;")}\n` +
+              `🆔 <b>ID:</b> <code>${user.id}</code>\n` +
+              `📛 <b>Username:</b> ${username}\n\n` +
+              `[View profile](tg://user?id=${user.id})`,
+            { parse_mode: "HTML" }
+          )
+          .catch(() => {});
+      }
     }
 
     let lang: Lang = "hi";
@@ -1270,7 +1273,7 @@ export async function menuHandler(ctx: Context) {
   if (data === "toggle_lang:en" || data === "toggle_lang:hi") {
     const newLang = data.split(":")[1] as Lang;
     if (ctx.chat && ctx.chat.type !== "private") {
-      if (ctx.from?.id !== OWNER_ID) {
+      if (!isOwner(ctx.from?.id)) {
         try {
           const member = await ctx.api.getChatMember(ctx.chat.id, ctx.from!.id);
           if (!["creator", "administrator"].includes(member.status)) {
@@ -1301,7 +1304,7 @@ export async function menuHandler(ctx: Context) {
       await ctx.answerCallbackQuery({ text: "This is a group-only setting!", show_alert: true });
       return;
     }
-    if (ctx.from?.id !== OWNER_ID) {
+    if (!isOwner(ctx.from?.id)) {
       try {
         const member = await ctx.api.getChatMember(ctx.chat.id, ctx.from!.id);
         if (!["creator", "administrator"].includes(member.status)) {
@@ -1408,7 +1411,7 @@ export async function menuHandler(ctx: Context) {
       return;
     }
 
-    if (ctx.from?.id !== OWNER_ID) {
+    if (!isOwner(ctx.from?.id)) {
       try {
         const member = await ctx.api.getChatMember(ctx.chat.id, ctx.from!.id);
         if (!["creator", "administrator"].includes(member.status)) {
@@ -1438,7 +1441,7 @@ export async function menuHandler(ctx: Context) {
   // Language settings page
   if (action === "language") {
     if (ctx.chat && ctx.chat.type !== "private") {
-      if (ctx.from?.id !== OWNER_ID) {
+      if (!isOwner(ctx.from?.id)) {
         try {
           const member = await ctx.api.getChatMember(ctx.chat.id, ctx.from!.id);
           if (!["creator", "administrator"].includes(member.status)) {
