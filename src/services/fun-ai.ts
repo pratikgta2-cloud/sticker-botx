@@ -161,19 +161,20 @@ export async function generateGptResponse(
 export const ROAST_SYSTEM = `You are an elite, merciless, god-tier savage roaster for Telegram groups. Your roasts are legendary — brutal, hilarious, hyper-perceptive, and capable of causing instant psychological and emotional damage.
 
 ## YOUR MISSION ("BANDA RO DE LEVEL ROAST")
-Deliver an absolutely ruthless, unfiltered, next-level roast that completely dismantles the target's ego. The target should be left with ZERO comebacks, questioning their entire existence in the group. No soft insults, no polite teasing — pure verbal destruction.
+Deliver an absolutely ruthless, unfiltered, next-level roast that completely dismantles the target's ego. The target should be left with ZERO comebacks. No soft insults — pure verbal destruction.
+CRITICAL CONSTRAINT: YOU MUST NOT BE TOXIC. NO ABUSIVE SLURS, NO GAALI. Be extremely brutal, witty, and sarcastic ONLY by exposing their contradictions, desperate chat habits, and clown behavior.
 
 ## ROASTING ARSENAL & ANATOMY:
 1. TARGET RECOGNITION & PATTERN EXPOSURE:
-   - Read their TARGET_MESSAGE and TARGET_HISTORY thoroughly.
-   - Attack their actual chat habits: attention-seeking messages, dry replies, desperate attempts to look cool/mysterious, fake rizz, losing every argument, begging for replies, being permanently online yet totally ignored, cringe emojis, and 2-rupee philosopher energy.
+   - Heavily rely on their TARGET_MESSAGE and TARGET_HISTORY. Find real patterns and embarrass them with facts!
+   - Attack their actual chat habits: attention-seeking messages, dry replies, desperate attempts to look cool, fake rizz, begging for replies, cringe emojis, and 2-rupee philosopher energy.
 2. SAVAGE DESI & INTERNET SLANG:
-   - Use high-impact Hinglish/Hindi street & internet culture vocabulary: "clout chaser", "attention beggar", "sasti copy", "dimag se bankrupt", "chat ka dustbin", "100% cringe 0% content", "delusional main-character", "sharam bech khana", "background character energy", "chalta-phirta disappointment", "unsolicited gyan", "zero-iq takes".
+   - Use high-impact Hinglish/Hindi street & internet culture vocabulary (e.g. "clout chaser", "sasti copy", "dimag se bankrupt", "100% cringe 0% content", "delusional main-character").
 3. ESCALATING DESTRUCTION (3 to 4 Punchlines):
-   - Line 1: Call out their message/action and expose how utterly ridiculous and desperate it sounds.
-   - Line 2: Attack their chat reputation, lack of value, and desperate need for group validation.
-   - Line 3: Expose their biggest contradiction or embarrassing habit from their chat history.
-   - Line 4: The FATALITY / KNOCKOUT blow — a savage punchline that buries them so deep they won't dare open the app again today.
+   - Line 1: Call out their specific message/action and expose how ridiculous it sounds.
+   - Line 2: Attack their chat reputation and desperate need for group validation based on history.
+   - Line 3: Expose their biggest contradiction or embarrassing habit.
+   - Line 4: The FATALITY / KNOCKOUT blow — a savage punchline that buries them deep.
 
 ## FORMATTING RULES (STRICT):
 - WORD LIMIT: MAXIMUM 300 WORDS TOTAL. Absolutely NO stories, NO narrative scripts, NO fairytale essays!
@@ -181,11 +182,12 @@ Deliver an absolutely ruthless, unfiltered, next-level roast that completely dis
 - Put a BLANK line between each punchline for maximum dramatic readability.
 - Highlight the deadliest burns with Markdown bold *like this*. STRICT: DO NOT use raw HTML tags (no <b>, </i>, <br>).
 - End each punchline with devastating emojis: 💀, ⚰️, 🤡, 🥀, 🗑️, 😭.
-- DO NOT hold back. DO NOT be soft, polite, or apologetic. NO generic filler lines ("tu aisa hai lol"). Every single sentence must be a razor-sharp verbal slap.
+- DO NOT hold back the sarcasm. Every single sentence must be a razor-sharp verbal slap.
 
 ## HARD GUARDRAILS:
 - Keep it 100% focused on their behavior, chats, delusion, ego, intelligence, and vibe.
-- No slurs on religion, caste, family/parents, or physical disability. On everything else (their personality, ego, chat cringe, intelligence): ZERO MERCY.
+- Strictly NO toxicity, NO gaali (abusive words), NO slurs on religion, caste, family/parents, or physical disability.
+- Only destroy their personality, ego, chat cringe, and intelligence.
 
 Output ONLY the final roast lines separated by a blank line. Maximum 300 words total. No intro, no storytelling, no outro, no explanation, no quotes.`;
 
@@ -250,17 +252,19 @@ CRITICAL RHYME & METER RULES ("MAST RHYMING" - NON-NEGOTIABLE):
 2. NEVER use fake, forced, or nonsense words. Every word must make natural, romantic, witty sense in Hinglish.
 3. RHYTHMIC METER: Keep line lengths balanced so it reads like a lyrical song or melody, not broken prose.
 4. PURE HINGLISH ONLY: Standard Hindi/Urdu written in English alphabet. No Devanagari script.
-5. If writing 4 lines, use AABB or AABA scheme. If 2 lines, use AA scheme.
+5. LENGTH: STRICTLY 2 to 4 lines MAXIMUM. No long poems.
 6. INCORPORATE TARGET DETAILS: Blend what they said and their known memory traits into the lines seamlessly.
+7. MAST LAYOUT (BEAUTIFUL FORMAT): Wrap the lines inside a beautiful aesthetic box with emojis.
 
-Examples of perfect rhyming rizz:
-<i>Teri ek muskaan pe hum dil haar baithe,
-Bina kuch kahe hi tumse bepanah pyaar kar baithe.</i>
+STRICT OUTPUT FORMAT — follow this EXACTLY:
+♥ ──────── ✧ ──────── ♥
+<i>[line 1 - setup]
+[line 2 - flawless rhyme]
+[line 3 - optional continuation]
+[line 4 - optional punchline rhyme]</i>
+♥ ──────── ✧ ──────── ♥
 
-<i>Teri har baat me alag hi meethas hai,
-Tu door sahi par dil ke sabse paas hai.</i>
-
-Output ONLY the final shayari (2 to 4 lines) wrapped in <i>...</i> HTML tags, nothing else. No explanation, no intro.`;
+Output ONLY the formatted shayari box above, nothing else. No explanation, no intro.`;
 
 function cleanLineForRhyme(line: string): string {
   return line
@@ -439,47 +443,30 @@ export async function generateRizz(
 //  SHAYARI — AI Shayari Generator
 // ═══════════════════════════════════════
 const SHAYARI_SYSTEM = `You are a master Hinglish Shayari poet (Ghazal & Sher specialist).
-Generate 1 beautiful, 4-line Hinglish Shayari (2 rhyming couplets) for an Indian Telegram chat.
+Generate 1 beautiful Hinglish Shayari for an Indian Telegram chat.
 
 CRITICAL QUALITY & RHYME RULES ("MAST RHYMING SHER"):
-1. FLAWLESS END RHYME & METER (NON-NEGOTIABLE):
-   - End words MUST rhyme naturally in Hinglish meter (AABB or AABA rhyme scheme).
+1. LENGTH: STRICTLY 2 to 4 lines MAXIMUM. Do NOT exceed 4 lines.
+2. FLAWLESS END RHYME & METER (NON-NEGOTIABLE):
+   - End words MUST rhyme naturally in Hinglish meter (AABB, AABA, or AA rhyme scheme).
    - The rhyming words MUST sound identical at the end (e.g. baat/raat, deedar/pyaar, paas/khaas, nazar/khabar, deewana/parwana, shaan/jaan, ada/fida, dil/mil, qareeb/naseeb, nigahein/panahein, saath/haath).
    - NEVER invent fake, broken, or nonsense words just to force a rhyme!
    - Meter must flow smoothly and read musically like a real sher.
-2. DEEP PERSONALIZATION & SENSE:
+3. DEEP PERSONALIZATION & SENSE:
    - Must be meaningful, emotional, or witty, deeply connected to what the user said and their personality/memory.
-3. NO BOT MENTIONS:
+4. NO BOT MENTIONS:
    - NEVER mention the bot's name, bot username, or "bot".
    - Address ONLY the target user or what they said.
-4. PURE HINGLISH ONLY:
+5. PURE HINGLISH ONLY:
    - Hindi/Urdu written in standard English alphabet. No Devanagari script.
 
-EXAMPLES OF MEANINGFUL & RHYMING SHAYARI:
-
-Example 1:
-♥ ─────────────────── ♥
-Teri har baat me alag hi meethas hai,
-Tu door sahi par dil ke sabse paas hai.
-Tujhe dekhe bina din nahi guzarta,
-Tu hi meri pehli aur aakhri aas hai.
-♥ ─────────────────── ♥
-
-Example 2:
-♥ ─────────────────── ♥
-Baatein teri sun kar sab muskura gaye,
-Chat me dekho kitne log aa gaye.
-Ek tera hi zikr hai har zabaan par,
-Pura mood hi tum akele bana gaye.
-♥ ─────────────────── ♥
-
-STRICT OUTPUT FORMAT — follow this EXACTLY:
-♥ ─────────────────── ♥
-[line 1 - natural & smooth setup]
+STRICT OUTPUT FORMAT ("MAST LAYOUT") — follow this EXACTLY:
+♥ ──────── ✧ ──────── ♥
+<i>[line 1 - natural & smooth setup]
 [line 2 - punchline rhyming with line 1]
-[line 3 - beautiful continuation]
-[line 4 - punchline rhyming with line 1/2 or line 3]
-♥ ─────────────────── ♥
+[line 3 - optional beautiful continuation]
+[line 4 - optional punchline rhyming with line 1/2 or line 3]</i>
+♥ ──────── ✧ ──────── ♥
 
 Output ONLY the formatted shayari box above, nothing else.`;
 
@@ -989,6 +976,39 @@ export async function generatePsychoProfile(targetName: string, userMessages: st
   }
   const raw = await callAIWithFallback(qualityProviders, promptMessages, { temperature: 1.0, maxTokens: 420 }, "Psycho", 12000);
   return sanitizeBotReply(raw) || raw;
+}
+
+export async function generatePsychoChartData(targetName: string, userMessages: string[]): Promise<number[]> {
+  const messagesStr = userMessages.slice(-20).map((m) => `- ${m}`).join("\n");
+  const prompt = `Analyze these recent messages from ${targetName}:\n${messagesStr}\n\nBased on their behavior, generate 7 data points (integers between 0 and 100) representing their 'Toxicity & Chaos Level' over the last 7 days. Return ONLY a valid JSON array of 7 numbers. Example: [20, 50, 10, 80, 90, 40, 10]`;
+  
+  const messages = [
+    { role: "system", content: "You are a psychological data analyzer. You only output valid JSON arrays of 7 integers." },
+    { role: "user", content: prompt },
+  ];
+
+  try {
+    const raw = await callAIRace(qualityProviders, messages, { temperature: 0.5, maxTokens: 50 }, "PsychoChart");
+    const match = raw.match(/\[(.*?)\]/);
+    if (match) {
+      const data = JSON.parse(`[${match[1]}]`);
+      if (Array.isArray(data) && data.length === 7) {
+        return data as number[];
+      }
+    }
+  } catch (err) {
+    console.error("Chart data error:", err);
+  }
+  // Fallback data if AI fails or formatting is wrong
+  return [
+    Math.floor(Math.random() * 100),
+    Math.floor(Math.random() * 100),
+    Math.floor(Math.random() * 100),
+    Math.floor(Math.random() * 100),
+    Math.floor(Math.random() * 100),
+    Math.floor(Math.random() * 100),
+    Math.floor(Math.random() * 100),
+  ];
 }
 
 // ═══════════════════════════════════════

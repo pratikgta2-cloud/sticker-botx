@@ -7,6 +7,7 @@ import {
   callAI,
 } from "./ai-client.js";
 import { fetchLiveWebContext } from "./web-search.js";
+import { executeTool } from "./tools.js";
 
 export interface CouncilSession {
   id: string;
@@ -61,6 +62,7 @@ export function generateSessionId(): string {
 
 // ── Specialist Providers Setup ──
 const REASONER_MODELS: AIProvider[] = [
+  PROVIDERS.apinex("free/claude-sonnet-4.6"),
   PROVIDERS.groq("llama-3.3-70b-versatile"),
   PROVIDERS.cerebras("gpt-oss-120b"),
   PROVIDERS.openrouter("nvidia/nemotron-3-super-120b-a12b:free"),
@@ -70,6 +72,7 @@ const REASONER_MODELS: AIProvider[] = [
 ];
 
 const KNOWLEDGE_MODELS: AIProvider[] = [
+  PROVIDERS.apinex("free/claude-sonnet-4.6"),
   PROVIDERS.gemini("gemini-2.5-flash"),
   PROVIDERS.groq("qwen/qwen3.8-27b"),
   PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
@@ -78,6 +81,7 @@ const KNOWLEDGE_MODELS: AIProvider[] = [
 ];
 
 const SYNTHESIZER_MODELS: AIProvider[] = [
+  PROVIDERS.apinex("free/claude-sonnet-4.6"),
   PROVIDERS.gemini("gemini-2.5-flash"),
   PROVIDERS.groq("llama-3.3-70b-versatile"),
   PROVIDERS.cerebras("gpt-oss-120b"),
@@ -313,7 +317,13 @@ HOW TO RESPOND:
 MANDATORY HIDDEN METADATA TAGS AT THE VERY END:
 After your full response, append these exact two tags:
 [COUNCIL_THINKING: Write a 1-2 sentence behind-the-scenes summary of the reasoning and consensus reached]
-[VISUAL_PROMPT: A detailed 1-sentence English image prompt describing a stunning, 8k, cinematic visual or illustration that represents this concept/answer]`;
+[VISUAL_PROMPT: A detailed 1-sentence English image prompt describing a stunning, 8k, cinematic visual or illustration that represents this concept/answer]
+
+TOOL USAGE (OPTIONAL):
+If you absolutely need to calculate math or search the web to answer this correctly, DO NOT output your final answer yet. Instead, output ONLY a tool action tag and nothing else:
+[ACTION: CALCULATE: 25 * 3.14]
+[ACTION: SEARCH: current price of bitcoin in INR]
+Wait for the [TOOL_RESULT: ...] before giving your final answer. Do not use tools unless strictly necessary.`;
 
   const synthMessages: ChatMessage[] = [
     { role: "system", content: `${synthSystemPrompt}\n\n${input.systemContextPrompt || ""}` },
@@ -340,18 +350,34 @@ After your full response, append these exact two tags:
 
   let rawSynthesis = "";
   let synthModelName = "Gemini 2.5 Flash";
-
-  try {
-    const synthRes = await callFastest(SYNTHESIZER_MODELS, synthMessages, { temperature: 0.6, maxTokens: 950 }, 5500);
-    rawSynthesis = synthRes.text;
-    synthModelName = synthRes.modelName;
-    modelsUsed.push(synthModelName);
-  } catch (synthErr) {
-    console.warn("[Council] Primary synthesizer failed, using chief reasoner output or fallback:", synthErr);
-    if (expertInsights.length > 0) {
-      rawSynthesis = expertInsights[0].content;
-    } else {
-      rawSynthesis = "Answer verified by Paw Paw Neural Brain.";
+  
+  // Agentic ReAct Loop (max 3 turns)
+  for (let step = 0; step < 3; step++) {
+    try {
+      const synthRes = await callFastest(SYNTHESIZER_MODELS, synthMessages, { temperature: 0.6, maxTokens: 950 }, 5500);
+      rawSynthesis = synthRes.text;
+      synthModelName = synthRes.modelName;
+      if (!modelsUsed.includes(synthModelName)) modelsUsed.push(synthModelName);
+      
+      const toolMatch = rawSynthesis.match(/\[ACTION:\s*(CALCULATE|SEARCH):\s*(.+?)\]/i);
+      if (toolMatch) {
+        const action = toolMatch[1].toUpperCase();
+        const arg = toolMatch[2].trim();
+        console.log(`[Council] Agent requested tool: ${action} with arg: ${arg}`);
+        const toolResult = await executeTool(action, arg);
+        synthMessages.push({ role: "assistant", content: rawSynthesis });
+        synthMessages.push({ role: "user", content: `[TOOL_RESULT: ${toolResult}]\nNow provide your final answer or use another tool if needed.` });
+        continue; // Loop again with the tool result
+      }
+      break; // No tool requested, break loop
+    } catch (synthErr) {
+      console.warn("[Council] Primary synthesizer failed, using chief reasoner output or fallback:", synthErr);
+      if (expertInsights.length > 0) {
+        rawSynthesis = expertInsights[0].content;
+      } else {
+        rawSynthesis = "Answer verified by Paw Paw Neural Brain.";
+      }
+      break;
     }
   }
 

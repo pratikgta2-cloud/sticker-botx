@@ -82,6 +82,7 @@ export const APINEX_API_KEYS = parseKeyList(process.env.APINEX_API_KEYS, [
   "sk-apxb0d6c4f72ddd280165d709fc36b5dc51aac3ee6d47b55aa",
   "sk-apxc59b4627d09cdcbeefec65c2572cefb6292d65c3d399229",
   "sk-apx465cfbb9f54fec7514a6b9dd2631f686e6ad2783510d139",
+  "sk-apxc69761090e590bc541353f44251fc520e2b1cf6fb73e990",
 ]);
 
 export const BLOCKED_UNREG_USER_IDS = [8203674624];

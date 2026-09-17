@@ -1,5 +1,5 @@
-import { Context } from "grammy";
-import { generatePsychoProfile } from "../services/fun-ai.js";
+import { Context, InputFile } from "grammy";
+import { generatePsychoProfile, generatePsychoChartData } from "../services/fun-ai.js";
 import { getChatHistoryAsync, getLatestMessageIdForUser } from "../services/chat-history.js";
 import { getUserByUsername, getUserMessagesFromDb } from "../db/index.js";
 import { assembleContext } from "../services/context-builder.js";
@@ -119,8 +119,41 @@ export async function psychoHandler(ctx: Context) {
       taggedMessage: taggedMessage || undefined,
       contextBlock,
     }, lang, chatId);
-    await ctx.reply(profile, { parse_mode: "HTML", reply_to_message_id: targetReplyId });
-    await ctx.api.deleteMessage(chatId, statusMsg.message_id);
+
+    const chartData = await generatePsychoChartData(targetName, messagesForAI);
+    const chartConfig = {
+      type: 'line',
+      data: {
+        labels: ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Today'],
+        datasets: [{
+          label: 'Toxicity & Chaos',
+          data: chartData,
+          borderColor: '#ff0000',
+          backgroundColor: 'rgba(255, 0, 0, 0.1)',
+          borderWidth: 2,
+          fill: true
+        }]
+      },
+      options: {
+        plugins: {
+          title: { display: true, text: `${targetName}'s Vibe History`, color: '#ffffff' },
+          legend: { labels: { color: '#ffffff' } }
+        },
+        scales: {
+          y: { ticks: { color: '#ffffff' }, grid: { color: '#333333' } },
+          x: { ticks: { color: '#ffffff' }, grid: { color: '#333333' } }
+        }
+      }
+    };
+    const chartUrl = `https://quickchart.io/chart?w=600&h=300&bkg=1e1e1e&c=${encodeURIComponent(JSON.stringify(chartConfig))}`;
+
+    try {
+      await ctx.replyWithPhoto(chartUrl, { caption: profile, parse_mode: "HTML", reply_to_message_id: targetReplyId });
+    } catch (e) {
+      // Fallback if image fails
+      await ctx.reply(profile, { parse_mode: "HTML", reply_to_message_id: targetReplyId });
+    }
+    await ctx.api.deleteMessage(chatId, statusMsg.message_id).catch(() => {});
 
     // Self-learning: distil fresh chat into long-term memories (fire-and-forget)
     runMemoryExtraction(chatId).catch(() => {});

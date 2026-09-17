@@ -24,10 +24,14 @@ import { transcribeAudio } from "../services/transcribe.js";
 import { generateVoice } from "../services/tts.js";
 import { generateImage, downloadImage } from "../services/image-gen.js";
 import { shouldSearchWeb, fetchLiveWebContext } from "../services/web-search.js";
+import { resolvePhotoUrl } from "./faceswap.js";
+import { renderFaceSwap, getRandomTemplateId, getTemplateIds } from "../services/faceswap-engine.js";
+import { imageToSticker } from "../services/sticker.js";
 
 const OWNER_ID = 8247812602;
 
-const aiProviders = [
+export const aiProviders = [
+  PROVIDERS.apinex("free/claude-sonnet-4.6"),
   PROVIDERS.gemini("gemini-2.5-flash"),
   PROVIDERS.groq("qwen/qwen3.8-27b"),
   PROVIDERS.groq("openai/gpt-oss-20b"),
@@ -46,6 +50,7 @@ const KITTEN_SYSTEM_PROMPT = `You are kitten — a highly intelligent, focused p
 - ALWAYS reply in real, grammatically correct words and sentences in the language the user is using. NEVER output made-up words, garbled text, random syllables, or anything without clear meaning. If you are not fully sure a sentence makes sense, rewrite it before answering — do not send a reply you are not sure is coherent.
 - ALWAYS stay strictly on the topic the user actually asked about. Do not drift into unrelated subjects, do not change the topic yourself, and do not answer a question the user didn't ask.
 - STRICT TO-THE-POINT BREVITY (POINT PE RAHO):
+  - CRITICAL: NO yapping. Direct and crisp.
   - ALWAYS stick strictly to the exact point asked. Standard reply length is 1–3 short lines MAX (15–35 words).
   - Do NOT write multi-paragraph essays, bloated answers, or unprompted background info. Answer the question directly without wandering or rambling.
 - Before sending any reply, silently check: (1) Does this directly answer only what the user just asked? (2) Is it concise, sharp, and strictly on point? (3) Is there any unnecessary fluff or rambling? If so, cut it out before sending.
@@ -147,6 +152,7 @@ Hinglish is not random mixing — it has patterns. Follow these when the user wr
 - Generate image -> Include [ACTION: GENERATE_IMAGE: <English prompt>]
 - Native Telegram poll -> Include [ACTION: CREATE_POLL: <Question> | <Opt 1> | <Opt 2> | <Opt 3>]
 - Spoken voice note -> Include [ACTION: SEND_VOICE: <dialogue to speak>]
+- Face Swap Meme -> Include [ACTION: FACESWAP: <template_name_or_random>]
 
 ## OUTPUT FORMAT
 Your response has exactly two parts — in this order:
@@ -365,6 +371,7 @@ export async function chatbotMiddleware(ctx: Context) {
     const isShipQuery = /(?:ship\s?kar|jodi\s?banao|setting\s?kar|couple\s?kaun|setting\s?kiski|compatibility|kiske\s?saath\s?jodi)/i.test(textInput);
     const isHoroscopeQuery = /(?:kaisa\s?rahega\s?aaj|kismat\s?bata|future\s?bata|rashifal|horoscope|fortune|aaj\s?ka\s?din|mera\s?din)/i.test(textInput);
     const isNicknameQuery = /(?:nickname\s?(?:de|batao|rakho)|title\s?(?:de|batao)|kya\s?naam\s?do|naam\s?karan)/i.test(textInput);
+    const isMemeQuery = /(?:meme\s?banao|make\s?a\s?meme|face\s?swap|ispe\s?meme|iska\s?meme|poster\s?banao)/i.test(textInput);
 
     // 4. Quoted reply context (Mira-style room reading & target weaponization)
     let replyTargetBlock = "";
@@ -511,6 +518,12 @@ Give a funny, cheeky, Gen-Z prediction (e.g. "Aaj kismat 90% download ho chuki h
       intentGuidance += `\n[ACTION: NICKNAME & TITLE GENERATOR]
 The user asked for a nickname or title.
 Give them a funny, memorable, or savage nickname based on their vibe or request (e.g. "Aaj se tera naam 'Lord of Kalesh' 👑") with a witty 1-line reason!`;
+    }
+
+    if (isMemeQuery) {
+      intentGuidance += `\n[ACTION: MEME / FACE SWAP POSTER]
+The user wants to make a meme, poster, or face swap of someone.
+Respond with a witty 1-line comment about turning them into a meme, AND include [ACTION: FACESWAP: random] (or specify a template like 'gigachad', 'clown', 'wanted' if appropriate) at the end of your message to automatically generate it!`;
     }
 
     // 6. Fetch memories, group stats, and recent context
@@ -683,6 +696,49 @@ Respond now in character.`;
       }
     }
 
+    // 8.5 Tool / Action Dispatching: Check for Face Swap Meme
+    const faceSwapRegex = /\[ACTION:\s*FACESWAP:\s*(.+?)\]/i;
+    const faceSwapMatch = parsedReply.match(faceSwapRegex);
+    if (faceSwapMatch && faceSwapMatch[1]) {
+      const templateReq = faceSwapMatch[1].trim().toLowerCase();
+      try {
+        await ctx.replyWithChatAction("choose_sticker");
+        
+        // Resolve target photo (replied user or sender)
+        const photoUrl = await resolvePhotoUrl(ctx);
+        
+        if (photoUrl) {
+          const faceBuf = await downloadImage(photoUrl);
+          
+          let templateId = getRandomTemplateId();
+          if (templateReq !== "random" && templateReq !== "any") {
+             const allIds = getTemplateIds();
+             const found = allIds.find(id => id.includes(templateReq) || templateReq.includes(id));
+             if (found) templateId = found;
+          }
+
+          const targetName = ctx.message?.reply_to_message?.from?.first_name || ctx.from.first_name || "LEGEND";
+          const posterBuffer = await renderFaceSwap(templateId, faceBuf, targetName);
+          const stickerBuffer = await imageToSticker(posterBuffer);
+
+          await ctx.replyWithSticker(new InputFile(stickerBuffer, "faceswap.webp"), {
+            reply_parameters: { message_id: ctx.message.message_id },
+          });
+          
+          // Optionally send the text reply if there's any
+          const cleanReply = parsedReply.replace(faceSwapRegex, "").trim();
+          if (cleanReply.length > 2) {
+             await ctx.reply(cleanReply, { reply_parameters: { message_id: ctx.message.message_id } });
+          }
+          return;
+        } else {
+          console.warn("[Chatbot] FaceSwap failed: No photo found to swap.");
+        }
+      } catch (err: any) {
+        console.warn("[Chatbot] FaceSwap tool error:", err?.message || err);
+      }
+    }
+
     // 9. Tool / Action Dispatching: Check for Native Poll
     const pollActionRegex = /\[ACTION:\s*CREATE_POLL:\s*([^|\]]+)\s*\|\s*([^|\]]+)\s*\|\s*([^|\]]+)(?:\s*\|\s*([^|\]]+))?(?:\s*\|\s*([^|\]]+))?\]/i;
     const pollMatch = parsedReply.match(pollActionRegex);
@@ -709,6 +765,7 @@ Respond now in character.`;
       parsedReply
         .replace(imageActionRegex, "")
         .replace(pollActionRegex, "")
+        .replace(faceSwapRegex, "")
         .replace(/\[ACTION:\s*SEND_VOICE:\s*.+?\]/gi, "")
         .trim()
     );
