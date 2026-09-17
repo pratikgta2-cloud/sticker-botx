@@ -5,12 +5,11 @@ import { getChatHistoryAsync } from "../services/chat-history.js";
 import { assembleContext } from "../services/context-builder.js";
 import { runMemoryExtraction } from "../services/memory-engine.js";
 import { getLangForContext } from "../utils/i18n.js";
+import { isOwner } from "../config.js";
 
 function afterPepeKeyboard() {
   return new InlineKeyboard().text("🏠 Menu", "menu:back");
 }
-
-const OWNER_ID = 8247812602;
 
 function formatMentions(text: string): string {
   // Step 1: Protect existing HTML tags by temporarily replacing them
@@ -60,7 +59,7 @@ export async function pepeHandler(ctx: Context) {
   }
 
   // Owner is off-limits: his messages never reach the squad review
-  const history = (await getChatHistoryAsync(ctx.chat.id, 150)).filter((m) => m.userId !== OWNER_ID);
+  const history = (await getChatHistoryAsync(ctx.chat.id, 150)).filter((m) => !isOwner(m.userId));
 
   const msg = await ctx.reply(isEn ? "🐱 Paw Paw is analyzing the squad... 🐾" : "🐱 Paw Paw aa raha hai... squad review karne... 🐾", {
     reply_to_message_id: replyToId,

@@ -7,7 +7,7 @@ dotenv.config({ path: join(__dirname, "..", "..", ".env.production") });
 dotenv.config({ path: join(__dirname, "..", "..", ".env.local") });
 
 const BOT_TOKEN = process.env.BOT_TOKEN!;
-const OWNER_IDS = [8247812602];
+import { OWNER_IDS } from "../config.js";
 
 const UPDATE_SUMMARY = `🌟 <b>STICKER BOT MAJOR SYSTEM UPDATE RELEASE</b> 🚀
 ━━━━━━━━━━━━━━━━━━━━━

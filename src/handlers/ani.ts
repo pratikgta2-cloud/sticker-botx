@@ -12,8 +12,7 @@ import { generateImage, downloadImage } from "../services/image-gen.js";
 import { processStickerImage } from "../services/emoji-text-fallback.js";
 import { replyEphemeral } from "../utils/ephemeral.js";
 import sharp from "sharp";
-
-const OWNER_ID = 8247812602;
+import { isOwner } from "../config.js";
 
 const HELP_TEXT =
   `🎬 *ANIMATED STICKER ENGINE* 🐾\n` +
@@ -128,8 +127,8 @@ export async function aniHandler(ctx: Context) {
     return;
   }
 
-  const isOwner = ctx.from?.id === OWNER_ID;
-  const quota = await consumeQuota(ctx.from?.id ?? 0, isOwner);
+  const isOwnerUser = isOwner(ctx.from?.id);
+  const quota = await consumeQuota(ctx.from?.id ?? 0, isOwnerUser);
   if (!quota.allowed) {
     await replyEphemeral(
       ctx,
@@ -177,7 +176,7 @@ export async function aniHandler(ctx: Context) {
     ]);
 
     if (!baseImage) {
-      await refundQuota(ctx.from?.id ?? 0, isOwner);
+      await refundQuota(ctx.from?.id ?? 0, isOwnerUser);
       await editStatus(
         hasMedia
           ? "❌ Media download nahi ho paya. Dobara try karo."
@@ -224,13 +223,13 @@ export async function aniHandler(ctx: Context) {
       ctx, chatId, replyToId, baseImage, animatedTarget, sourceId, spec
     );
 
-    if (outcome.fromCache) await refundQuota(ctx.from?.id ?? 0, isOwner);
+    if (outcome.fromCache) await refundQuota(ctx.from?.id ?? 0, isOwnerUser);
 
     try {
       await ctx.api.deleteMessage(chatId, statusMsg.message_id);
     } catch {}
   } catch (err: any) {
-    await refundQuota(ctx.from?.id ?? 0, isOwner);
+    await refundQuota(ctx.from?.id ?? 0, isOwnerUser);
     console.error("[Ani] Error:", err?.message || err);
 
     let reason = "❌ Animation nahi ban payi! Chhota prompt ya doosri image try karo.";

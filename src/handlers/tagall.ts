@@ -1,7 +1,7 @@
 import { Context, InlineKeyboard } from "grammy";
 import { getTaggedMembers, optOutUserFromTag, optInUserToTag, isTagAllDisabled, setTagAllDisabled, toggleTagAllDisabled } from "../db/index.js";
 import { callAIRace, PROVIDERS } from "../services/ai-client.js";
-import { isUnregBlocked } from "../config.js";
+import { isUnregBlocked, isOwner } from "../config.js";
 import { getLangForContext } from "../utils/i18n.js";
 
 const aiProviders = [
@@ -11,7 +11,6 @@ const aiProviders = [
   PROVIDERS.gemini("gemini-2.5-flash"),
 ];
 
-const OWNER_ID = 8247812602;
 
 /** Inline keyboard for instant Opt Out / Opt In */
 export function tagOptKeyboard() {
@@ -34,7 +33,7 @@ export async function tagAllHandler(ctx: Context) {
   }
 
   // Only admins can use this (owner bypass)
-  if (ctx.from.id !== OWNER_ID) {
+  if (!isOwner(ctx.from.id)) {
     try {
       const member = await ctx.api.getChatMember(ctx.chat.id, ctx.from.id);
       if (!["creator", "administrator"].includes(member.status)) {
@@ -322,7 +321,7 @@ export async function qallHandler(ctx: Context) {
   }
 
   // Only admins or bot owner can use this
-  if (ctx.from.id !== OWNER_ID) {
+  if (!isOwner(ctx.from.id)) {
     try {
       const member = await ctx.api.getChatMember(ctx.chat.id, ctx.from.id);
       if (!["creator", "administrator"].includes(member.status)) {

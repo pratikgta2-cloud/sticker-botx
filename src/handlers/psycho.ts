@@ -5,8 +5,7 @@ import { getUserByUsername, getUserMessagesFromDb } from "../db/index.js";
 import { assembleContext } from "../services/context-builder.js";
 import { runMemoryExtraction } from "../services/memory-engine.js";
 import { getLangForContext } from "../utils/i18n.js";
-
-const OWNER_ID = 8247812602;
+import { isOwner } from "../config.js";
 
 export async function psychoHandler(ctx: Context) {
   const msg = ctx.message;
@@ -73,7 +72,7 @@ export async function psychoHandler(ctx: Context) {
   // Resolve where to reply:
   const targetReplyId = explicitReplyId || getLatestMessageIdForUser(chatId, targetUserId) || msg?.message_id;
 
-  if (targetUserId === OWNER_ID && ctx.from?.id !== OWNER_ID) {
+  if (isOwner(targetUserId) && !isOwner(ctx.from?.id)) {
     await ctx.reply(
         isEn
           ? "🧠 *The Boss's Psycho Profile?!* Their mind is 7-star genius level — unquestionable! 🫡"
