@@ -3,6 +3,7 @@ import {
   MISTRAL_API_KEY, CEREBRAS_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY,
   CLOUDFLARE_API_KEY, CLOUDFLARE_ACCOUNT_ID, SAMBANOVA_API_KEY,
   OMNIROUTE_API_KEY, OMNIROUTE_BASE_URL,
+  APINEX_API_KEY, APINEX_BASE_URL, APINEX_API_KEYS,
 } from "../config.js";
 
 export interface AIProvider {
@@ -13,6 +14,12 @@ export interface AIProvider {
 }
 
 export const PROVIDERS = {
+  apinex: (model = "free/claude-sonnet-4.6", key?: string): AIProvider => ({
+    name: "Apinex",
+    url: `${APINEX_BASE_URL || "https://api.apinex.bond/v1"}/chat/completions`,
+    key: key || APINEX_API_KEY || "sk-apx465cfbb9f54fec7514a6b9dd2631f686e6ad2783510d139",
+    model,
+  }),
   omniroute: (model = "claude-opus-5-thinking"): AIProvider => ({
     name: "OmniRoute",
     url: `${OMNIROUTE_BASE_URL || "https://omniroute.nubcoders.com/v1"}/chat/completions`,
@@ -208,6 +215,55 @@ export async function callAI(
     return callGemini(provider, messages, temperature, maxTokens, signal);
   }
 
+  if (provider.name === "Apinex") {
+    const apinexKeys = (APINEX_API_KEYS && APINEX_API_KEYS.length > 0)
+      ? APINEX_API_KEYS
+      : [provider.key || APINEX_API_KEY].filter(Boolean);
+
+    for (let i = 0; i < apinexKeys.length; i++) {
+      if (signal?.aborted) throw new Error("AbortError");
+      const activeKey = apinexKeys[i];
+      try {
+        const res = await fetch(provider.url, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${activeKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: provider.model,
+            messages,
+            temperature,
+            max_tokens: maxTokens,
+          }),
+          signal,
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          const content = data.choices?.[0]?.message?.content;
+          if (content) {
+            const trimmed = content.trim();
+            if (isAIRefusal(trimmed)) {
+              throw new Error(`Apinex returned safety refusal: "${trimmed}"`);
+            }
+            return trimmed;
+          }
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          console.warn(`[AI-CLIENT] Apinex key index ${i} returned status ${res.status}: ${errData?.error?.message || res.statusText}`);
+          if (res.status === 429) {
+            continue; // Try next key in pool
+          }
+        }
+      } catch (err: any) {
+        if (signal?.aborted || err.name === "AbortError") throw err;
+        console.warn(`[AI-CLIENT] Apinex key index ${i} failed: ${err.message}`);
+      }
+    }
+    throw new Error("All Apinex keys failed or rate-limited.");
+  }
+
   if (provider.name === "Groq") {
     const groqKeys = [
       GROQ_API_KEY, GROQ_API_KEY_BACKUP, GROQ_API_KEY_BACKUP2, GROQ_API_KEY_BACKUP3
@@ -294,7 +350,8 @@ export async function callAIRace(
   providers: AIProvider[],
   messages: ChatMessage[],
   options: { temperature?: number; maxTokens?: number } = {},
-  label = "AI"
+  label = "AI",
+  timeoutMs = REQUEST_TIMEOUT_MS
 ): Promise<string> {
   const validProviders = providers.filter((p) => (p.key && p.key.trim() !== "") || p.name === "Pollinations");
 
@@ -308,12 +365,15 @@ export async function callAIRace(
     return "";
   }
 
+  const hasSlowProvider = validProviders.some((p) => p.name === "Apinex" || p.name === "OmniRoute");
+  const effectiveTimeout = hasSlowProvider ? Math.max(timeoutMs, 18000) : timeoutMs;
+
   const controllers = validProviders.map(() => new AbortController());
   const timeouts = controllers.map((ctrl) =>
-    setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS)
+    setTimeout(() => ctrl.abort(), effectiveTimeout)
   );
 
-  console.log(`[${label}] Racing ${validProviders.map((p) => p.name).join(" vs ")}...`);
+  console.log(`[${label}] Racing ${validProviders.map((p) => p.name).join(" vs ")} (timeout ${effectiveTimeout}ms)...`);
 
   try {
     const result = await Promise.any(

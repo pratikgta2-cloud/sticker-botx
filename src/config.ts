@@ -71,6 +71,16 @@ export const TOKENFORGE_BASE_URL = (process.env.TOKENFORGE_BASE_URL || "https://
 export const TABITOKEN_API_KEY = (process.env.TABITOKEN_API_KEY || "").trim();
 export const TABITOKEN_BASE_URL = (process.env.TABITOKEN_BASE_URL || "https://tabitoken.com/v1").trim();
 
+export const APINEX_API_KEY = (process.env.APINEX_API_KEY || "sk-apx465cfbb9f54fec7514a6b9dd2631f686e6ad2783510d139").trim();
+export const APINEX_BASE_URL = (process.env.APINEX_BASE_URL || "https://api.apinex.bond/v1").trim();
+export const APINEX_API_KEYS = parseKeyList(process.env.APINEX_API_KEYS, [
+  process.env.APINEX_API_KEY,
+  process.env.APINEX_API_KEY_BACKUP,
+  process.env.APINEX_API_KEY_BACKUP2,
+  process.env.APINEX_API_KEY_BACKUP3,
+  "sk-apx465cfbb9f54fec7514a6b9dd2631f686e6ad2783510d139",
+]);
+
 export const BLOCKED_UNREG_USER_IDS = [8203674624];
 export function isUnregBlocked(userId?: number): boolean {
   if (!userId) return false;

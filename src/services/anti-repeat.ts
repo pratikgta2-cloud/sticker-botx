@@ -1,5 +1,5 @@
 import { sql } from "../db/index.js";
-import { callAIRace, callAIWithFallback, callAIPrioritized, PROVIDERS, ChatMessage } from "./ai-client.js";
+import { callAI, callAIRace, callAIWithFallback, callAIPrioritized, PROVIDERS, ChatMessage } from "./ai-client.js";
 import { sanitizeBotReply } from "../utils/text-sanitizer.js";
 
 /**
@@ -100,7 +100,8 @@ export async function generateAntiRepeatResponse(
   agent: string,
   basePromptMessages: ChatMessage[],
   aiCallConfig: { temperature: number; maxTokens: number },
-  aiProvidersList: any[]
+  aiProvidersList: any[],
+  options?: { prioritizeFirst?: boolean }
 ): Promise<string> {
   const maxRetries = 1;
   let currentRetry = 0;
@@ -135,23 +136,49 @@ export async function generateAntiRepeatResponse(
       finalMessages.push({ role: "user", content: avoidInstruction });
     }
 
-    // 2. Generate response via instant race
+    // 2. Generate response via prioritized provider or instant race
     console.log(`[Anti-Repeat] Generating response for chat ${chatId} (Attempt: ${currentRetry + 1}/${maxRetries + 1}, Temp: ${currentTemperature.toFixed(2)})`);
     let rawOutput = "";
-    try {
-      rawOutput = await callAIRace(
-        aiProvidersList,
-        finalMessages,
-        { temperature: currentTemperature, maxTokens: aiCallConfig.maxTokens },
-        agent
-      );
-    } catch {
-      rawOutput = await callAIWithFallback(
-        aiProvidersList,
-        finalMessages,
-        { temperature: currentTemperature, maxTokens: aiCallConfig.maxTokens },
-        agent
-      );
+
+    if (options?.prioritizeFirst && aiProvidersList.length > 0) {
+      try {
+        console.log(`[Anti-Repeat] Trying prioritized primary provider ${aiProvidersList[0].name} (${aiProvidersList[0].model})...`);
+        const ctrl = new AbortController();
+        const timeout = setTimeout(() => ctrl.abort(), 18000);
+        try {
+          rawOutput = await callAI(
+            aiProvidersList[0],
+            finalMessages,
+            { temperature: currentTemperature, maxTokens: aiCallConfig.maxTokens },
+            ctrl.signal
+          );
+        } finally {
+          clearTimeout(timeout);
+        }
+      } catch (err: any) {
+        console.warn(`[Anti-Repeat] Prioritized ${aiProvidersList[0].name} failed: ${err.message}. Falling back to rest of providers.`);
+      }
+    }
+
+    if (!rawOutput) {
+      const fallbackList = options?.prioritizeFirst && aiProvidersList.length > 1
+        ? aiProvidersList.slice(1)
+        : aiProvidersList;
+      try {
+        rawOutput = await callAIRace(
+          fallbackList,
+          finalMessages,
+          { temperature: currentTemperature, maxTokens: aiCallConfig.maxTokens },
+          agent
+        );
+      } catch {
+        rawOutput = await callAIWithFallback(
+          fallbackList,
+          finalMessages,
+          { temperature: currentTemperature, maxTokens: aiCallConfig.maxTokens },
+          agent
+        );
+      }
     }
     outputText = sanitizeBotReply(rawOutput) || rawOutput;
 

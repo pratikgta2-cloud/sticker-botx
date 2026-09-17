@@ -4,7 +4,7 @@ import { assembleContext } from "../services/context-builder.js";
 import { generateAntiRepeatResponse } from "../services/anti-repeat.js";
 import { runMemoryExtraction } from "../services/memory-engine.js";
 import { ChatMessage as AiChatMessage, isAIRefusal } from "../services/ai-client.js";
-import { ROAST_SYSTEM, qualityProviders } from "../services/fun-ai.js";
+import { ROAST_SYSTEM, qualityProviders, roastProviders } from "../services/fun-ai.js";
 import { pickRoastGenre, describeGenre } from "../services/roast-genres.js";
 import { getUserMessagesFromDb } from "../db/index.js";
 import { getLangForContext } from "../utils/i18n.js";
@@ -159,6 +159,28 @@ const ROAST_LOADING_MSGS = [
   "🎤 Mic check... destruction sequence initiated..."
 ];
 
+// ── Roast Rate Limiter (Max 5 roasts per 1 minute rolling window) ──
+const ROAST_MAX_PER_MINUTE = 5;
+const ROAST_WINDOW_MS = 60 * 1000;
+const roastTimestamps: number[] = [];
+
+function checkRoastRateLimit(): { allowed: boolean; retryAfterSec?: number } {
+  const now = Date.now();
+  while (roastTimestamps.length > 0 && roastTimestamps[0] <= now - ROAST_WINDOW_MS) {
+    roastTimestamps.shift();
+  }
+  if (roastTimestamps.length >= ROAST_MAX_PER_MINUTE) {
+    const oldest = roastTimestamps[0];
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + ROAST_WINDOW_MS - now) / 1000));
+    return { allowed: false, retryAfterSec };
+  }
+  return { allowed: true };
+}
+
+function recordRoastUsage(): void {
+  roastTimestamps.push(Date.now());
+}
+
 export async function roastHandler(ctx: Context) {
   const msg = ctx.message;
   const reply = msg?.reply_to_message;
@@ -213,6 +235,33 @@ export async function roastHandler(ctx: Context) {
     });
     return;
   }
+
+  // Check 5 roasts per minute rate limit
+  const limitCheck = checkRoastRateLimit();
+  if (!limitCheck.allowed) {
+    const retrySec = limitCheck.retryAfterSec || 60;
+    try {
+      const warningMsg = await ctx.reply(
+        `⏳ *Roast limit reached!* (1 minute me bas 5 roast ho sakte hain)\n\nTry after *${retrySec}* sec... 🔥`,
+        {
+          parse_mode: "Markdown",
+          reply_parameters: msg?.message_id ? { message_id: msg.message_id, allow_sending_without_reply: true } : undefined,
+        }
+      );
+
+      // Ye timer message automatic 2 minute (120,000 ms) baad delete ho jaye
+      if (chatId && warningMsg?.message_id) {
+        setTimeout(() => {
+          ctx.api.deleteMessage(chatId, warningMsg.message_id).catch(() => {});
+        }, 2 * 60 * 1000);
+      }
+    } catch (warnErr) {
+      console.error("[Roast] Failed to send rate limit message:", warnErr);
+    }
+    return;
+  }
+
+  recordRoastUsage();
 
   // Scenario A: Resolved target (by reply or mention)
   if (targetUserId && chatId) {
@@ -293,13 +342,14 @@ Build the roast from what you actually find in their history, not generic insult
         { role: "user", content: prompt },
       ];
 
-      // 3. Call generator with Anti-Repeat Guard
+      // 3. Call generator with Anti-Repeat Guard and Apinex Sonnet prioritized
       const roast = await generateAntiRepeatResponse(
         chatId,
         "roast",
         promptMessages,
         { temperature: 0.95, maxTokens: 500 },
-        qualityProviders
+        roastProviders,
+        { prioritizeFirst: true }
       );
 
       const plainUserTag = targetUsername ? `@${targetUsername}` : targetName;
@@ -420,13 +470,14 @@ Build the roast from what you actually find, not generic insults. Every line a s
         { role: "user", content: prompt },
       ];
 
-      // 3. Call generator with Anti-Repeat Guard
+      // 3. Call generator with Anti-Repeat Guard and Apinex Sonnet prioritized
       const roast = await generateAntiRepeatResponse(
         chatId,
         "roast",
         promptMessages,
         { temperature: 0.95, maxTokens: 500 },
-        qualityProviders
+        roastProviders,
+        { prioritizeFirst: true }
       );
 
       const plainUserTag = randomMsg.username ? `@${randomMsg.username}` : randomUserName;
