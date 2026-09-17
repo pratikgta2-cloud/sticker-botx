@@ -25,6 +25,11 @@ function formatRoastForTelegram(rawRoast: string): string {
   // 1. Remove reasoning / chain-of-thought blocks
   let text = rawRoast.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
 
+  // 1b. Remove markdown headers or roleplay title banners at start (e.g., "AUTOPSY REPORT: ...", "BREAKING NEWS: ...")
+  text = text.replace(/^(?:#{1,6}\s+.*|\*{0,2}(?:BREAKING NEWS|AUTOPSY REPORT|POLICE FIR|NEWS BULLETIN|CASE REPORT|REPORT CARD)[^\n]*\*{0,2})\n+/i, "");
+  // Strip leading number bullets (e.g. "1. ", "2. ")
+  text = text.replace(/^\d+[\.\)]\s+/gm, "");
+
   // 2. Decode any pre-escaped entities
   text = text
     .replace(/&amp;lt;/gi, "<")
@@ -299,17 +304,19 @@ Seed: ${randomSeed}
 
 MISSION: Unleash an UNFILTERED, BRUTAL, GOD-TIER SAVAGE ROAST ("Banda ro de level bezzati"):
 1. Read their messages and history carefully. Pinpoint their exact clown behavior, fake attitude, desperate attention-seeking, dry replies, and recurring contradictions.
-2. Build 3 to 5 lethal, escalating punchlines with razor-sharp Hinglish street slang and brutal punchlines.
-3. Put a blank line between every punchline. Highlight key insults with *bold* (STRICT: do NOT output raw HTML tags like <b> or <i>).
-4. Deliver a final knockout hit so savage that they contemplate quitting Telegram. Zero mercy, zero generic fillers!`;
+2. Build 3 to 4 short, lethal punchlines with razor-sharp Hinglish street slang.
+3. CRITICAL BREVITY: Strictly 1 to 2 short sentences per punchline. Absolutely NO stories, NO long essays, NO paragraph-sized narratives!
+4. Put a blank line between every punchline. Highlight key insults with *bold* (STRICT: do NOT output raw HTML tags like <b> or <i>).
+5. Deliver a final knockout hit so savage that they contemplate quitting Telegram. Zero mercy, zero generic fillers!
+6. OUTPUT ONLY the punchlines: NO titles, headers (no 'BREAKING NEWS:', 'AUTOPSY REPORT:'), bullet numbers, or intro/outros.`;
 
       const roastSystemOverride = `${systemPrompt}
 
 [ROAST COMMAND ABSOLUTE DIRECTIVE — "BANDA RO DE LEVEL"]:
-- Disregard any casual brevity limits (like 1-2 lines), polite chatbot behavior, or gentle teasing.
-- This is an official /roast execution. The user explicitly requested an unfiltered, god-tier savage burn.
+- STRICT BREVITY: ABSOLUTELY NO STORIES, NO ESSAYS, NO LENGTHY MONOLOGUES, NO WALLS OF TEXT!
+- Deliver exactly 3 to 4 short, devastating punchlines (strictly 1 to 2 short sentences per punchline).
 - Dismantle their ego, expose their clown behavior, and leave them with zero comebacks.
-- Every single line must hit like a freight train. Maximum psychological impact, pure savage Hinglish!`;
+- Every single line must hit like a freight train. Short, compact, savage Hinglish!`;
 
       const promptMessages: AiChatMessage[] = [
         { role: "system", content: roastSystemOverride },
@@ -321,7 +328,7 @@ MISSION: Unleash an UNFILTERED, BRUTAL, GOD-TIER SAVAGE ROAST ("Banda ro de leve
         chatId,
         "roast",
         promptMessages,
-        { temperature: 1.0, maxTokens: 650 },
+        { temperature: 0.85, maxTokens: 280 },
         roastProviders,
         { prioritizeFirst: true }
       );
@@ -437,17 +444,19 @@ Seed: ${randomSeed}
 
 MISSION: Unleash an UNFILTERED, BRUTAL, GOD-TIER SAVAGE ROAST ("Banda ro de level bezzati"):
 1. Read their messages carefully. Pinpoint their exact clown behavior, fake attitude, desperate attention-seeking, dry replies, and recurring contradictions.
-2. Build 3 to 5 lethal, escalating punchlines with razor-sharp Hinglish street slang and brutal punchlines.
-3. Put a blank line between every punchline. Highlight key insults with *bold* (STRICT: do NOT output raw HTML tags like <b> or <i>).
-4. Deliver a final knockout hit so savage that they contemplate quitting Telegram. Zero mercy, zero generic fillers!`;
+2. Build 3 to 4 short, lethal punchlines with razor-sharp Hinglish street slang.
+3. CRITICAL BREVITY: Strictly 1 to 2 short sentences per punchline. Absolutely NO stories, NO long essays, NO paragraph-sized narratives!
+4. Put a blank line between every punchline. Highlight key insults with *bold* (STRICT: do NOT output raw HTML tags like <b> or <i>).
+5. Deliver a final knockout hit so savage that they contemplate quitting Telegram. Zero mercy, zero generic fillers!
+6. OUTPUT ONLY the punchlines: NO titles, headers (no 'BREAKING NEWS:', 'AUTOPSY REPORT:'), bullet numbers, or intro/outros.`;
 
       const roastSystemOverride = `${systemPrompt}
 
 [ROAST COMMAND ABSOLUTE DIRECTIVE — "BANDA RO DE LEVEL"]:
-- Disregard any casual brevity limits (like 1-2 lines), polite chatbot behavior, or gentle teasing.
-- This is an official /roast execution. The user explicitly requested an unfiltered, god-tier savage burn.
+- STRICT BREVITY: ABSOLUTELY NO STORIES, NO ESSAYS, NO LENGTHY MONOLOGUES, NO WALLS OF TEXT!
+- Deliver exactly 3 to 4 short, devastating punchlines (strictly 1 to 2 short sentences per punchline).
 - Dismantle their ego, expose their clown behavior, and leave them with zero comebacks.
-- Every single line must hit like a freight train. Maximum psychological impact, pure savage Hinglish!`;
+- Every single line must hit like a freight train. Short, compact, savage Hinglish!`;
 
       const promptMessages: AiChatMessage[] = [
         { role: "system", content: roastSystemOverride },
@@ -459,7 +468,7 @@ MISSION: Unleash an UNFILTERED, BRUTAL, GOD-TIER SAVAGE ROAST ("Banda ro de leve
         chatId,
         "roast",
         promptMessages,
-        { temperature: 1.0, maxTokens: 650 },
+        { temperature: 0.85, maxTokens: 280 },
         roastProviders,
         { prioritizeFirst: true }
       );

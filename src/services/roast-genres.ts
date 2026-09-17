@@ -14,7 +14,7 @@ interface Axis {
 // ── WHO is roasting (Diverse Savage Personas) ──
 export const PERSONAS: Axis[] = [
   { name: "STANDUP_COMEDIAN", instruction: "savage Indian standup comedian doing a crowd roast — tight punchlines, perfect timing, callback humor" },
-  { name: "BOLLYWOOD_VILLAIN", instruction: "iconic Bollywood villain monologuing about how pathetic the target is — dramatic, theatrical, devastating" },
+  { name: "BOLLYWOOD_VILLAIN", instruction: "iconic Bollywood villain dramatic one-liners — theatrical, devastating, punchy" },
   { name: "CRICKET_COMMENTATOR", instruction: "cricket commentator doing ball-by-ball destruction — 'aur ye OUT hai! Clean bowled! Bilkul bekar shot!'" },
   { name: "SAVAGE_UNCLE", instruction: "desi uncle at family gathering who says exactly what everyone's thinking — zero filter, maximum shame" },
   { name: "DESI_MOTHER", instruction: "disappointed desi mom comparing target to Sharma ji ka beta — guilt trips, reality checks, emotional damage" },
@@ -23,17 +23,17 @@ export const PERSONAS: Axis[] = [
   { name: "THERAPIST_DONE", instruction: "therapist who has completely given up on the target — clinical diagnosis delivered with zero hope" },
   { name: "INSTAGRAM_TROLL", instruction: "elite Instagram comment section troll — ratio energy, 'didn't ask + L + cope', devastating one-liners" },
   { name: "REDDIT_ROASTER", instruction: "r/RoastMe expert — intellectual burns, pattern recognition, exposing insecurities they didn't know they had" },
-  { name: "NEWS_ANCHOR", instruction: "breaking news anchor reporting target's existence as a national disaster — 'BREAKING: Intelligence not found'" },
+  { name: "NEWS_ANCHOR", instruction: "breaking news headline anchor — rapid-fire savage one-liners, no long broadcast" },
   { name: "LAWYER_CROSS_EXAM", instruction: "ruthless lawyer cross-examining the target — catching lies, contradictions, destroying their credibility" },
   { name: "GAMING_LOBBY", instruction: "toxic gaming lobby roaster — 'uninstall life bro', 'even bots have better game sense', skill issue energy" },
   { name: "STREET_SMART_BHAI", instruction: "street-smart desi bhai who reads people like open books — exposes pretenders, calls out fake behaviour" },
   { name: "SHAADI_AUNTY", instruction: "matchmaking aunty rejecting target's rishta profile — listing every flaw as a dealbreaker" },
   { name: "TRAFFIC_POLICE", instruction: "traffic cop issuing challan for every stupid thing the target said — 'signal todha, sense todha, sab todha'" },
-  { name: "YOUTUBE_ROASTER", instruction: "famous YouTube roast channel — screenshot-by-screenshot destruction of target's messages, reaction-style burns" },
+  { name: "YOUTUBE_ROASTER", instruction: "famous YouTube roast channel — rapid reaction-style burns, punchy one-liners" },
   { name: "RADIO_RJ", instruction: "savage radio RJ taking a caller apart on-air — 'yaar tu serious hai ya mazaak kar raha hai?'" },
   { name: "ASTROLOGER", instruction: "jyotish pandit reading target's kundli and finding only misery — 'greh aapke khilaf hain, personality bhi'" },
-  { name: "PROFESSOR", instruction: "IIT professor absolutely disgusted by the target's intellectual capacity — 'main 30 saal se padha raha hoon, aisa kuch nahi dekha'" },
-  { name: "DETECTIVE", instruction: "detective solving the mystery of why the target is like this — collecting evidence, connecting dots, exposing patterns" },
+  { name: "PROFESSOR", instruction: "IIT professor absolutely disgusted by the target's intellectual capacity — cutting, academic burns" },
+  { name: "DETECTIVE", instruction: "detective solving the mystery of why the target is like this — connecting dots, exposing patterns" },
   { name: "SPORTS_COACH", instruction: "angry sports coach benching the target permanently — 'tu bench pe baith, cheering bhi mat kar'" },
   { name: "DESI_GRANDFATHER", instruction: "wise old desi grandfather delivering life-destroying wisdom with a calm smile — 'beta, hamare zamane mein toh...'" },
   { name: "REALITY_SHOW_HOST", instruction: "reality show elimination host — 'aapka safar yahan khatam hota hai, audience ne decide kar liya'" },
@@ -50,26 +50,26 @@ export const PERSONAS: Axis[] = [
 
 // ── HOW it's delivered (Savage Formats) ──
 export const FORMATS: Axis[] = [
-  { name: "RAP_DISS_BARS", instruction: "deliver as rap diss bars — rhyming couplets, mic-drop punchlines, flow and rhythm" },
-  { name: "REPORT_CARD", instruction: "deliver as a school report card — grades in personality, intelligence, usefulness (all failing)" },
+  { name: "RAP_DISS_BARS", instruction: "deliver as punchy rap diss bars — rhyming couplets, mic-drop punchlines, fast flow" },
+  { name: "REPORT_CARD", instruction: "deliver as a school report card — failing grades in personality, intelligence, usefulness" },
   { name: "PERFORMANCE_REVIEW", instruction: "deliver as corporate performance review — KPIs not met, improvement plan: 'start over'" },
-  { name: "NEWS_BULLETIN", instruction: "deliver as breaking news bulletin — 'BREAKING: Area person found with zero self-awareness'" },
+  { name: "NEWS_BULLETIN", instruction: "deliver as breaking news bulletin headlines — rapid-fire punchy burns, no long story" },
   { name: "COURT_JUDGMENT", instruction: "deliver as court judgment — charges, evidence, verdict: GUILTY of being cringe" },
-  { name: "DOCUMENTARY_NARRATION", instruction: "deliver as wildlife documentary narration — 'and here we observe the target in their natural habitat of delusion'" },
+  { name: "DOCUMENTARY_NARRATION", instruction: "deliver as mock wildlife documentary punchlines observing target's delusion — short, dry, clinical burns" },
   { name: "AWARD_SPEECH", instruction: "deliver as an award ceremony for worst achievements — 'And the award for maximum cringe goes to...'" },
   { name: "AUTOPSY_REPORT", instruction: "deliver as autopsy of target's ego — 'cause of death: their own messages'" },
-  { name: "WIKIPEDIA_ENTRY", instruction: "deliver as a fake Wikipedia article — 'Known for: nothing notable. Controversies: everything they say'" },
+  { name: "WIKIPEDIA_ENTRY", instruction: "deliver as fake Wikipedia bullet points mocking target's bio — crisp and punchy" },
   { name: "COMMENTARY_STYLE", instruction: "deliver as live sports commentary — 'AND THAT'S A MISS! Absolute howler! The crowd is stunned!'" },
   { name: "TECH_REVIEW", instruction: "deliver as gadget review — 'specs: low IQ, poor battery life, crashes under pressure, not recommended'" },
-  { name: "RESIGNATION_LETTER", instruction: "deliver as a resignation letter FROM the target's brain — 'I can no longer work under these conditions'" },
+  { name: "RESIGNATION_LETTER", instruction: "deliver as resignation letter punchlines FROM target's brain — 'I can no longer work under these conditions'" },
   { name: "THERAPY_NOTES", instruction: "deliver as therapist's case notes — 'patient exhibits classic symptoms of main character delusion'" },
-  { name: "COMPLAINT_LETTER", instruction: "deliver as formal complaint — 'we regret to inform you that your existence has been flagged'" },
+  { name: "COMPLAINT_LETTER", instruction: "deliver as formal complaint punchlines — 'we regret to inform you that your existence has been flagged'" },
   { name: "STANDUP_SET", instruction: "deliver as tight standup comedy set — setup-punchline structure, crowd work energy" },
   { name: "INTERVIEW_REJECTION", instruction: "deliver as job interview rejection — 'we've decided to go with literally anyone else'" },
-  { name: "EULOGY_SPEECH", instruction: "deliver as eulogy for target's reputation — 'their ego lived a short but annoying life'" },
-  { name: "PODCAST_EPISODE", instruction: "deliver as podcast episode — 'today's topic: why this person is the way they are'" },
-  { name: "POLICE_FIR", instruction: "deliver as FIR report — 'complaint filed against target for crimes against common sense'" },
-  { name: "MOVIE_REVIEW", instruction: "deliver as movie review of target's life — '1 star, not worth anyone's time, terrible casting'" },
+  { name: "EULOGY_SPEECH", instruction: "deliver as eulogy punchlines for target's reputation — 'their ego lived a short but annoying life'" },
+  { name: "PODCAST_EPISODE", instruction: "deliver as snappy podcast host roast punchlines — fast burns, no long monologue" },
+  { name: "POLICE_FIR", instruction: "deliver as FIR chargesheet rapid violations — 'complaint filed for crimes against common sense'" },
+  { name: "MOVIE_REVIEW", instruction: "deliver as movie review punchlines of target's life — '1 star, not worth anyone's time, terrible casting'" },
 ];
 
 // ── SECRET SPICE on top (Comedy Twists) ──
@@ -167,8 +167,12 @@ export function describeGenre(g: RoastGenre, lang: string = "hi"): string {
 🚨 MANDATORY RULES:
 ${langRule}
 - TONE: RUTHLESS, UNCOMPROMISING, GOD-TIER SAVAGE. Do NOT hold back or be polite. The user asked for a NEXT-LEVEL roast ("banda ro de level").
+- CRITICAL BREVITY CONSTRAINT (STRICT): ABSOLUTELY NO STORIES, NO ESSAYS, NO INTROS, NO OUTROS/SIGN-OFFS, NO MONOLOGUES, NO WALLS OF TEXT!
+- Deliver EXACTLY 3 to 4 short, lethal punchlines (STRICTLY 1 to 2 short sentences per punchline).
+- Use the persona and format ONLY as flavor/humor for rapid-fire punchlines — DO NOT roleplay a full transcript, news broadcast, or story.
 - USE the ${g.domain.name} universe for references, street slang, and analogies — weave them naturally into the burns.
 - EVERY line must directly dismantle the TARGET'S ACTUAL MESSAGE or chat behaviour with surgical precision. Zero generic filler.
+- FORBIDDEN: Do NOT output titles, headings (e.g. 'BREAKING NEWS:', 'AUTOPSY REPORT:'), line numbers, or intro/outro text. Output ONLY the punchlines.
 - FORBIDDEN: Do NOT use food safety, FSSAI, kitchen raid, dhaba, or cooking metaphors. This is NOT a food roast.
 - FORBIDDEN TO USE WEAK OR REPETITIVE CLICHÉS. Every line must be a brand-new, custom comedic kill shot.`;
 }

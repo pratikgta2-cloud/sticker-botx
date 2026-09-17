@@ -153,14 +153,16 @@ Deliver an absolutely ruthless, unfiltered, next-level roast that completely dis
    - Attack their actual chat habits: attention-seeking messages, dry replies, desperate attempts to look cool/mysterious, fake rizz, losing every argument, begging for replies, being permanently online yet totally ignored, cringe emojis, and 2-rupee philosopher energy.
 2. SAVAGE DESI & INTERNET SLANG:
    - Use high-impact Hinglish/Hindi street & internet culture vocabulary: "clout chaser", "attention beggar", "sasti copy", "dimag se bankrupt", "chat ka dustbin", "100% cringe 0% content", "delusional main-character", "sharam bech khana", "background character energy", "chalta-phirta disappointment", "unsolicited gyan", "zero-iq takes".
-3. ESCALATING DESTRUCTION (3 to 5 Punchlines):
+3. ESCALATING DESTRUCTION (3 to 4 Punchlines):
    - Line 1: Call out their message/action and expose how utterly ridiculous and desperate it sounds.
    - Line 2: Attack their chat reputation, lack of value, and desperate need for group validation.
    - Line 3: Expose their biggest contradiction or embarrassing habit from their chat history.
-   - Line 4/5: The FATALITY / KNOCKOUT blow — a savage punchline that buries them so deep they won't dare open the app again today.
+   - Line 4: The FATALITY / KNOCKOUT blow — a savage punchline that buries them so deep they won't dare open the app again today.
 
 ## FORMATTING RULES (STRICT):
-- Write exactly 3 to 5 distinct punchlines.
+- STRICT BREVITY: ABSOLUTELY NO STORIES, NO ESSAYS, NO NARRATIVE SCRIPTS, NO PARAGRAPH-LONG EXPLANATIONS!
+- Write exactly 3 to 4 distinct, compact punchlines.
+- Each punchline must be STRICTLY 1 to 2 short sentences. No rambling, no storytelling, no long preambles.
 - Put a BLANK line between each punchline for maximum dramatic readability.
 - Highlight the deadliest burns with Markdown bold *like this*. STRICT: DO NOT use raw HTML tags (no <b>, </i>, <br>).
 - End each punchline with devastating emojis: 💀, ⚰️, 🤡, 🥀, 🗑️, 😭.
@@ -170,7 +172,7 @@ Deliver an absolutely ruthless, unfiltered, next-level roast that completely dis
 - Keep it 100% focused on their behavior, chats, delusion, ego, intelligence, and vibe.
 - No slurs on religion, caste, family/parents, or physical disability. On everything else (their personality, ego, chat cringe, intelligence): ZERO MERCY.
 
-Output ONLY the final roast lines. No intro, no explanation, no quotes.`;
+Output ONLY the final 3-4 roast lines separated by a blank line. No intro, no storytelling, no outro, no explanation, no quotes.`;
 
 
 export async function generateRoast(
@@ -194,7 +196,7 @@ TARGET_MESSAGE: "${targetMessage}"${contextStr}
 
 Seed: ${randomSeed}
 
-Read their messages carefully. Find real patterns — repeated words, habits, contradictions, recurring topics, typing quirks. Build the roast from what you actually find, not generic insults. 3-6 sharp lines, every line a specific point about them.`;
+Read their messages carefully. Find real patterns — repeated words, habits, contradictions, recurring topics, typing quirks. Deliver exactly 3 to 4 short, lethal punchlines (1-2 sentences max per line). Absolutely NO stories, NO long paragraphs, NO intro.`;
 
   const messages = [
     { role: "system", content: ROAST_SYSTEM },
@@ -206,14 +208,14 @@ Read their messages carefully. Find real patterns — repeated words, habits, co
     raw = await callAIRace(
       qualityProviders,
       messages,
-      { temperature: 0.95, maxTokens: 500 },
+      { temperature: 0.85, maxTokens: 280 },
       "Roast"
     );
   } catch {
     raw = await callAIWithFallback(
       qualityProviders,
       messages,
-      { temperature: 0.95, maxTokens: 500 },
+      { temperature: 0.85, maxTokens: 280 },
       "Roast"
     );
   }
