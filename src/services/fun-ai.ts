@@ -98,6 +98,13 @@ export const qualityProviders = [
   ...qualityFallbackProviders,
 ];
 
+export const roastProviders = [
+  PROVIDERS.apinex("free/claude-sonnet-4.6"),
+  PROVIDERS.apinex("free/gemini-3.8-flash"),
+  PROVIDERS.gemini("gemini-2.5-flash"),
+  PROVIDERS.groq("qwen/qwen3.8-27b"),
+];
+
 export function getGptSystem(lang: Lang = "hi"): string {
   return GPT_SYSTEM + getAILanguageInstruction(lang);
 }
