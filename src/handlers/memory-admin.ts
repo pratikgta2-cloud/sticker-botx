@@ -335,7 +335,12 @@ export async function forgetgroupHandler(ctx: Context) {
   const replyToId = ctx.message?.message_id;
 
   if (!isOwner(userId)) {
-    await ctx.reply("❌ Only the bot owner can forget group memory records! 🛡️", { reply_to_message_id: replyToId });
+    await ctx.reply(
+      lang === "en"
+        ? "❌ Only the bot owner can reset group memory records! 🛡️"
+        : "❌ Sirf bot owner hi group memory reset kar sakte hain! 🛡️",
+      { reply_to_message_id: replyToId }
+    );
     return;
   }
 
@@ -351,7 +356,7 @@ export async function forgetgroupHandler(ctx: Context) {
 }
 
 /**
- * Handles /groupmemory — Admin / Owner command to view learned Group Memory profile.
+ * Handles /groupmemory — Bot Owner command to view learned Group Memory profile.
  */
 export async function groupMemoryHandler(ctx: Context) {
   if (!ctx.from || !ctx.chat) return;
@@ -366,12 +371,11 @@ export async function groupMemoryHandler(ctx: Context) {
   const userId = ctx.from.id;
   const replyToId = ctx.message?.message_id;
 
-  const hasPermission = await isAdmin(ctx, userId);
-  if (!hasPermission) {
+  if (!isOwner(userId)) {
     await ctx.reply(
       lang === "en"
-        ? "❌ Only group admins or owner can view Group Memory! 🛡️"
-        : "❌ Sirf group admins ya owner hi Group Memory dekh sakte hain! 🛡️",
+        ? "❌ Only the bot owner can view Group Memory! 🛡️"
+        : "❌ Sirf bot owner hi Group Memory dekh sakte hain! 🛡️",
       { reply_to_message_id: replyToId }
     );
     return;
