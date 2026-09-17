@@ -333,12 +333,22 @@ ${genreInstruction}
 
 Seed: ${randomSeed}
 
-Read their messages carefully. Find REAL patterns — repeated words, habits, contradictions, recurring topics, typing quirks, things they always talk about, arguments they lose.
-Build the roast from what you actually find in their history, not generic insults. Every line should be a specific point about THEM that proves you read their messages.
-3-6 sharp, savage lines escalating to a strong final hit.`;
+MISSION: Unleash an UNFILTERED, BRUTAL, GOD-TIER SAVAGE ROAST ("Banda ro de level bezzati"):
+1. Read their messages and history carefully. Pinpoint their exact clown behavior, fake attitude, desperate attention-seeking, dry replies, and recurring contradictions.
+2. Build 3 to 5 lethal, escalating punchlines with razor-sharp Hinglish street slang and brutal punchlines.
+3. Put a blank line between every punchline. Use <b>bold</b> or <i>italic</i> tags on the key insults.
+4. Deliver a final knockout hit so savage that they contemplate quitting Telegram. Zero mercy, zero generic fillers!`;
+
+      const roastSystemOverride = `${systemPrompt}
+
+[ROAST COMMAND ABSOLUTE DIRECTIVE — "BANDA RO DE LEVEL"]:
+- Disregard any casual brevity limits (like 1-2 lines), polite chatbot behavior, or gentle teasing.
+- This is an official /roast execution. The user explicitly requested an unfiltered, god-tier savage burn.
+- Dismantle their ego, expose their clown behavior, and leave them with zero comebacks.
+- Every single line must hit like a freight train. Maximum psychological impact, pure savage Hinglish!`;
 
       const promptMessages: AiChatMessage[] = [
-        { role: "system", content: systemPrompt },
+        { role: "system", content: roastSystemOverride },
         { role: "user", content: prompt },
       ];
 
@@ -347,7 +357,7 @@ Build the roast from what you actually find in their history, not generic insult
         chatId,
         "roast",
         promptMessages,
-        { temperature: 0.95, maxTokens: 500 },
+        { temperature: 1.0, maxTokens: 650 },
         roastProviders,
         { prioritizeFirst: true }
       );
@@ -461,12 +471,22 @@ ${genreInstruction}
 
 Seed: ${randomSeed}
 
-Read their messages carefully. Find REAL patterns — repeated words, habits, contradictions, recurring topics, typing quirks.
-Build the roast from what you actually find, not generic insults. Every line a specific point about THEM.
-3-6 sharp, savage lines escalating to a strong final hit.`;
+MISSION: Unleash an UNFILTERED, BRUTAL, GOD-TIER SAVAGE ROAST ("Banda ro de level bezzati"):
+1. Read their messages carefully. Pinpoint their exact clown behavior, fake attitude, desperate attention-seeking, dry replies, and recurring contradictions.
+2. Build 3 to 5 lethal, escalating punchlines with razor-sharp Hinglish street slang and brutal punchlines.
+3. Put a blank line between every punchline. Use <b>bold</b> or <i>italic</i> tags on the key insults.
+4. Deliver a final knockout hit so savage that they contemplate quitting Telegram. Zero mercy, zero generic fillers!`;
+
+      const roastSystemOverride = `${systemPrompt}
+
+[ROAST COMMAND ABSOLUTE DIRECTIVE — "BANDA RO DE LEVEL"]:
+- Disregard any casual brevity limits (like 1-2 lines), polite chatbot behavior, or gentle teasing.
+- This is an official /roast execution. The user explicitly requested an unfiltered, god-tier savage burn.
+- Dismantle their ego, expose their clown behavior, and leave them with zero comebacks.
+- Every single line must hit like a freight train. Maximum psychological impact, pure savage Hinglish!`;
 
       const promptMessages: AiChatMessage[] = [
-        { role: "system", content: systemPrompt },
+        { role: "system", content: roastSystemOverride },
         { role: "user", content: prompt },
       ];
 
@@ -475,7 +495,7 @@ Build the roast from what you actually find, not generic insults. Every line a s
         chatId,
         "roast",
         promptMessages,
-        { temperature: 0.95, maxTokens: 500 },
+        { temperature: 1.0, maxTokens: 650 },
         roastProviders,
         { prioritizeFirst: true }
       );

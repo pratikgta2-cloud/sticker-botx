@@ -156,8 +156,8 @@ export function pickRoastGenre(chatId: number): RoastGenre {
 /** Prompt block describing the picked genre to the model. */
 export function describeGenre(g: RoastGenre, lang: string = "hi"): string {
   const langRule = lang === "en"
-    ? "- Speak in NATURAL, DIRECT, RAW ENGLISH. Straight-to-the-point savage burns in pure English."
-    : "- Speak in NATURAL, DIRECT, RAW HINGLISH. Seedhi aur sidhe language mein solid bezzati!";
+    ? "- Speak in RAW, UNFILTERED, SAVAGE ENGLISH. Straight-to-the-point brutal burns in pure English."
+    : "- Speak in RAW, VICIOUS, NATURAL HINGLISH. Full desi street slang, zero filter, brutal bezzati!";
 
   return `🌍 COMEDY UNIVERSE: ${g.domain.name} (${g.domain.instruction})
 🎭 ROAST PERSONA — you ARE: ${g.persona.name} (${g.persona.instruction})
@@ -166,8 +166,9 @@ export function describeGenre(g: RoastGenre, lang: string = "hi"): string {
 
 🚨 MANDATORY RULES:
 ${langRule}
-- USE the ${g.domain.name} universe for references, slang, and analogies — weave them naturally into the roast.
-- EVERY line must directly attack the TARGET'S ACTUAL MESSAGE or past behaviour. Zero generic filler.
+- TONE: RUTHLESS, UNCOMPROMISING, GOD-TIER SAVAGE. Do NOT hold back or be polite. The user asked for a NEXT-LEVEL roast ("banda ro de level").
+- USE the ${g.domain.name} universe for references, street slang, and analogies — weave them naturally into the burns.
+- EVERY line must directly dismantle the TARGET'S ACTUAL MESSAGE or chat behaviour with surgical precision. Zero generic filler.
 - FORBIDDEN: Do NOT use food safety, FSSAI, kitchen raid, dhaba, or cooking metaphors. This is NOT a food roast.
-- FORBIDDEN TO USE REPETITIVE CLICHÉS. Every line must be a brand-new, custom comedic kill shot.`;
+- FORBIDDEN TO USE WEAK OR REPETITIVE CLICHÉS. Every line must be a brand-new, custom comedic kill shot.`;
 }
