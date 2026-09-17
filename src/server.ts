@@ -5,6 +5,7 @@ import { bot, currentContextStore } from "./bot.js";
 import { initDB } from "./db/index.js";
 import { BOT_TOKEN, OWNER_ID } from "./config.js";
 import { callAIRace, PROVIDERS } from "./services/ai-client.js";
+import adminHandler from "../api/admin.js";
 
 const PORT = Number(process.env.PORT) || 7860;
 const MODE = process.env.BOT_MODE || "polling"; // "polling" or "webhook"
@@ -147,6 +148,61 @@ Personality:
           console.error("Webhook processing error:", err.message);
           res.writeHead(200, { "Content-Type": "text/plain" });
           res.end("OK");
+        }
+      });
+      return;
+    }
+
+    // Admin & Live Chat API endpoints (Works seamlessly on Render & local dev)
+    if (url.pathname.startsWith("/api/admin")) {
+      let bodyStr = "";
+      req.on("data", (chunk) => { bodyStr += chunk; });
+      req.on("end", async () => {
+        try {
+          let parsedBody = {};
+          if (bodyStr) {
+            try { parsedBody = JSON.parse(bodyStr); } catch { parsedBody = {}; }
+          }
+          const queryObj: Record<string, string> = {};
+          url.searchParams.forEach((val, key) => { queryObj[key] = val; });
+
+          const vReq: any = {
+            url: req.url,
+            method: req.method,
+            headers: req.headers,
+            query: queryObj,
+            body: parsedBody
+          };
+
+          const vRes: any = {
+            statusCode: 200,
+            status(code: number) {
+              this.statusCode = code;
+              return this;
+            },
+            json(data: any) {
+              res.writeHead(this.statusCode, { "Content-Type": "application/json" });
+              res.end(JSON.stringify(data));
+              return this;
+            },
+            send(data: any) {
+              res.writeHead(this.statusCode);
+              res.end(data);
+              return this;
+            },
+            setHeader(name: string, value: any) {
+              res.setHeader(name, value);
+              return this;
+            }
+          };
+
+          await adminHandler(vReq, vRes);
+        } catch (adminErr: any) {
+          console.error("Admin API routing error:", adminErr);
+          if (!res.headersSent) {
+            res.writeHead(500, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: adminErr.message || "Internal Server Error" }));
+          }
         }
       });
       return;

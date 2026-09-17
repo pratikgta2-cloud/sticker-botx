@@ -856,6 +856,76 @@
       align-items: center;
     }
 
+    /* Composer Attached Media Preview */
+    .composer-media-preview {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid rgba(244, 63, 94, 0.4);
+      border-radius: 10px;
+      padding: 6px 12px;
+      margin-bottom: 8px;
+      animation: fadeIn 0.2s ease;
+    }
+    .cmp-media-thumb-wrap {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .cmp-media-icon {
+      font-size: 1.25rem;
+    }
+    .cmp-media-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .cmp-media-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .cmp-media-name {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #FFF;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cmp-media-meta {
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .cmp-media-remove {
+      background: rgba(244, 63, 94, 0.2);
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      color: #FFF;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 0.75rem;
+      font-weight: 700;
+      transition: 0.15s;
+      flex-shrink: 0;
+    }
+    .cmp-media-remove:hover {
+      background: #F43F5E;
+      transform: scale(1.08);
+    }
+
     /* Column 3: Spy Recon & Intelligence Vault Drawer */
     .intel-drawer {
       width: 360px;
@@ -1885,12 +1955,16 @@
           <button class="reply-cancel-btn" onclick="cancelReply()">✕</button>
         </div>
 
-        <!-- Quick AI Chips & Command Mode -->
+        <!-- Quick AI Chips, Command Mode & Pin Option -->
         <div class="quick-chips-row">
           <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.72rem; font-weight:800; color:var(--cyan); background:rgba(6,247,210,0.1); border:1px solid rgba(6,247,210,0.3); padding:3px 8px; border-radius:6px; cursor:pointer; user-select:none; margin-right:4px;" title="Checked: Executes as Command/AI and outputs to GC. Unchecked: Sends raw text message from bot.">
             <input type="checkbox" id="mode-command-toggle" checked style="accent-color:var(--cyan); cursor:pointer">
             <span class="desktop-text">⚡ Exec Output to GC</span>
             <span class="mob-text">⚡ GC Exec</span>
+          </label>
+          <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.72rem; font-weight:800; color:var(--pink); background:rgba(244,63,94,0.12); border:1px solid rgba(244,63,94,0.35); padding:3px 8px; border-radius:6px; cursor:pointer; user-select:none; margin-right:4px;" title="Pin this message or video in the Telegram group chat">
+            <input type="checkbox" id="comp-pin-toggle" style="accent-color:var(--pink); cursor:pointer">
+            <span>📌 Pin in GC</span>
           </label>
           <button class="chip-btn" onclick="insertPrompt('paw isko roast kar')">🔥 Savage Roast</button>
           <button class="chip-btn" onclick="insertPrompt('paw ek killer pickup line sunao')">💘 Rizz</button>
@@ -1899,17 +1973,30 @@
           <button class="chip-btn" onclick="insertPrompt('kalesh summary do')">🍿 Drama Recap</button>
         </div>
 
+        <!-- Attached Media Preview Card -->
+        <div id="composer-media-preview" class="composer-media-preview" style="display:none;">
+          <div class="cmp-media-thumb-wrap">
+            <div id="cmp-media-icon" class="cmp-media-icon">🎬</div>
+            <img id="cmp-media-thumb" class="cmp-media-thumb" style="display:none;" />
+          </div>
+          <div class="cmp-media-info">
+            <div id="cmp-media-name" class="cmp-media-name">video.mp4</div>
+            <div id="cmp-media-meta" class="cmp-media-meta">Video • 0 MB</div>
+          </div>
+          <button type="button" class="cmp-media-remove" onclick="removeAttachedMedia()" title="Remove attached media">✕</button>
+        </div>
+
         <!-- Floating Autocomplete Popups for @ Mentions & / Commands -->
         <div id="mention-popup" class="autocomplete-popup" style="display:none"></div>
         <div id="cmd-popup" class="autocomplete-popup" style="display:none"></div>
 
         <div class="composer-input-row">
-          <textarea id="comp-inp" class="comp-textarea" rows="1" placeholder="Type message or /command as Paw Paw bot... (type @ to tag)" onkeydown="handleKeyDown(event)" oninput="checkAutocomplete()" onclick="checkAutocomplete()"></textarea>
+          <textarea id="comp-inp" class="comp-textarea" rows="1" placeholder="Type message, caption, or /command as Paw Paw bot... (type @ to tag)" onkeydown="handleKeyDown(event)" oninput="checkAutocomplete()" onclick="checkAutocomplete()"></textarea>
           
           <div class="composer-actions">
             <button class="btn btn-secondary mob-at-btn" title="Tag Member (@)" onclick="triggerMentionPrompt()">@</button>
-            <input type="file" id="media-file-inp" style="display:none" accept="image/*,video/*,audio/*,.pdf,.zip,.doc,.docx" onchange="handleFileSelected(this)">
-            <button class="btn btn-secondary" title="Attach Media / File" onclick="document.getElementById('media-file-inp').click()">📎</button>
+            <input type="file" id="media-file-inp" style="display:none" accept="video/*,image/*,audio/*,.pdf,.zip,.doc,.docx" onchange="handleFileSelected(this)">
+            <button class="btn btn-secondary" title="Attach Video, Photo, or Audio" onclick="document.getElementById('media-file-inp').click()">📎</button>
             <button class="btn btn-primary" id="btn-send" onclick="sendChatMessage()">⚡ Send</button>
           </div>
         </div>
@@ -3021,12 +3108,81 @@
       }
     }
 
-    // Dispatch Message
+    var currentAttachedMedia = null;
+
+    // File Attachment Handler (Photo, Video, Audio, Document)
+    function handleFileSelected(input) {
+      if (!input.files || !input.files[0]) return;
+      var file = input.files[0];
+      var detectedType = 'photo';
+      if (file.type.startsWith('video/') || /\.(mp4|webm|mov|mkv)$/i.test(file.name)) detectedType = 'video';
+      else if (file.type.startsWith('audio/') || /\.(mp3|ogg|wav|m4a)$/i.test(file.name)) detectedType = 'audio';
+      else if (!file.type.startsWith('image/')) detectedType = 'document';
+
+      var typeEmoji = detectedType === 'video' ? '🎬' : (detectedType === 'audio' ? '🎵' : (detectedType === 'document' ? '📄' : '🖼️'));
+      var sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        currentAttachedMedia = {
+          file: file,
+          base64: e.target.result,
+          type: detectedType,
+          name: file.name,
+          emoji: typeEmoji,
+          sizeMb: sizeMb
+        };
+
+        var previewEl = document.getElementById('composer-media-preview');
+        var nameEl = document.getElementById('cmp-media-name');
+        var metaEl = document.getElementById('cmp-media-meta');
+        var iconEl = document.getElementById('cmp-media-icon');
+        var thumbEl = document.getElementById('cmp-media-thumb');
+
+        if (nameEl) nameEl.textContent = file.name;
+        if (metaEl) metaEl.textContent = detectedType.toUpperCase() + ' • ' + sizeMb + ' MB';
+        if (iconEl) iconEl.textContent = typeEmoji;
+
+        if (detectedType === 'photo' && thumbEl) {
+          thumbEl.src = e.target.result;
+          thumbEl.style.display = 'block';
+          if (iconEl) iconEl.style.display = 'none';
+        } else {
+          if (thumbEl) thumbEl.style.display = 'none';
+          if (iconEl) iconEl.style.display = 'block';
+        }
+
+        if (previewEl) previewEl.style.display = 'flex';
+        toast(typeEmoji + ' ' + detectedType.toUpperCase() + ' attached! Type caption (optional) and hit Send.');
+        var inp = document.getElementById('comp-inp');
+        if (inp) {
+          inp.focus();
+          if (!inp.placeholder.includes('caption')) inp.placeholder = 'Add a caption for this ' + detectedType + ' (optional)...';
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeAttachedMedia() {
+      currentAttachedMedia = null;
+      var previewEl = document.getElementById('composer-media-preview');
+      if (previewEl) previewEl.style.display = 'none';
+      var fileInp = document.getElementById('media-file-inp');
+      if (fileInp) fileInp.value = '';
+      var inp = document.getElementById('comp-inp');
+      if (inp) inp.placeholder = 'Type message, caption, or /command as Paw Paw bot... (type @ to tag)';
+    }
+
+    // Dispatch Message (Text, Video, Photo, Command with optional Pin)
     function sendChatMessage() {
       var inp = document.getElementById('comp-inp');
       if (!inp) return;
       var text = inp.value.trim();
-      if (!text) return;
+
+      if (!text && !currentAttachedMedia) {
+        alert('Please type a message or attach a video/photo first!');
+        return;
+      }
 
       var target = activeChatId;
       if (!target) {
@@ -3039,22 +3195,36 @@
       }
 
       var btn = document.getElementById('btn-send');
-      var isInsta = /https?:\/\/(?:www\.)?(?:instagram\.com\/(?:reel|reels|p|tv|share\/reel)\/|instagr\.am\/)/i.test(text);
-      var isYt = /https?:\/\/(?:www\.)?(?:youtube\.com\/(?:shorts\/|watch\?v=)|youtu\.be\/)/i.test(text);
+      var isInsta = !currentAttachedMedia && /https?:\/\/(?:www\.)?(?:instagram\.com\/(?:reel|reels|p|tv|share\/reel)\/|instagr\.am\/)/i.test(text);
+      var isYt = !currentAttachedMedia && /https?:\/\/(?:www\.)?(?:youtube\.com\/(?:shorts\/|watch\?v=)|youtu\.be\/)/i.test(text);
       if (btn) {
         btn.disabled = true;
-        btn.textContent = isInsta ? '📥 Downloading Reel...' : (isYt ? '📥 Downloading Video...' : '...');
+        if (currentAttachedMedia) {
+          btn.textContent = '🚀 Sending ' + currentAttachedMedia.type.toUpperCase() + '...';
+        } else {
+          btn.textContent = isInsta ? '📥 Downloading Reel...' : (isYt ? '📥 Downloading Video...' : '⚡ Sending...');
+        }
       }
 
       var isCmdToggle = document.getElementById('mode-command-toggle');
-      var isCommandMode = isCmdToggle ? isCmdToggle.checked : (text.startsWith('/') || /^(?:paw\s?paw|kitten|bot\b|mira\b)/i.test(text.trim()));
+      var isCommandMode = !currentAttachedMedia && (isCmdToggle ? isCmdToggle.checked : (text.startsWith('/') || /^(?:paw\s?paw|kitten|bot\b|mira\b)/i.test(text.trim())));
+      var pinToggle = document.getElementById('comp-pin-toggle');
+      var shouldPin = pinToggle ? pinToggle.checked : false;
 
       var payload = {
         action: 'send',
         chatId: target,
         text: text,
-        isCommand: isCommandMode
+        isCommand: isCommandMode,
+        pin: shouldPin
       };
+
+      if (currentAttachedMedia) {
+        payload.mediaType = currentAttachedMedia.type;
+        payload.mediaBase64 = currentAttachedMedia.base64;
+        payload.filename = currentAttachedMedia.name;
+      }
+
       if (replyMsgId) {
         payload.replyToMsgId = replyMsgId;
         payload.replyToText = replySnippet;
@@ -3076,14 +3246,26 @@
           hideMentionPopup();
           hideCmdPopup();
           cancelReply();
+          var wasMedia = Boolean(currentAttachedMedia);
+          var wasVideo = wasMedia && currentAttachedMedia.type === 'video';
+          removeAttachedMedia();
+          if (pinToggle) pinToggle.checked = false;
+
+          var pinNote = d.pinned ? ' (📌 Pinned in GC!)' : '';
           if (d.reelDownloaded) {
-            toast('🎥 Reel downloaded & sent to GC! 🚀');
+            toast('🎥 Reel downloaded & sent to GC! 🚀' + pinNote);
             setTimeout(function () { fetchLiveStream(false); }, 1000);
           } else if (d.commandExecuted) {
-            toast('⚡ Command executed! Output sent to GC');
+            toast('⚡ Command executed! Output sent to GC' + pinNote);
             setTimeout(function () { fetchLiveStream(false); }, 1500);
+          } else if (wasVideo) {
+            toast('🎬 Video + Caption sent to GC! 🚀' + pinNote);
+            setTimeout(function () { fetchLiveStream(false); }, 600);
+          } else if (wasMedia) {
+            toast('📎 Media sent to GC! 🚀' + pinNote);
+            setTimeout(function () { fetchLiveStream(false); }, 600);
           } else {
-            toast('Message dispatched as Bot ⚡');
+            toast('Message dispatched as Bot ⚡' + pinNote);
             setTimeout(function () { fetchLiveStream(false); }, 400);
           }
         } else {
@@ -3094,59 +3276,6 @@
         if (btn) { btn.disabled = false; btn.textContent = '⚡ Send'; }
         alert(err.message || 'Network error');
       });
-    }
-
-    // File Attachment Handler (Photo, Video, Audio, Document)
-    function handleFileSelected(input) {
-      if (!input.files || !input.files[0]) return;
-      var file = input.files[0];
-      var reader = new FileReader();
-
-      var detectedType = 'photo';
-      if (file.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(file.name)) detectedType = 'video';
-      else if (file.type.startsWith('audio/') || /\.(mp3|ogg|wav|m4a)$/i.test(file.name)) detectedType = 'audio';
-      else if (!file.type.startsWith('image/')) detectedType = 'document';
-
-      var typeEmoji = detectedType === 'video' ? '📹' : (detectedType === 'audio' ? '🎵' : (detectedType === 'document' ? '📄' : '📷'));
-
-      reader.onload = function (e) {
-        var base64 = e.target.result;
-        var target = activeChatId || (allChats[0] ? allChats[0].group_id : null);
-        if (!target) {
-          alert('Select a chat to send media!');
-          return;
-        }
-        var caption = prompt('Enter optional caption for this ' + detectedType + ' (' + file.name + '):');
-        toast('Uploading and sending ' + detectedType + ' ' + typeEmoji + '...');
-
-        fetch('/api/admin?endpoint=live-chat&key=' + encodeURIComponent(KEY), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'send',
-            chatId: target,
-            mediaType: detectedType,
-            mediaBase64: base64,
-            text: caption || '',
-            filename: file.name
-          })
-        })
-        .then(function (r) { return r.json(); })
-        .then(function (d) {
-          if (d.success) {
-            toast(typeEmoji + ' ' + detectedType.toUpperCase() + ' sent successfully!');
-            fetchLiveStream(true);
-          } else {
-            alert(d.error || 'Failed to send ' + detectedType);
-          }
-          input.value = '';
-        })
-        .catch(function(err) {
-          alert('Upload error: ' + (err.message || err));
-          input.value = '';
-        });
-      };
-      reader.readAsDataURL(file);
     }
 
     // Reactions & Moderation
