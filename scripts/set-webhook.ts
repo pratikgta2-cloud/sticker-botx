@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 dotenv.config();
 
 const BOT_TOKEN = process.env.BOT_TOKEN!;
-const WEBHOOK_URL = "https://sticker-bot-nu.vercel.app/api/webhook";
+const WEBHOOK_URL = "https://sticker-bot-coral.vercel.app/api/webhook";
 const secret = BOT_TOKEN.replace(":", "_");
 
 async function main() {

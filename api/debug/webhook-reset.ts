@@ -5,7 +5,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const action = req.query.action as string;
 
   if (action === "reset") {
-    const webhookUrl = "https://sticker-bot-nu.vercel.app/api/webhook";
+    const webhookUrl = "https://sticker-bot-coral.vercel.app/api/webhook";
 
     // Step 1: Delete webhook + drop all pending updates
     const delRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/deleteWebhook`, {

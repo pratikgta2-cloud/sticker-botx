@@ -1,7 +1,7 @@
 import { BOT_TOKEN } from "../src/config.js";
 
 async function resetWebhook() {
-  const webhookUrl = "https://sticker-bot-nu.vercel.app/api/webhook";
+  const webhookUrl = "https://sticker-bot-coral.vercel.app/api/webhook";
   const secretToken = BOT_TOKEN.replace(":", "_");
 
   console.log("Step 1: Deleting old webhook (flushes all pending updates)...");
