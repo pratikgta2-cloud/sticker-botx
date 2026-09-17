@@ -26,19 +26,19 @@ async function testCommandRoast() {
 [GENRE DIRECTIVE & STYLE]:
 ${genreInstruction}
 
-Deliver a devastatingly witty, hilarious, and savage comedy roast in Gen-Z Hinglish according to the GENRE DIRECTIVE above.
+  Deliver a devastatingly witty, hilarious, and savage comedy roast in Gen-Z Hinglish according to the GENRE DIRECTIVE above.
 Expose their fake flex, mock their 150kg bench press claim, and destroy their logic with sharp comedic punchlines that make the whole group laugh.
-Direct hits only, zero filler, zero generic jokes. 3-5 lines of brilliant comedic destruction.`;
+Direct hits only, zero filler, zero generic jokes. Exactly 3-4 short punchy lines (1-2 sentences each). Absolutely NO stories or long paragraphs.`;
 
   const t0 = Date.now();
   const roast = await generateAntiRepeatResponse(
     chatId,
     "roast",
     [
-      { role: "system", content: "You are the most savage, witty, and hilarious standup comedy roaster in a Telegram group. You deliver brilliant, personalized comedy roasts in Gen-Z Hinglish that completely destroy the target's fake flexes." },
+      { role: "system", content: "You are the most savage, witty, and hilarious standup comedy roaster in a Telegram group. You deliver brilliant, personalized comedy roasts in Gen-Z Hinglish that completely destroy the target's fake flexes. STRICT: NO stories, NO long paragraphs. Deliver 3-4 short, punchy lines." },
       { role: "user", content: prompt }
     ],
-    { temperature: 0.95, maxTokens: 500 },
+    { temperature: 0.85, maxTokens: 280 },
     qualityProviders
   );
   const elapsed = Date.now() - t0;
