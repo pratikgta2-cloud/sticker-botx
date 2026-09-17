@@ -103,11 +103,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     try {
       const body = req.body || {};
       const dbId = body.dbId || req.query.dbId;
+      const dbIdBig = dbId ? (() => { try { return BigInt(String(dbId)); } catch { return null; } })() : null;
       let chatId = body.chatId || req.query.chatId;
       let telegramMsgId = body.telegramMsgId || req.query.telegramMsgId;
 
-      if (dbId && (!telegramMsgId || !chatId)) {
-        const rows = await s2`SELECT group_id, telegram_msg_id FROM chat_messages WHERE id = ${parseInt(String(dbId), 10)}`;
+      if (dbIdBig !== null && (!telegramMsgId || !chatId)) {
+        const rows = await s2`SELECT group_id, telegram_msg_id FROM chat_messages WHERE id = ${dbIdBig.toString()}`;
         if (rows.length > 0) {
           if (!chatId) chatId = rows[0].group_id;
           if (!telegramMsgId) telegramMsgId = rows[0].telegram_msg_id;
@@ -127,9 +128,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         tgResult = await tgRes.json();
       }
 
-      if (dbId) {
-        await s2`DELETE FROM chat_messages WHERE id = ${parseInt(String(dbId), 10)}`;
-        await sql`DELETE FROM chat_messages WHERE id = ${parseInt(String(dbId), 10)}`;
+      if (dbIdBig !== null) {
+        const idStr = dbIdBig.toString();
+        await s2`DELETE FROM chat_messages WHERE id = ${idStr}`;
+        await sql`DELETE FROM chat_messages WHERE id = ${idStr}`;
       }
 
       return res.status(200).json({ success: true, message: "Message deleted from Telegram and DB", tgResult });
@@ -175,9 +177,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       let chatId = body.chatId || req.query.chatId;
       let messageId = body.messageId || req.query.messageId;
       const dbId = body.dbId || req.query.dbId;
+      const dbIdBig = dbId ? (() => { try { return BigInt(String(dbId)); } catch { return null; } })() : null;
 
-      if ((!chatId || !messageId) && dbId) {
-        const rows = await s2`SELECT group_id, telegram_msg_id FROM chat_messages WHERE id = ${parseInt(String(dbId), 10)}`;
+      if ((!chatId || !messageId) && dbIdBig !== null) {
+        const rows = await s2`SELECT group_id, telegram_msg_id FROM chat_messages WHERE id = ${dbIdBig.toString()}`;
         if (rows.length > 0) {
           if (!chatId) chatId = rows[0].group_id;
           if (!messageId) messageId = rows[0].telegram_msg_id;
@@ -202,18 +205,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // If Telegram returned error and messageId might be internal DB id, lookup telegram_msg_id
       if (!tgData.ok) {
         try {
-          const rows = await s2`SELECT telegram_msg_id FROM chat_messages WHERE id = ${actualMsgId} LIMIT 1`;
-          if (rows.length > 0 && rows[0].telegram_msg_id && rows[0].telegram_msg_id !== actualMsgId) {
-            actualMsgId = rows[0].telegram_msg_id;
-            tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/pinChatMessage`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                chat_id: String(chatId),
-                message_id: actualMsgId
-              })
-            });
-            tgData = await tgRes.json();
+          const actualMsgIdBig = (() => { try { return BigInt(String(messageId)); } catch { return null; } })();
+          if (actualMsgIdBig !== null) {
+            const rows = await s2`SELECT telegram_msg_id FROM chat_messages WHERE id = ${actualMsgIdBig.toString()} LIMIT 1`;
+            if (rows.length > 0 && rows[0].telegram_msg_id && rows[0].telegram_msg_id !== actualMsgId) {
+              actualMsgId = rows[0].telegram_msg_id;
+              tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/pinChatMessage`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  chat_id: String(chatId),
+                  message_id: actualMsgId
+                })
+              });
+              tgData = await tgRes.json();
+            }
           }
         } catch { }
       }
@@ -688,14 +694,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           };
 
           if (replyToMsgId) {
-            const numId = parseInt(String(replyToMsgId), 10);
+            const rawReplyId = String(replyToMsgId);
+            const numId = parseInt(rawReplyId, 10);
+            const bigReplyId = (() => { try { return BigInt(rawReplyId); } catch { return null; } })();
             if (!isNaN(numId) && numId > 0) {
               let replyRow: any = null;
               for (const d of getAllReadDbs()) {
                 try {
-                  const rows = await d`
+                  const rows = bigReplyId !== null ? await d`
                     SELECT * FROM chat_messages 
-                    WHERE (telegram_msg_id = ${numId} OR id = ${numId}) 
+                    WHERE (telegram_msg_id = ${numId} OR id = ${bigReplyId.toString()}) 
+                    LIMIT 1
+                  ` : await d`
+                    SELECT * FROM chat_messages 
+                    WHERE telegram_msg_id = ${numId} 
                     LIMIT 1
                   `;
                   if (rows.length > 0) {
@@ -906,10 +918,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       );
 
       const createdMsg = {
-        id: Date.now(),
-        telegram_msg_id: msgId,
-        group_id: targetId,
-        user_id: botId,
+        id: String(Date.now()),
+        telegram_msg_id: msgId ? String(msgId) : null,
+        group_id: String(targetId),
+        user_id: String(botId),
         username: botUsername,
         first_name: botName,
         message: messageContent,
@@ -1146,14 +1158,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return cachedKickedMembers || [];
   }
 
-  async function fetchMessagesQuery(chatId: string | null, userId: string | null, sinceId: number, limit: number) {
-    const chatIdNum = chatId && !isNaN(parseInt(chatId, 10)) ? parseInt(chatId, 10) : 0;
-    const userIdNum = userId && !isNaN(parseInt(userId, 10)) ? parseInt(userId, 10) : 0;
+  async function fetchMessagesQuery(chatId: string | null, userId: string | null, sinceIdBig: bigint | null, limit: number) {
+    let chatIdStr: string | null = null;
+    if (chatId) {
+      try { chatIdStr = BigInt(chatId).toString(); } catch { chatIdStr = null; }
+    }
+    let userIdStr: string | null = null;
+    if (userId) {
+      try { userIdStr = BigInt(userId).toString(); } catch { userIdStr = null; }
+    }
+    const sinceIdStr = sinceIdBig !== null ? sinceIdBig.toString() : null;
 
     for (const d of getAllReadDbs()) {
       try {
-        if (chatId) {
-          if (sinceId > 0) {
+        if (chatIdStr !== null) {
+          if (sinceIdStr !== null) {
             return await d`
             SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
                    COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
@@ -1162,7 +1181,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                    u.avatar_url
             FROM chat_messages cm
             LEFT JOIN users u ON u.telegram_id = cm.user_id
-            WHERE (cm.group_id = ${chatIdNum} OR cm.group_id::text = ${chatId}) AND cm.id > ${sinceId}
+            WHERE cm.group_id = ${chatIdStr} AND cm.id > ${sinceIdStr}
             ORDER BY cm.id ASC
             LIMIT ${limit}
           `;
@@ -1175,14 +1194,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                    u.avatar_url
             FROM chat_messages cm
             LEFT JOIN users u ON u.telegram_id = cm.user_id
-            WHERE (cm.group_id = ${chatIdNum} OR cm.group_id::text = ${chatId})
+            WHERE cm.group_id = ${chatIdStr}
             ORDER BY cm.id DESC
             LIMIT ${limit}
           `;
             return rows.reverse();
           }
-        } else if (userId) {
-          if (sinceId > 0) {
+        } else if (userIdStr !== null) {
+          if (sinceIdStr !== null) {
             return await d`
             SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
                    COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
@@ -1191,7 +1210,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                    u.avatar_url
             FROM chat_messages cm
             LEFT JOIN users u ON u.telegram_id = cm.user_id
-            WHERE (cm.group_id = ${userIdNum} OR (cm.user_id = ${userIdNum} AND cm.group_id > 0)) AND cm.id > ${sinceId}
+            WHERE (cm.group_id = ${userIdStr} OR (cm.user_id = ${userIdStr} AND cm.group_id > 0)) AND cm.id > ${sinceIdStr}
             ORDER BY cm.id ASC
             LIMIT ${limit}
           `;
@@ -1204,7 +1223,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                    u.avatar_url
             FROM chat_messages cm
             LEFT JOIN users u ON u.telegram_id = cm.user_id
-            WHERE (cm.group_id = ${userIdNum} OR (cm.user_id = ${userIdNum} AND cm.group_id > 0))
+            WHERE (cm.group_id = ${userIdStr} OR (cm.user_id = ${userIdStr} AND cm.group_id > 0))
             ORDER BY cm.id DESC
             LIMIT ${limit}
           `;
@@ -1212,7 +1231,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           }
         } else {
           // All Live Stream
-          if (sinceId > 0) {
+          if (sinceIdStr !== null) {
             return await d`
             SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
                    COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
@@ -1221,7 +1240,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                    u.avatar_url
             FROM chat_messages cm
             LEFT JOIN users u ON u.telegram_id = cm.user_id
-            WHERE cm.id > ${sinceId}
+            WHERE cm.id > ${sinceIdStr}
             ORDER BY cm.id ASC
             LIMIT ${limit}
           `;
@@ -1240,7 +1259,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return rows.reverse();
           }
         }
-      } catch { }
+      } catch (e: any) {
+        console.error("[LIVE-CHAT-QUERY-ERR]", e?.message || e);
+      }
     }
     return [];
   }
@@ -1264,14 +1285,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     res.setHeader("Cache-Control", "private, no-cache, no-transform");
 
-    const chatId = req.query.chatId ? String(req.query.chatId) : null;
-    const userId = req.query.userId ? String(req.query.userId) : null;
-    const sinceId = req.query.sinceId ? parseInt(String(req.query.sinceId), 10) : 0;
-    const withSummary = req.query.withSummary === "true" || sinceId === 0;
+    const chatId = req.query.chatId ? String(req.query.chatId).trim() : null;
+    const userId = req.query.userId ? String(req.query.userId).trim() : null;
+    let sinceIdBig: bigint | null = null;
+    if (req.query.sinceId) {
+      try {
+        const raw = String(req.query.sinceId).trim();
+        if (raw && raw !== "0" && /^\d+$/.test(raw)) {
+          sinceIdBig = BigInt(raw);
+        }
+      } catch {
+        sinceIdBig = null;
+      }
+    }
+    const withSummary = req.query.withSummary === "true" || sinceIdBig === null;
     const limit = Math.min(parseInt(String(req.query.limit || 50), 10), 200);
-    const waitMode = (req.query.wait === "true" || req.query.wait === "1") && sinceId > 0;
+    const waitMode = (req.query.wait === "true" || req.query.wait === "1") && sinceIdBig !== null;
 
-    let messages: any[] = await fetchMessagesQuery(chatId, userId, sinceId, limit);
+    let messages: any[] = await fetchMessagesQuery(chatId, userId, sinceIdBig, limit);
 
     // If waitMode is enabled and no new messages yet, hold request up to 10s with 400ms check loop
     // PERF FIX: was 150ms (66 DB queries per long-poll) — 400ms keeps instant feel at 6x fewer queries
@@ -1279,15 +1310,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const waitDeadline = Date.now() + 10000;
       while (Date.now() < waitDeadline) {
         await new Promise((r) => setTimeout(r, 400));
-        messages = await fetchMessagesQuery(chatId, userId, sinceId, limit);
+        messages = await fetchMessagesQuery(chatId, userId, sinceIdBig, limit);
         if (messages.length > 0) {
           break;
         }
       }
     }
 
-    // Attach media URLs instantly with rich media types
+    // Attach media URLs instantly with rich media types & preserve 64-bit IDs as string
     messages.forEach((m: any) => {
+      m.id = String(m.id);
+      if (m.group_id != null) m.group_id = String(m.group_id);
+      if (m.user_id != null) m.user_id = String(m.user_id);
+      if (m.telegram_msg_id != null) m.telegram_msg_id = String(m.telegram_msg_id);
       if (m.is_from_bot) {
         m.avatar_url = "/mascot.png";
       }

@@ -2670,11 +2670,12 @@
 
       var html = '';
       items.forEach(function (it) {
-        var isAct = (it.id === activeChatId) || (it.id === null && activeChatId === null);
+        var isAct = (String(it.id || '') === String(activeChatId || '')) || (!it.id && !activeChatId);
         var safeTitle = esc(it.title).replace(/'/g, "\\'");
         var safeInvite = (it.invite || '').replace(/'/g, "\\'");
+        var safeId = it.id === null ? 'null' : '\'' + String(it.id).replace(/'/g, "\\'") + '\'';
 
-        html += '<div class="chat-card' + (isAct ? ' active' : '') + '" onclick="selectChat(' + (it.id === null ? 'null' : it.id) + ', \'' + safeTitle + '\', \'' + it.avatar + '\', \'' + safeInvite + '\')">';
+        html += '<div class="chat-card' + (isAct ? ' active' : '') + '" onclick="selectChat(' + safeId + ', \'' + safeTitle + '\', \'' + it.avatar + '\', \'' + safeInvite + '\')">';
         html += '  <div class="chat-avatar">' + it.avatar + '</div>';
         html += '  <div class="chat-card-info">';
         html += '    <div class="chat-card-head">';
@@ -2715,7 +2716,7 @@
     }
 
     function selectChat(chatId, title, avatar, invite) {
-      activeChatId = chatId;
+      activeChatId = (chatId === null || chatId === 'null') ? null : String(chatId);
       activeChatTitle = title;
       sinceId = 0;
       knownMsgIds.clear();
@@ -2729,9 +2730,9 @@
 
       if (tEl) tEl.textContent = title;
       if (aEl) aEl.textContent = avatar;
-      if (bEl) bEl.textContent = chatId ? 'ACTIVE' : 'LIVE ALL';
+      if (bEl) bEl.textContent = activeChatId ? 'ACTIVE' : 'LIVE ALL';
       if (sEl) {
-        sEl.textContent = chatId ? ('Channel ID: ' + chatId) : 'Streaming all incoming messages across all connected groups & DMs';
+        sEl.textContent = activeChatId ? ('Channel ID: ' + activeChatId) : 'Streaming all incoming messages across all connected groups & DMs';
       }
 
       var feed = document.getElementById('messages-feed');
@@ -2743,10 +2744,10 @@
       fetchLiveStream(true);
 
       // Load Spy Recon Intel for this chat
-      if (chatId && String(chatId).startsWith('-')) {
-        loadSpyIntel(chatId);
-        loadGroupMembers(chatId);
-        loadGroupLinks(chatId);
+      if (activeChatId && String(activeChatId).startsWith('-')) {
+        loadSpyIntel(activeChatId);
+        loadGroupMembers(activeChatId);
+        loadGroupLinks(activeChatId);
       }
 
       toggleSidebar(false);
@@ -2758,14 +2759,19 @@
       if (!KEY) return;
 
       isFetching = true;
-      var query = 'limit=40';
+      var query = 'limit=50';
       if (activeChatId) query += '&chatId=' + encodeURIComponent(activeChatId);
-      if (sinceId > 0 && !force) query += '&sinceId=' + sinceId;
+      if (sinceId && sinceId !== '0' && sinceId !== 0 && !force) query += '&sinceId=' + encodeURIComponent(sinceId);
       if (allChats.length === 0 || force) query += '&withSummary=true';
+
+      var fetchTimeout = setTimeout(function () {
+        isFetching = false;
+      }, 8000);
 
       fetch('/api/admin?endpoint=live-chat&key=' + encodeURIComponent(KEY) + '&' + query)
         .then(function (r) { return r.json(); })
         .then(function (d) {
+          clearTimeout(fetchTimeout);
           isFetching = false;
 
           if (d.chats && Array.isArray(d.chats)) {
@@ -2790,6 +2796,7 @@
           }
         })
         .catch(function () {
+          clearTimeout(fetchTimeout);
           isFetching = false;
         });
     }
@@ -2811,12 +2818,19 @@
         return;
       }
 
-      msgs.sort(function (a, b) { return a.id - b.id; });
+      msgs.sort(function (a, b) {
+        try {
+          var diff = BigInt(a.id) - BigInt(b.id);
+          return diff < 0n ? -1 : (diff > 0n ? 1 : 0);
+        } catch (e) {
+          return String(a.id) > String(b.id) ? 1 : -1;
+        }
+      });
 
       var newCount = 0;
       msgs.forEach(function (m) {
         var mid = m.id != null ? String(m.id) : null;
-        var tgId = m.telegram_msg_id != null && m.telegram_msg_id != 0 ? String(m.telegram_msg_id) : null;
+        var tgId = m.telegram_msg_id != null && m.telegram_msg_id != 0 && m.telegram_msg_id != '0' ? String(m.telegram_msg_id) : null;
 
         // Skip if already tracked or in DOM (prevents 2x duplicate glitch)
         if (mid && knownMsgIds.has(mid)) return;
@@ -2827,7 +2841,18 @@
         if (mid) knownMsgIds.add(mid);
         if (tgId) knownTgMsgIds.add(tgId);
         allRenderedMsgs.push(m);
-        if (m.id > sinceId) sinceId = m.id;
+
+        if (mid) {
+          try {
+            var mBig = BigInt(mid);
+            var curBig = sinceId ? BigInt(sinceId) : 0n;
+            if (mBig > curBig) {
+              sinceId = mid;
+            }
+          } catch (e) {
+            if (!sinceId || mid > sinceId) sinceId = mid;
+          }
+        }
         newCount++;
 
         var row = document.createElement('div');
