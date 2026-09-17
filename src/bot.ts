@@ -1155,13 +1155,13 @@ bot.command("help", async (ctx) => {
     `  • <code>/chatmode [mode]</code> — Switch among 21 AI personas\n` +
     `  • <code>/chatmode on|off</code> — Toggle automatic group reply (Admin)\n` +
     `  • <code>/genremode on|off</code> — Rotating dynamic genre chat mode\n` +
-    `  • <code>/groupbrain</code> — Group collective personality & psychology report\n` +
-    `  • <code>/remember &lt;fact&gt;</code> — Teach Paw Paw a memory about you\n` +
-    `  • <code>/forget &lt;fact&gt;</code> — Delete a learned memory\n` +
-    `  • <code>/memories</code> — View your active learned memories\n` +
-    `  • <code>/clear_memory</code> — Delete all your memories\n` +
-    `  • <code>/groupmemory</code> — View group learned memory profile\n` +
-    `  • <code>/forgetgroup</code> — Reset group collective memory profile\n` +
+    `  • <code>/groupbrain</code> — Group collective personality report (Owner)\n` +
+    `  • <code>/remember &lt;fact&gt;</code> — Teach Paw Paw a memory about you (Owner)\n` +
+    `  • <code>/forget &lt;fact&gt;</code> — Delete a learned memory (Owner)\n` +
+    `  • <code>/memories</code> — View active learned memories (Owner)\n` +
+    `  • <code>/clear_memory</code> — Delete all memories (Owner)\n` +
+    `  • <code>/groupmemory</code> — View group learned memory profile (Owner)\n` +
+    `  • <code>/forgetgroup</code> — Reset group collective memory profile (Owner)\n` +
 
     `  • <code>/roast [@user]</code> — Savage personalized roast\n` +
     `  • <code>/clear</code> / <code>/reset</code> — Clear conversation context\n\n`;

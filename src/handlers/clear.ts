@@ -2,8 +2,7 @@ import { Context } from "grammy";
 import { clearChatHistory } from "../services/chat-history.js";
 import { clearUserMemoryDb } from "../services/memory-engine.js";
 import { getLangForContext } from "../utils/i18n.js";
-
-const OWNER_ID = 8247812602;
+import { isOwner } from "../config.js";
 
 export async function clearHandler(ctx: Context) {
   const replyToId = ctx.message?.message_id;
@@ -20,7 +19,7 @@ export async function clearHandler(ctx: Context) {
     try {
       const member = await ctx.api.getChatMember(ctx.chat.id, userId);
       const isAdminOrOwner =
-        userId === OWNER_ID ||
+        isOwner(userId) ||
         member.status === "administrator" ||
         member.status === "creator";
 
@@ -37,7 +36,7 @@ export async function clearHandler(ctx: Context) {
       }
     } catch (err) {
       // Fallback in case of API error, allow bot owner
-      if (userId !== OWNER_ID) {
+      if (!isOwner(userId)) {
         return;
       }
     }
@@ -46,10 +45,15 @@ export async function clearHandler(ctx: Context) {
   const args = ctx.message?.text?.replace(/^\/(clear|reset)\s*/i, "").trim().toLowerCase();
   
   if (args === "memory") {
-    if (userId !== OWNER_ID) {
-      await ctx.reply("❌ Only the bot owner can clear memory records!", {
-        reply_to_message_id: replyToId,
-      });
+    if (!isOwner(userId)) {
+      await ctx.reply(
+        lang === "en"
+          ? "❌ Only the bot owner can clear memory records! 🛡️"
+          : "❌ Sirf bot owner hi memory records clear kar sakte hain! 🛡️",
+        {
+          reply_to_message_id: replyToId,
+        }
+      );
       return;
     }
     // Clear long-term user memory

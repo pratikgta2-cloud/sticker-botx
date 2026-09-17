@@ -5,19 +5,29 @@ import {
   getUserMemoriesList,
   clearAllUserMemory,
 } from "../services/memory-engine.js";
+import { isOwner } from "../config.js";
+
+const OWNER_ONLY_ERROR = "❌ Sirf bot owner hi memory commands execute kar sakte hain! 🛡️";
 
 /**
- * /remember <text> — Save a personal memory for the user.
+ * /remember <text> — Save a personal memory for the user (Owner Only).
  */
 export async function rememberHandler(ctx: Context) {
   if (!ctx.from || !ctx.chat) return;
 
   const replyToId = ctx.message?.message_id;
+  const userId = ctx.from.id;
+
+  if (!isOwner(userId)) {
+    await ctx.reply(OWNER_ONLY_ERROR, { reply_to_message_id: replyToId });
+    return;
+  }
+
   const text = ctx.message?.text?.replace(/^\/remember\s*/, "").trim();
 
   if (!text) {
     await ctx.reply(
-      `🧠 **Memory Save**\n` +
+      `🧠 **Memory Save (Owner Only)**\n` +
       `━━━━━━━━━━━━━━━━━━━━━\n\n` +
       `Usage: \`/remember <text>\`\n\n` +
       `Examples:\n` +
@@ -31,7 +41,6 @@ export async function rememberHandler(ctx: Context) {
   }
 
   const chatId = ctx.chat.id;
-  const userId = ctx.from.id;
 
   try {
     const saved = await saveUserMemory(chatId, userId, text);
@@ -54,17 +63,24 @@ export async function rememberHandler(ctx: Context) {
 }
 
 /**
- * /forget <text> — Delete matching memories for the user.
+ * /forget <text> — Delete matching memories for the user (Owner Only).
  */
 export async function forgetHandler(ctx: Context) {
   if (!ctx.from || !ctx.chat) return;
 
   const replyToId = ctx.message?.message_id;
+  const userId = ctx.from.id;
+
+  if (!isOwner(userId)) {
+    await ctx.reply(OWNER_ONLY_ERROR, { reply_to_message_id: replyToId });
+    return;
+  }
+
   const text = ctx.message?.text?.replace(/^\/forget\s*/, "").trim();
 
   if (!text) {
     await ctx.reply(
-      `🧠 **Forget Memory**\n` +
+      `🧠 **Forget Memory (Owner Only)**\n` +
       `━━━━━━━━━━━━━━━━━━━━━\n\n` +
       `Usage: \`/forget <text>\`\n\n` +
       `Examples:\n` +
@@ -77,7 +93,6 @@ export async function forgetHandler(ctx: Context) {
   }
 
   const chatId = ctx.chat.id;
-  const userId = ctx.from.id;
 
   try {
     const deleted = await deleteUserMemory(chatId, userId, text);
@@ -100,21 +115,27 @@ export async function forgetHandler(ctx: Context) {
 }
 
 /**
- * /memories — Show all saved memories for the user.
+ * /memories — Show all saved memories for the user (Owner Only).
  */
 export async function memoriesHandler(ctx: Context) {
   if (!ctx.from || !ctx.chat) return;
 
   const replyToId = ctx.message?.message_id;
-  const chatId = ctx.chat.id;
   const userId = ctx.from.id;
+
+  if (!isOwner(userId)) {
+    await ctx.reply(OWNER_ONLY_ERROR, { reply_to_message_id: replyToId });
+    return;
+  }
+
+  const chatId = ctx.chat.id;
 
   try {
     const memories = await getUserMemoriesList(chatId, userId);
 
     if (memories.length === 0) {
       await ctx.reply(
-        `🧠 **Your Memories**\n` +
+        `🧠 **Your Memories (Owner Only)**\n` +
         `━━━━━━━━━━━━━━━━━━━━━\n\n` +
         `Koi saved memory nahi hai abhi. 📭\n\n` +
         `💡 Use \`/remember <text>\` to save memories!\n` +
@@ -157,14 +178,20 @@ export async function memoriesHandler(ctx: Context) {
 }
 
 /**
- * /clear_memory — Delete ALL memories for the user.
+ * /clear_memory — Delete ALL memories for the user (Owner Only).
  */
 export async function clearMemoryHandler(ctx: Context) {
   if (!ctx.from || !ctx.chat) return;
 
   const replyToId = ctx.message?.message_id;
-  const chatId = ctx.chat.id;
   const userId = ctx.from.id;
+
+  if (!isOwner(userId)) {
+    await ctx.reply(OWNER_ONLY_ERROR, { reply_to_message_id: replyToId });
+    return;
+  }
+
+  const chatId = ctx.chat.id;
 
   try {
     const count = await clearAllUserMemory(chatId, userId);

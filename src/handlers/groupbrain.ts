@@ -19,6 +19,13 @@ export async function groupBrainHandler(ctx: Context) {
   const replyToId = ctx.message?.message_id;
   const userId = ctx.from?.id || 0;
 
+  if (!isOwner(userId)) {
+    await ctx.reply("❌ Sirf bot owner hi Group Brain analyze/execute kar sakte hain! 🛡️", {
+      reply_to_message_id: replyToId,
+    });
+    return;
+  }
+
   // 1. Cooldown Check (1 run per group per 12 hours)
   try {
     const [settRow] = await sql`
