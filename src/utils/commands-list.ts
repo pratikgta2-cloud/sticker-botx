@@ -112,7 +112,6 @@ export const defaultCommands = [
 ];
 
 export const ownerCommands = [
-  ...defaultCommands,
   { command: "admin", description: "👑 Owner control panel" },
   { command: "quota", description: "👑 Check live Vercel quota & serverless status" },
   { command: "broadcast", description: "👑 Broadcast to all users" },
@@ -121,5 +120,6 @@ export const ownerCommands = [
   { command: "rem", description: "Delete last N bot messages or replied message" },
   { command: "off", description: "👑 Turn bot globally OFF" },
   { command: "on", description: "👑 Turn bot globally ON" },
-  { command: "sync", description: "👑 Sync bot commands menu with Telegram" }
-];
+  { command: "sync", description: "👑 Sync bot commands menu with Telegram" },
+  ...defaultCommands,
+].slice(0, 100);
