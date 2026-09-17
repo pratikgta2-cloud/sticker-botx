@@ -1416,6 +1416,30 @@
       .search-inp {
         font-size: 16px !important;
       }
+    /* History Infinite Scroll Top Loader */
+    .history-loader {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 16px;
+      font-size: 0.74rem;
+      color: var(--cyan);
+      font-weight: 700;
+      background: rgba(6, 247, 210, 0.08);
+      border: 1px solid rgba(6, 247, 210, 0.25);
+      border-radius: 10px;
+      margin: 10px auto;
+      max-width: 280px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+    }
+    .history-end-banner {
+      text-align: center;
+      padding: 12px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      letter-spacing: 0.04em;
     }
 
     /* ══════════════════════════════════════════════════════════
@@ -2089,6 +2113,9 @@
     var activeChatId = null; // null = Global Firehose
     var activeChatTitle = 'Global Live Firehose';
     var sinceId = 0;
+    var oldestMsgId = null;
+    var isLoadingOlder = false;
+    var hasMoreOlder = true;
     var pollTimer = null;
     var pollInterval = 2500;
     var isFetching = false;
@@ -2719,6 +2746,9 @@
       activeChatId = (chatId === null || chatId === 'null') ? null : String(chatId);
       activeChatTitle = title;
       sinceId = 0;
+      oldestMsgId = null;
+      hasMoreOlder = true;
+      isLoadingOlder = false;
       knownMsgIds.clear();
       knownTgMsgIds.clear();
       allRenderedMsgs = [];
@@ -2759,7 +2789,8 @@
       if (!KEY) return;
 
       isFetching = true;
-      var query = 'limit=50';
+      var limitNum = (force || !sinceId) ? 100 : 60;
+      var query = 'limit=' + limitNum;
       if (activeChatId) query += '&chatId=' + encodeURIComponent(activeChatId);
       if (sinceId && sinceId !== '0' && sinceId !== 0 && !force) query += '&sinceId=' + encodeURIComponent(sinceId);
       if (allChats.length === 0 || force) query += '&withSummary=true';
@@ -2801,6 +2832,133 @@
         });
     }
 
+    function createMessageRow(m) {
+      var mid = m.id != null ? String(m.id) : null;
+      var tgId = m.telegram_msg_id != null && m.telegram_msg_id != 0 && m.telegram_msg_id != '0' ? String(m.telegram_msg_id) : null;
+
+      var row = document.createElement('div');
+      row.className = 'msg-row' + (m.is_from_bot ? ' bot' : '');
+      row.id = 'msg-' + m.id;
+      if (tgId) row.setAttribute('data-tg-id', tgId);
+      row.setAttribute('data-text', (m.message || '').toLowerCase());
+      row.setAttribute('data-sender', (m.first_name || m.username || '').toLowerCase());
+
+      var sender = esc(m.first_name || m.username || (m.is_from_bot ? 'Paw Paw Bot' : 'User'));
+      var uname = m.username ? ('@' + esc(m.username)) : '';
+      var time = m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+      var avatarUrl = m.avatar_url || (m.is_from_bot ? '/mascot.png' : '');
+
+      var avatarHtml = avatarUrl
+        ? '<img src="' + avatarUrl + '" class="msg-avatar" onclick="openDossier(' + (m.user_id || 0) + ')" onerror="this.src=\'/mascot.png\'">'
+        : '<div class="msg-avatar" onclick="openDossier(' + (m.user_id || 0) + ')">' + (sender[0] || 'U') + '</div>';
+
+      var mediaHtml = '';
+      var mType = m.media_type;
+      var mUrl = m.media_url;
+      var msgLower = (m.message || '').toLowerCase();
+
+      // Accurately determine media type if not set
+      if (!mType) {
+        if (m.sticker_file_id || msgLower.startsWith('[sticker')) mType = 'sticker';
+        else if (msgLower.startsWith('[voice note') || msgLower.includes('voice note')) mType = 'voice';
+        else if (msgLower.startsWith('[audio') || msgLower.includes('audio:')) mType = 'audio';
+        else if (msgLower.startsWith('[video message') || msgLower.startsWith('[video note')) mType = 'video_note';
+        else if (msgLower.startsWith('[gif') || msgLower.startsWith('[animation')) mType = 'animation';
+        else if (msgLower.startsWith('[video')) mType = 'video';
+        else if (msgLower.startsWith('[document')) mType = 'document';
+        else if (m.photo_file_id || msgLower.startsWith('[photo')) mType = 'photo';
+      }
+
+      if (mUrl || m.photo_file_id || m.sticker_file_id) {
+        var safeUrl = esc(mUrl || ('/api/admin?endpoint=media-proxy&fileId=' + encodeURIComponent(m.sticker_file_id || m.photo_file_id)));
+
+        if (mType === 'sticker') {
+          mediaHtml = '<div class="msg-sticker-wrap"><img src="' + safeUrl + '" class="msg-sticker" loading="lazy" alt="Sticker" onerror="this.onerror=null;this.src=\'/mascot.png\'"></div>';
+        } else if (mType === 'video_note') {
+          mediaHtml = '<div class="msg-video-note-wrap">' +
+            '<video src="' + safeUrl + '" controls playsinline preload="metadata" class="msg-video-note"></video>' +
+            '<span class="media-type-tag">⏺ Video Note</span>' +
+          '</div>';
+        } else if (mType === 'video') {
+          mediaHtml = '<div class="msg-media-preview video-wrap">' +
+            '<video src="' + safeUrl + '" controls playsinline preload="metadata" class="msg-video"></video>' +
+            '<span class="media-type-tag">📹 Video</span>' +
+          '</div>';
+        } else if (mType === 'animation') {
+          mediaHtml = '<div class="msg-media-preview anim-wrap">' +
+            '<video src="' + safeUrl + '" autoplay loop muted playsinline class="msg-video" onclick="this.paused ? this.play() : this.pause()"></video>' +
+            '<span class="gif-badge">GIF</span>' +
+          '</div>';
+        } else if (mType === 'voice') {
+          var audioId = 'aud-' + (m.id || Math.random().toString(36).slice(2));
+          mediaHtml = '<div class="voice-card">' +
+            '<button class="voice-play-btn" onclick="togglePlayVoice(\'' + safeUrl.replace(/'/g, "\\'") + '\', \'' + audioId + '\')">▶</button>' +
+            '<div class="voice-waveform">' +
+              '<div class="voice-bars"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>' +
+              '<div class="voice-meta"><span id="' + audioId + '-time">🎤 Voice Note</span><span class="voice-duration">Audio</span></div>' +
+            '</div>' +
+          '</div>';
+        } else if (mType === 'audio') {
+          mediaHtml = '<div class="audio-player-card">' +
+            '<button class="audio-play-btn" onclick="playAudioStream(\'' + safeUrl.replace(/'/g, "\\'") + '\', this)">▶</button>' +
+            '<div style="flex:1; min-width:0; overflow:hidden">' +
+              '<div style="font-size:0.78rem; font-weight:700; color:#FFF; text-overflow:ellipsis; overflow:hidden; white-space:nowrap">🎵 Audio Track</div>' +
+              '<div style="font-size:0.68rem; color:var(--muted)">Tap play to stream</div>' +
+            '</div>' +
+          '</div>';
+        } else if (mType === 'document') {
+          mediaHtml = '<div class="doc-card">' +
+            '<div class="doc-icon">📄</div>' +
+            '<div class="doc-info">' +
+              '<div class="doc-name">' + esc(m.message ? m.message.replace(/^\[document:?\s*/i, '').replace(/\]$/, '') : 'Document') + '</div>' +
+              '<a href="' + safeUrl + '" target="_blank" download class="doc-download-link">📥 Download Document</a>' +
+            '</div>' +
+          '</div>';
+        } else {
+          // Photo default
+          mediaHtml = '<div class="msg-media-preview">' +
+            '<img src="' + safeUrl + '" loading="lazy" onclick="openLightbox(\'' + safeUrl.replace(/'/g, "\\'") + '\')" onerror="this.onerror=null;this.parentElement.innerHTML=\'<span style=\\\'color:var(--muted);font-size:0.75rem\\\'>[Photo Expired]</span>\'">' +
+            '<button class="media-zoom-btn" onclick="openLightbox(\'' + safeUrl.replace(/'/g, "\\'") + '\')" title="Zoom Photo">🔍</button>' +
+          '</div>';
+        }
+      }
+
+      var replyHtml = '';
+      if (m.reply_to) {
+        replyHtml = '<div class="msg-reply-preview">↩️ ' + esc(m.reply_to) + '</div>';
+      }
+
+      var msgText = esc(m.message || '');
+      var safeSender = sender.replace(/'/g, "\\'");
+      var safeSnippet = msgText.slice(0, 40).replace(/'/g, "\\'");
+
+      row.innerHTML = avatarHtml +
+        '<div class="msg-content-wrap">' +
+          '<div class="msg-meta">' +
+            '<span class="msg-sender" onclick="openDossier(' + (m.user_id || 0) + ')">' + sender + '</span>' +
+            (uname ? '<span class="msg-username">' + uname + '</span>' : '') +
+            (m.is_from_bot ? '<span class="msg-badge">BOT</span>' : '') +
+            '<span class="msg-time">' + time + '</span>' +
+          '</div>' +
+          '<div class="msg-bubble">' +
+            replyHtml +
+            '<div>' + msgText + '</div>' +
+            mediaHtml +
+            '<div class="msg-actions">' +
+              '<button class="act-btn" title="Reply" onclick="setReplyTarget(' + (m.telegram_msg_id || m.id) + ', \'' + safeSender + '\', \'' + safeSnippet + '\', ' + (m.user_id || 0) + ', \'' + (m.username || '').replace(/'/g, "\\'") + '\')">↩️</button>' +
+              '<button class="act-btn" title="Fire" onclick="sendReaction(' + m.group_id + ', ' + (m.telegram_msg_id || m.id) + ', \'🔥\')">🔥</button>' +
+              '<button class="act-btn" title="Laugh" onclick="sendReaction(' + m.group_id + ', ' + (m.telegram_msg_id || m.id) + ', \'😂\')">😂</button>' +
+              '<button class="act-btn" title="Heart" onclick="sendReaction(' + m.group_id + ', ' + (m.telegram_msg_id || m.id) + ', \'❤️\')">❤️</button>' +
+              '<button class="act-btn" title="Pin" onclick="pinTelegramMessage(' + m.group_id + ', ' + (m.telegram_msg_id || m.id) + ')">📌</button>' +
+              '<button class="act-btn" title="Mute 1h" onclick="muteMember(' + m.group_id + ', ' + (m.user_id || 0) + ', \'' + safeSender + '\')">🔇</button>' +
+              '<button class="act-btn" title="Ban" onclick="banMember(' + m.group_id + ', ' + (m.user_id || 0) + ', \'' + safeSender + '\')">🚫</button>' +
+              '<button class="act-btn" title="Delete" style="color:var(--red)" onclick="deleteTelegramMessage(' + m.id + ', ' + m.group_id + ', ' + (m.telegram_msg_id || 0) + ')">🗑️</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      return row;
+    }
+
     // Render Messages into Feed
     function renderIncomingMessages(msgs, isFullReload) {
       var feed = document.getElementById('messages-feed');
@@ -2811,6 +2969,9 @@
         knownMsgIds.clear();
         knownTgMsgIds.clear();
         allRenderedMsgs = [];
+        oldestMsgId = null;
+        hasMoreOlder = true;
+        isLoadingOlder = false;
       }
 
       if (msgs.length === 0 && isFullReload) {
@@ -2832,7 +2993,7 @@
         var mid = m.id != null ? String(m.id) : null;
         var tgId = m.telegram_msg_id != null && m.telegram_msg_id != 0 && m.telegram_msg_id != '0' ? String(m.telegram_msg_id) : null;
 
-        // Skip if already tracked or in DOM (prevents 2x duplicate glitch)
+        // Skip if already tracked or in DOM (prevents duplicate glitch)
         if (mid && knownMsgIds.has(mid)) return;
         if (tgId && knownTgMsgIds.has(tgId)) return;
         if (mid && document.getElementById('msg-' + mid)) return;
@@ -2849,138 +3010,26 @@
             if (mBig > curBig) {
               sinceId = mid;
             }
+            var oldBig = oldestMsgId ? BigInt(oldestMsgId) : null;
+            if (oldBig === null || mBig < oldBig) {
+              oldestMsgId = mid;
+            }
           } catch (e) {
             if (!sinceId || mid > sinceId) sinceId = mid;
+            if (!oldestMsgId || mid < oldestMsgId) oldestMsgId = mid;
           }
         }
         newCount++;
 
-        var row = document.createElement('div');
-        row.className = 'msg-row' + (m.is_from_bot ? ' bot' : '');
-        row.id = 'msg-' + m.id;
-        if (tgId) row.setAttribute('data-tg-id', tgId);
-        row.setAttribute('data-text', (m.message || '').toLowerCase());
-        row.setAttribute('data-sender', (m.first_name || m.username || '').toLowerCase());
-
-        var sender = esc(m.first_name || m.username || (m.is_from_bot ? 'Paw Paw Bot' : 'User'));
-        var uname = m.username ? ('@' + esc(m.username)) : '';
-        var time = m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-        var avatarUrl = m.avatar_url || (m.is_from_bot ? '/mascot.png' : '');
-
-        var avatarHtml = avatarUrl
-          ? '<img src="' + avatarUrl + '" class="msg-avatar" onclick="openDossier(' + (m.user_id || 0) + ')" onerror="this.src=\'/mascot.png\'">'
-          : '<div class="msg-avatar" onclick="openDossier(' + (m.user_id || 0) + ')">' + (sender[0] || 'U') + '</div>';
-
-        var mediaHtml = '';
-        var mType = m.media_type;
-        var mUrl = m.media_url;
-        var msgLower = (m.message || '').toLowerCase();
-
-        // Accurately determine media type if not set
-        if (!mType) {
-          if (m.sticker_file_id || msgLower.startsWith('[sticker')) mType = 'sticker';
-          else if (msgLower.startsWith('[voice note') || msgLower.includes('voice note')) mType = 'voice';
-          else if (msgLower.startsWith('[audio') || msgLower.includes('audio:')) mType = 'audio';
-          else if (msgLower.startsWith('[video message') || msgLower.startsWith('[video note')) mType = 'video_note';
-          else if (msgLower.startsWith('[gif') || msgLower.startsWith('[animation')) mType = 'animation';
-          else if (msgLower.startsWith('[video')) mType = 'video';
-          else if (msgLower.startsWith('[document')) mType = 'document';
-          else if (m.photo_file_id || msgLower.startsWith('[photo')) mType = 'photo';
-        }
-
-        if (mUrl || m.photo_file_id || m.sticker_file_id) {
-          var safeUrl = esc(mUrl || ('/api/admin?endpoint=media-proxy&fileId=' + encodeURIComponent(m.sticker_file_id || m.photo_file_id)));
-
-          if (mType === 'sticker') {
-            mediaHtml = '<div class="msg-sticker-wrap"><img src="' + safeUrl + '" class="msg-sticker" loading="lazy" alt="Sticker" onerror="this.onerror=null;this.src=\'/mascot.png\'"></div>';
-          } else if (mType === 'video_note') {
-            mediaHtml = '<div class="msg-video-note-wrap">' +
-              '<video src="' + safeUrl + '" controls playsinline preload="metadata" class="msg-video-note"></video>' +
-              '<span class="media-type-tag">⏺ Video Note</span>' +
-            '</div>';
-          } else if (mType === 'video') {
-            mediaHtml = '<div class="msg-media-preview video-wrap">' +
-              '<video src="' + safeUrl + '" controls playsinline preload="metadata" class="msg-video"></video>' +
-              '<span class="media-type-tag">📹 Video</span>' +
-            '</div>';
-          } else if (mType === 'animation') {
-            mediaHtml = '<div class="msg-media-preview anim-wrap">' +
-              '<video src="' + safeUrl + '" autoplay loop muted playsinline class="msg-video" onclick="this.paused ? this.play() : this.pause()"></video>' +
-              '<span class="gif-badge">GIF</span>' +
-            '</div>';
-          } else if (mType === 'voice') {
-            var audioId = 'aud-' + (m.id || Math.random().toString(36).slice(2));
-            mediaHtml = '<div class="voice-card">' +
-              '<button class="voice-play-btn" onclick="togglePlayVoice(\'' + safeUrl.replace(/'/g, "\\'") + '\', \'' + audioId + '\')">▶</button>' +
-              '<div class="voice-waveform">' +
-                '<div class="voice-bars"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>' +
-                '<div class="voice-meta"><span id="' + audioId + '-time">🎤 Voice Note</span><span class="voice-duration">Audio</span></div>' +
-              '</div>' +
-            '</div>';
-          } else if (mType === 'audio') {
-            mediaHtml = '<div class="audio-player-card">' +
-              '<button class="audio-play-btn" onclick="playAudioStream(\'' + safeUrl.replace(/'/g, "\\'") + '\', this)">▶</button>' +
-              '<div style="flex:1; min-width:0; overflow:hidden">' +
-                '<div style="font-size:0.78rem; font-weight:700; color:#FFF; text-overflow:ellipsis; overflow:hidden; white-space:nowrap">🎵 Audio Track</div>' +
-                '<div style="font-size:0.68rem; color:var(--muted)">Tap play to stream</div>' +
-              '</div>' +
-            '</div>';
-          } else if (mType === 'document') {
-            mediaHtml = '<div class="doc-card">' +
-              '<div class="doc-icon">📄</div>' +
-              '<div class="doc-info">' +
-                '<div class="doc-name">' + esc(m.message ? m.message.replace(/^\[document:?\s*/i, '').replace(/\]$/, '') : 'Document') + '</div>' +
-                '<a href="' + safeUrl + '" target="_blank" download class="doc-download-link">📥 Download Document</a>' +
-              '</div>' +
-            '</div>';
-          } else {
-            // Photo default
-            mediaHtml = '<div class="msg-media-preview">' +
-              '<img src="' + safeUrl + '" loading="lazy" onclick="openLightbox(\'' + safeUrl.replace(/'/g, "\\'") + '\')" onerror="this.onerror=null;this.parentElement.innerHTML=\'<span style=\\\'color:var(--muted);font-size:0.75rem\\\'>[Photo Expired]</span>\'">' +
-              '<button class="media-zoom-btn" onclick="openLightbox(\'' + safeUrl.replace(/'/g, "\\'") + '\')" title="Zoom Photo">🔍</button>' +
-            '</div>';
-          }
-        }
-
-        var replyHtml = '';
-        if (m.reply_to) {
-          replyHtml = '<div class="msg-reply-preview">↩️ ' + esc(m.reply_to) + '</div>';
-        }
-
-        var msgText = esc(m.message || '');
-        var safeSender = sender.replace(/'/g, "\\'");
-        var safeSnippet = msgText.slice(0, 40).replace(/'/g, "\\'");
-
-        row.innerHTML = avatarHtml +
-          '<div class="msg-content-wrap">' +
-            '<div class="msg-meta">' +
-              '<span class="msg-sender" onclick="openDossier(' + (m.user_id || 0) + ')">' + sender + '</span>' +
-              (uname ? '<span class="msg-username">' + uname + '</span>' : '') +
-              (m.is_from_bot ? '<span class="msg-badge">BOT</span>' : '') +
-              '<span class="msg-time">' + time + '</span>' +
-            '</div>' +
-            '<div class="msg-bubble">' +
-              replyHtml +
-              '<div>' + msgText + '</div>' +
-              mediaHtml +
-              '<div class="msg-actions">' +
-                '<button class="act-btn" title="Reply" onclick="setReplyTarget(' + (m.telegram_msg_id || m.id) + ', \'' + safeSender + '\', \'' + safeSnippet + '\', ' + (m.user_id || 0) + ', \'' + (m.username || '').replace(/'/g, "\\'") + '\')">↩️</button>' +
-                '<button class="act-btn" title="Fire" onclick="sendReaction(' + m.group_id + ', ' + (m.telegram_msg_id || m.id) + ', \'🔥\')">🔥</button>' +
-                '<button class="act-btn" title="Laugh" onclick="sendReaction(' + m.group_id + ', ' + (m.telegram_msg_id || m.id) + ', \'😂\')">😂</button>' +
-                '<button class="act-btn" title="Heart" onclick="sendReaction(' + m.group_id + ', ' + (m.telegram_msg_id || m.id) + ', \'❤️\')">❤️</button>' +
-                '<button class="act-btn" title="Pin" onclick="pinTelegramMessage(' + m.group_id + ', ' + (m.telegram_msg_id || m.id) + ')">📌</button>' +
-                '<button class="act-btn" title="Mute 1h" onclick="muteMember(' + m.group_id + ', ' + (m.user_id || 0) + ', \'' + safeSender + '\')">🔇</button>' +
-                '<button class="act-btn" title="Ban" onclick="banMember(' + m.group_id + ', ' + (m.user_id || 0) + ', \'' + safeSender + '\')">🚫</button>' +
-                '<button class="act-btn" title="Delete" style="color:var(--red)" onclick="deleteTelegramMessage(' + m.id + ', ' + m.group_id + ', ' + (m.telegram_msg_id || 0) + ')">🗑️</button>' +
-              '</div>' +
-            '</div>' +
-          '</div>';
-
+        var row = createMessageRow(m);
         feed.appendChild(row);
       });
 
-      while (feed.children.length > 250) {
-        feed.removeChild(feed.firstChild);
+      // Only prune extreme memory if user is at the bottom (never prune while reading older history)
+      if (autoScroll) {
+        while (feed.children.length > 3000) {
+          feed.removeChild(feed.firstChild);
+        }
       }
 
       if (newCount > 0 && !isFullReload) {
@@ -2995,6 +3044,118 @@
       }
     }
 
+    // Infinite Scroll Up: Load older messages from database
+    function loadOlderMessages() {
+      if (isLoadingOlder || !hasMoreOlder || !oldestMsgId || !KEY) return;
+      isLoadingOlder = true;
+
+      var wrap = document.getElementById('messages-wrap');
+      var feed = document.getElementById('messages-feed');
+      if (!wrap || !feed) { isLoadingOlder = false; return; }
+
+      var topLoader = document.getElementById('top-history-loader');
+      if (!topLoader) {
+        topLoader = document.createElement('div');
+        topLoader.id = 'top-history-loader';
+        topLoader.className = 'history-loader';
+        topLoader.innerHTML = '⏳ Loading older messages...';
+        feed.insertBefore(topLoader, feed.firstChild);
+      } else {
+        topLoader.style.display = 'flex';
+      }
+
+      var query = 'limit=60&beforeId=' + encodeURIComponent(oldestMsgId);
+      if (activeChatId) query += '&chatId=' + encodeURIComponent(activeChatId);
+
+      fetch('/api/admin?endpoint=live-chat&key=' + encodeURIComponent(KEY) + '&' + query)
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          isLoadingOlder = false;
+          if (topLoader) topLoader.style.display = 'none';
+
+          if (!d.messages || !Array.isArray(d.messages) || d.messages.length === 0) {
+            hasMoreOlder = false;
+            var endBanner = document.getElementById('history-end-banner');
+            if (!endBanner) {
+              endBanner = document.createElement('div');
+              endBanner.id = 'history-end-banner';
+              endBanner.className = 'history-end-banner';
+              endBanner.textContent = '🏁 Reached the beginning of recorded history';
+              feed.insertBefore(endBanner, feed.firstChild);
+            }
+            return;
+          }
+
+          renderOlderMessages(d.messages);
+        })
+        .catch(function (err) {
+          isLoadingOlder = false;
+          if (topLoader) topLoader.style.display = 'none';
+          console.error('[LiveChat] Failed to load older history:', err);
+        });
+    }
+
+    function renderOlderMessages(olderMsgs) {
+      var wrap = document.getElementById('messages-wrap');
+      var feed = document.getElementById('messages-feed');
+      if (!wrap || !feed) return;
+
+      var prevScrollHeight = wrap.scrollHeight;
+      var prevScrollTop = wrap.scrollTop;
+
+      olderMsgs.sort(function (a, b) {
+        try {
+          var diff = BigInt(a.id) - BigInt(b.id);
+          return diff < 0n ? -1 : (diff > 0n ? 1 : 0);
+        } catch (e) {
+          return String(a.id) > String(b.id) ? 1 : -1;
+        }
+      });
+
+      var fragment = document.createDocumentFragment();
+      var addedCount = 0;
+
+      olderMsgs.forEach(function (m) {
+        var mid = m.id != null ? String(m.id) : null;
+        var tgId = m.telegram_msg_id != null && m.telegram_msg_id != 0 && m.telegram_msg_id != '0' ? String(m.telegram_msg_id) : null;
+
+        if (mid && knownMsgIds.has(mid)) return;
+        if (tgId && knownTgMsgIds.has(tgId)) return;
+        if (mid && document.getElementById('msg-' + mid)) return;
+
+        if (mid) knownMsgIds.add(mid);
+        if (tgId) knownTgMsgIds.add(tgId);
+        allRenderedMsgs.unshift(m);
+
+        if (mid) {
+          try {
+            var mBig = BigInt(mid);
+            var oldBig = oldestMsgId ? BigInt(oldestMsgId) : null;
+            if (oldBig === null || mBig < oldBig) {
+              oldestMsgId = mid;
+            }
+          } catch (e) {
+            if (!oldestMsgId || mid < oldestMsgId) oldestMsgId = mid;
+          }
+        }
+
+        var row = createMessageRow(m);
+        fragment.appendChild(row);
+        addedCount++;
+      });
+
+      if (addedCount > 0) {
+        var topLoader = document.getElementById('top-history-loader');
+        var endBanner = document.getElementById('history-end-banner');
+        var insertRef = (topLoader && topLoader.nextSibling) || (endBanner && endBanner.nextSibling) || feed.firstChild;
+        feed.insertBefore(fragment, insertRef);
+
+        // Keep scroll view stationary
+        var newScrollHeight = wrap.scrollHeight;
+        wrap.scrollTop = (newScrollHeight - prevScrollHeight) + prevScrollTop;
+      }
+    }
+
     // Scroll Control
     function handleScroll() {
       var wrap = document.getElementById('messages-wrap');
@@ -3004,6 +3165,11 @@
       if (autoScroll) {
         var pill = document.getElementById('scroll-pill');
         if (pill) pill.style.display = 'none';
+      }
+
+      // Infinite scroll up: load older chat history when scrolling near top
+      if (wrap.scrollTop < 140 && !isLoadingOlder && hasMoreOlder && oldestMsgId) {
+        loadOlderMessages();
       }
     }
 
@@ -3616,6 +3782,21 @@
       if (!e.target.closest('#cmd-popup') && !e.target.closest('#comp-inp')) {
         hideCmdPopup();
       }
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') {
+        startPolling();
+        fetchLiveStream(false);
+      }
+    });
+    window.addEventListener('focus', function () {
+      startPolling();
+      fetchLiveStream(false);
+    });
+    window.addEventListener('online', function () {
+      startPolling();
+      fetchLiveStream(false);
     });
 
     window.addEventListener('DOMContentLoaded', init);

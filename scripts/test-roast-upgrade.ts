@@ -28,17 +28,17 @@ ${genreInstruction}
 
   Deliver a devastatingly witty, hilarious, and savage comedy roast in Gen-Z Hinglish according to the GENRE DIRECTIVE above.
 Expose their fake flex, mock their 150kg bench press claim, and destroy their logic with sharp comedic punchlines that make the whole group laugh.
-Direct hits only, zero filler, zero generic jokes. Exactly 3-4 short punchy lines (1-2 sentences each). Absolutely NO stories or long paragraphs.`;
+Direct hits only, zero filler, zero generic jokes. Deliver 3-5 lethal punchlines. Maximum 300 words total. Absolutely NO stories or fairytale narratives.`;
 
   const t0 = Date.now();
   const roast = await generateAntiRepeatResponse(
     chatId,
     "roast",
     [
-      { role: "system", content: "You are the most savage, witty, and hilarious standup comedy roaster in a Telegram group. You deliver brilliant, personalized comedy roasts in Gen-Z Hinglish that completely destroy the target's fake flexes. STRICT: NO stories, NO long paragraphs. Deliver 3-4 short, punchy lines." },
+      { role: "system", content: "You are the most savage, witty, and hilarious standup comedy roaster in a Telegram group. You deliver brilliant, personalized comedy roasts in Gen-Z Hinglish that completely destroy the target's fake flexes. STRICT: NO stories. Maximum 300 words total. Deliver 3-5 lethal punchlines." },
       { role: "user", content: prompt }
     ],
-    { temperature: 0.85, maxTokens: 280 },
+    { temperature: 0.85, maxTokens: 480 },
     qualityProviders
   );
   const elapsed = Date.now() - t0;

@@ -1158,7 +1158,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return cachedKickedMembers || [];
   }
 
-  async function fetchMessagesQuery(chatId: string | null, userId: string | null, sinceIdBig: bigint | null, limit: number) {
+  async function fetchMessagesQuery(
+    chatId: string | null,
+    userId: string | null,
+    sinceIdBig: bigint | null,
+    beforeIdBig: bigint | null,
+    limit: number
+  ) {
     let chatIdStr: string | null = null;
     if (chatId) {
       try { chatIdStr = BigInt(chatId).toString(); } catch { chatIdStr = null; }
@@ -1168,6 +1174,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       try { userIdStr = BigInt(userId).toString(); } catch { userIdStr = null; }
     }
     const sinceIdStr = sinceIdBig !== null ? sinceIdBig.toString() : null;
+    const beforeIdStr = beforeIdBig !== null ? beforeIdBig.toString() : null;
 
     for (const d of getAllReadDbs()) {
       try {
@@ -1185,6 +1192,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ORDER BY cm.id ASC
             LIMIT ${limit}
           `;
+          } else if (beforeIdStr !== null) {
+            const rows = await d`
+            SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
+                   COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
+                   cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
+                   cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
+                   u.avatar_url
+            FROM chat_messages cm
+            LEFT JOIN users u ON u.telegram_id = cm.user_id
+            WHERE cm.group_id = ${chatIdStr} AND cm.id < ${beforeIdStr}
+            ORDER BY cm.id DESC
+            LIMIT ${limit}
+          `;
+            return rows.reverse();
           } else {
             const rows = await d`
             SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
@@ -1214,6 +1235,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ORDER BY cm.id ASC
             LIMIT ${limit}
           `;
+          } else if (beforeIdStr !== null) {
+            const rows = await d`
+            SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
+                   COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
+                   cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
+                   cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
+                   u.avatar_url
+            FROM chat_messages cm
+            LEFT JOIN users u ON u.telegram_id = cm.user_id
+            WHERE (cm.group_id = ${userIdStr} OR (cm.user_id = ${userIdStr} AND cm.group_id > 0)) AND cm.id < ${beforeIdStr}
+            ORDER BY cm.id DESC
+            LIMIT ${limit}
+          `;
+            return rows.reverse();
           } else {
             const rows = await d`
             SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
@@ -1244,6 +1279,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ORDER BY cm.id ASC
             LIMIT ${limit}
           `;
+          } else if (beforeIdStr !== null) {
+            const rows = await d`
+            SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
+                   COALESCE(cm.first_name, u.first_name, cm.username, 'Member') as first_name, 
+                   cm.chat_title, cm.message, cm.reply_to, cm.is_from_bot, 
+                   cm.sticker_file_id, cm.photo_file_id, cm.media_url, cm.telegram_msg_id, cm.created_at,
+                   u.avatar_url
+            FROM chat_messages cm
+            LEFT JOIN users u ON u.telegram_id = cm.user_id
+            WHERE cm.id < ${beforeIdStr}
+            ORDER BY cm.id DESC
+            LIMIT ${limit}
+          `;
+            return rows.reverse();
           } else {
             const rows = await d`
             SELECT cm.id, cm.group_id, cm.user_id, cm.username, 
@@ -1298,11 +1347,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         sinceIdBig = null;
       }
     }
-    const withSummary = req.query.withSummary === "true" || sinceIdBig === null;
-    const limit = Math.min(parseInt(String(req.query.limit || 50), 10), 200);
-    const waitMode = (req.query.wait === "true" || req.query.wait === "1") && sinceIdBig !== null;
 
-    let messages: any[] = await fetchMessagesQuery(chatId, userId, sinceIdBig, limit);
+    let beforeIdBig: bigint | null = null;
+    if (req.query.beforeId) {
+      try {
+        const raw = String(req.query.beforeId).trim();
+        if (raw && raw !== "0" && /^\d+$/.test(raw)) {
+          beforeIdBig = BigInt(raw);
+        }
+      } catch {
+        beforeIdBig = null;
+      }
+    }
+
+    const withSummary = req.query.withSummary === "true" || (sinceIdBig === null && beforeIdBig === null);
+    const limit = Math.min(parseInt(String(req.query.limit || (beforeIdBig ? 60 : 100)), 10), 300);
+    const waitMode = (req.query.wait === "true" || req.query.wait === "1") && sinceIdBig !== null && beforeIdBig === null;
+
+    let messages: any[] = await fetchMessagesQuery(chatId, userId, sinceIdBig, beforeIdBig, limit);
 
     // If waitMode is enabled and no new messages yet, hold request up to 10s with 400ms check loop
     // PERF FIX: was 150ms (66 DB queries per long-poll) — 400ms keeps instant feel at 6x fewer queries
@@ -1310,7 +1372,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const waitDeadline = Date.now() + 10000;
       while (Date.now() < waitDeadline) {
         await new Promise((r) => setTimeout(r, 400));
-        messages = await fetchMessagesQuery(chatId, userId, sinceIdBig, limit);
+        messages = await fetchMessagesQuery(chatId, userId, sinceIdBig, beforeIdBig, limit);
         if (messages.length > 0) {
           break;
         }
