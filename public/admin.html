@@ -1941,13 +1941,29 @@
                 </div>
                 <button class="nlc-cancel-reply" onclick="nlcCancelReply()">✕</button>
               </div>
+              <!-- Attached Media Preview -->
+              <div id="nlc-media-preview" style="display:none;align-items:center;gap:8px;background:rgba(255,121,198,0.12);border:1px solid rgba(255,121,198,0.35);padding:6px 10px;border-radius:10px;margin-bottom:8px">
+                <div id="nlc-media-icon" style="font-size:1.2rem">🎬</div>
+                <div style="flex:1;min-width:0">
+                  <div id="nlc-media-name" style="font-size:0.78rem;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">video.mp4</div>
+                  <div id="nlc-media-meta" style="font-size:0.68rem;color:var(--muted)">Video • 0 MB</div>
+                </div>
+                <button type="button" onclick="nlcRemoveMedia()" style="background:none;border:none;color:#ff5555;cursor:pointer;font-size:0.85rem;font-weight:bold;padding:2px 6px">✕</button>
+              </div>
+
               <div class="nlc-input-row">
                 <div class="nlc-quick-chips">
                   <button class="btn btn-s btn-c" title="Quick AI Burn" onclick="nlcInsertText('paw isko roast kar')">🔥 Roast</button>
                   <button class="btn btn-s btn-c" title="Rizz Shayari" onclick="nlcInsertText('paw ek killer pickup line sunao')">💘 Rizz</button>
                 </div>
                 <div style="display:flex;gap:6px;align-items:center;flex:1">
-                  <input type="text" id="nlc-msg-input" class="inp" placeholder="Type message or /command as Paw Paw Bot..." onkeypress="if(event.key==='Enter')nlcSendMessage()" style="margin:0;flex:1">
+                  <input type="file" id="nlc-file-inp" style="display:none" accept="video/*,image/*,audio/*,.pdf,.zip,.doc,.docx" onchange="nlcHandleFileSelect(this)">
+                  <button type="button" class="btn btn-s btn-c" title="Attach Video, Photo, or File" onclick="document.getElementById('nlc-file-inp').click()">📎</button>
+                  <input type="text" id="nlc-msg-input" class="inp" placeholder="Type message or video caption..." onkeypress="if(event.key==='Enter')nlcSendMessage()" style="margin:0;flex:1">
+                  <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.75rem;color:var(--pink);font-weight:700;cursor:pointer;white-space:nowrap;user-select:none;padding:5px 8px;border-radius:8px;background:rgba(255,121,198,0.12);border:1px solid rgba(255,121,198,0.3)" title="Pin this message/video in the group chat">
+                    <input type="checkbox" id="nlc-pin-toggle" style="accent-color:var(--pink);cursor:pointer">
+                    <span>📌 Pin</span>
+                  </label>
                   <button class="btn btn-s" id="nlc-send-btn" onclick="nlcSendMessage()">⚡ Send</button>
                 </div>
               </div>
@@ -3783,11 +3799,68 @@
       }
     }
 
+    var nlcAttachedMedia = null;
+
+    function nlcHandleFileSelect(input) {
+      if (!input.files || !input.files[0]) return;
+      var file = input.files[0];
+      var detectedType = 'photo';
+      if (file.type.startsWith('video/') || /\.(mp4|webm|mov|mkv)$/i.test(file.name)) detectedType = 'video';
+      else if (file.type.startsWith('audio/') || /\.(mp3|ogg|wav|m4a)$/i.test(file.name)) detectedType = 'audio';
+      else if (!file.type.startsWith('image/')) detectedType = 'document';
+
+      var typeEmoji = detectedType === 'video' ? '🎬' : (detectedType === 'audio' ? '🎵' : (detectedType === 'document' ? '📄' : '🖼️'));
+      var sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        nlcAttachedMedia = {
+          file: file,
+          base64: e.target.result,
+          type: detectedType,
+          name: file.name,
+          emoji: typeEmoji,
+          sizeMb: sizeMb
+        };
+
+        var previewEl = document.getElementById('nlc-media-preview');
+        var nameEl = document.getElementById('nlc-media-name');
+        var metaEl = document.getElementById('nlc-media-meta');
+        var iconEl = document.getElementById('nlc-media-icon');
+
+        if (nameEl) nameEl.textContent = file.name;
+        if (metaEl) metaEl.textContent = detectedType.toUpperCase() + ' • ' + sizeMb + ' MB';
+        if (iconEl) iconEl.textContent = typeEmoji;
+        if (previewEl) previewEl.style.display = 'flex';
+
+        toast(typeEmoji + ' ' + detectedType.toUpperCase() + ' attached! Add caption (optional) and hit Send.');
+        var inp = document.getElementById('nlc-msg-input');
+        if (inp) {
+          inp.focus();
+          if (!inp.placeholder.includes('caption')) inp.placeholder = 'Add a caption for this ' + detectedType + ' (optional)...';
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function nlcRemoveMedia() {
+      nlcAttachedMedia = null;
+      var previewEl = document.getElementById('nlc-media-preview');
+      if (previewEl) previewEl.style.display = 'none';
+      var fileInp = document.getElementById('nlc-file-inp');
+      if (fileInp) fileInp.value = '';
+      var inp = document.getElementById('nlc-msg-input');
+      if (inp) inp.placeholder = 'Type message or video caption...';
+    }
+
     function nlcSendMessage() {
       var inp = document.getElementById('nlc-msg-input');
       if (!inp) return;
       var text = inp.value.trim();
-      if (!text) return;
+      if (!text && !nlcAttachedMedia) {
+        alert('Please type a message or attach a video/photo first!');
+        return;
+      }
 
       var targetChatId = nlcActiveChatId;
       if (!targetChatId) {
@@ -3800,18 +3873,33 @@
       }
 
       var sendBtn = document.getElementById('nlc-send-btn');
-      var isInsta = /https?:\/\/(?:www\.)?(?:instagram\.com\/(?:reel|reels|p|tv|share\/reel)\/|instagr\.am\/)/i.test(text);
-      var isYt = /https?:\/\/(?:www\.)?(?:youtube\.com\/(?:shorts\/|watch\?v=)|youtu\.be\/)/i.test(text);
+      var isInsta = !nlcAttachedMedia && /https?:\/\/(?:www\.)?(?:instagram\.com\/(?:reel|reels|p|tv|share\/reel)\/|instagr\.am\/)/i.test(text);
+      var isYt = !nlcAttachedMedia && /https?:\/\/(?:www\.)?(?:youtube\.com\/(?:shorts\/|watch\?v=)|youtu\.be\/)/i.test(text);
       if (sendBtn) {
         sendBtn.disabled = true;
-        sendBtn.textContent = isInsta ? '📥 Downloading Reel...' : (isYt ? '📥 Downloading Video...' : '...');
+        if (nlcAttachedMedia) {
+          sendBtn.textContent = '🚀 Sending ' + nlcAttachedMedia.type.toUpperCase() + '...';
+        } else {
+          sendBtn.textContent = isInsta ? '📥 Downloading Reel...' : (isYt ? '📥 Downloading Video...' : '⚡ Sending...');
+        }
       }
+
+      var pinCheckbox = document.getElementById('nlc-pin-toggle');
+      var shouldPin = pinCheckbox ? pinCheckbox.checked : false;
 
       var payload = {
         action: 'send',
         chatId: targetChatId,
-        text: text
+        text: text,
+        pin: shouldPin
       };
+
+      if (nlcAttachedMedia) {
+        payload.mediaType = nlcAttachedMedia.type;
+        payload.mediaBase64 = nlcAttachedMedia.base64;
+        payload.filename = nlcAttachedMedia.name;
+      }
+
       if (nlcReplyMsgId) {
         payload.replyToMsgId = nlcReplyMsgId;
         payload.replyToText = nlcReplyText;
@@ -3828,9 +3916,22 @@
         if (d.success) {
           inp.value = '';
           nlcCancelReply();
+          var wasMedia = Boolean(nlcAttachedMedia);
+          var wasVideo = wasMedia && nlcAttachedMedia.type === 'video';
+          nlcRemoveMedia();
+          if (pinCheckbox) pinCheckbox.checked = false;
+
+          var pinNote = d.pinned ? ' (📌 Pinned in GC!)' : '';
           if (d.reelDownloaded) {
-            toast('🎥 Reel downloaded & sent to GC! 🚀');
+            toast('🎥 Reel downloaded & sent to GC! 🚀' + pinNote);
+          } else if (wasVideo) {
+            toast('🎬 Video + Caption sent to GC! 🚀' + pinNote);
+          } else if (wasMedia) {
+            toast('📎 Media sent to GC! 🚀' + pinNote);
+          } else {
+            toast('Message sent to GC! ⚡' + pinNote);
           }
+
           if (d.message) {
             nlcAppendMessages([d.message], false);
             nlcScrollToBottom(true);
@@ -3872,7 +3973,9 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'pin', chatId: chatId, messageId: msgId })
       }).then(function (r) { return r.json(); }).then(function (d) {
-        alert(d.success ? '📌 Message pinned in Telegram!' : (d.error || 'Failed to pin'));
+        toast(d.success ? '📌 Message pinned in Telegram!' : (d.error || 'Failed to pin'));
+      }).catch(function (e) {
+        toast('Pin error: ' + (e.message || e));
       });
     }
 

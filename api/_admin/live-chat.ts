@@ -172,24 +172,53 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (action === "pin") {
     try {
       const body = req.body || {};
-      const chatId = body.chatId || req.query.chatId;
-      const messageId = body.messageId || req.query.messageId;
+      let chatId = body.chatId || req.query.chatId;
+      let messageId = body.messageId || req.query.messageId;
+      const dbId = body.dbId || req.query.dbId;
+
+      if ((!chatId || !messageId) && dbId) {
+        const rows = await s2`SELECT group_id, telegram_msg_id FROM chat_messages WHERE id = ${parseInt(String(dbId), 10)}`;
+        if (rows.length > 0) {
+          if (!chatId) chatId = rows[0].group_id;
+          if (!messageId) messageId = rows[0].telegram_msg_id;
+        }
+      }
 
       if (!chatId || !messageId) {
         return res.status(400).json({ error: "chatId and messageId are required" });
       }
 
-      const tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/pinChatMessage`, {
+      let actualMsgId = parseInt(String(messageId), 10);
+      let tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/pinChatMessage`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           chat_id: String(chatId),
-          message_id: parseInt(String(messageId), 10)
+          message_id: actualMsgId
         })
       });
 
-      const tgData = await tgRes.json();
-      return res.status(200).json({ success: tgData.ok, result: tgData.result });
+      let tgData = await tgRes.json();
+      // If Telegram returned error and messageId might be internal DB id, lookup telegram_msg_id
+      if (!tgData.ok) {
+        try {
+          const rows = await s2`SELECT telegram_msg_id FROM chat_messages WHERE id = ${actualMsgId} LIMIT 1`;
+          if (rows.length > 0 && rows[0].telegram_msg_id && rows[0].telegram_msg_id !== actualMsgId) {
+            actualMsgId = rows[0].telegram_msg_id;
+            tgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/pinChatMessage`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                chat_id: String(chatId),
+                message_id: actualMsgId
+              })
+            });
+            tgData = await tgRes.json();
+          }
+        } catch { }
+      }
+
+      return res.status(200).json({ success: tgData.ok, result: tgData.result, error: tgData.ok ? undefined : (tgData.description || "Failed to pin message") });
     } catch (err: any) {
       return res.status(500).json({ error: err.message || "Failed to pin message" });
     }
@@ -894,12 +923,36 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         avatar_url: "/mascot.png"
       };
 
+      // Auto-pin message in chat if requested
+      let isPinned = false;
+      const shouldPin = Boolean(body.pin || req.query.pin);
+      if (shouldPin && msgId && targetId) {
+        try {
+          const pinRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/pinChatMessage`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              chat_id: String(targetId),
+              message_id: parseInt(String(msgId), 10)
+            })
+          });
+          const pinData = await pinRes.json();
+          isPinned = Boolean(pinData.ok);
+          if (!pinData.ok) {
+            console.warn("[LIVE-CHAT-AUTO-PIN-WARN]", pinData.description);
+          }
+        } catch (pinErr: any) {
+          console.warn("[LIVE-CHAT-AUTO-PIN-ERR]", pinErr?.message);
+        }
+      }
+
       return res.status(200).json({
         success: true,
         messageId: msgId,
         mediaType: finalMediaType,
         mediaUrl: savedMediaUrl,
         reelDownloaded: isReelDownload,
+        pinned: isPinned,
         message: createdMsg,
         result: sentMsg
       });
