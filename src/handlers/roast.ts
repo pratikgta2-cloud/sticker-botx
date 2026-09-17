@@ -304,8 +304,8 @@ Seed: ${randomSeed}
 
 MISSION: Unleash an UNFILTERED, BRUTAL, GOD-TIER SAVAGE ROAST ("Banda ro de level bezzati"):
 1. Read their messages and history carefully. Pinpoint their exact clown behavior, fake attitude, desperate attention-seeking, dry replies, and recurring contradictions.
-2. Build 3 to 4 short, lethal punchlines with razor-sharp Hinglish street slang.
-3. CRITICAL BREVITY: Strictly 1 to 2 short sentences per punchline. Absolutely NO stories, NO long essays, NO paragraph-sized narratives!
+2. Deliver 3 to 5 lethal, savage punchlines with razor-sharp Hinglish street slang.
+3. LENGTH LIMIT: STRICT MAXIMUM 300 WORDS TOTAL. Absolutely NO fairytale stories, NO long narrative essays, NO bedtime stories!
 4. Put a blank line between every punchline. Highlight key insults with *bold* (STRICT: do NOT output raw HTML tags like <b> or <i>).
 5. Deliver a final knockout hit so savage that they contemplate quitting Telegram. Zero mercy, zero generic fillers!
 6. OUTPUT ONLY the punchlines: NO titles, headers (no 'BREAKING NEWS:', 'AUTOPSY REPORT:'), bullet numbers, or intro/outros.`;
@@ -313,10 +313,11 @@ MISSION: Unleash an UNFILTERED, BRUTAL, GOD-TIER SAVAGE ROAST ("Banda ro de leve
       const roastSystemOverride = `${systemPrompt}
 
 [ROAST COMMAND ABSOLUTE DIRECTIVE — "BANDA RO DE LEVEL"]:
-- STRICT BREVITY: ABSOLUTELY NO STORIES, NO ESSAYS, NO LENGTHY MONOLOGUES, NO WALLS OF TEXT!
-- Deliver exactly 3 to 4 short, devastating punchlines (strictly 1 to 2 short sentences per punchline).
+- MAXIMUM 300 WORDS TOTAL (Strict ceiling).
+- Absolutely NO long stories or narrative essays. Every line must be a direct, devastating verbal assault.
+- Deliver 3 to 5 savage, hard-hitting roast sections separated by blank lines.
 - Dismantle their ego, expose their clown behavior, and leave them with zero comebacks.
-- Every single line must hit like a freight train. Short, compact, savage Hinglish!`;
+- Razor-sharp, savage Hinglish!`;
 
       const promptMessages: AiChatMessage[] = [
         { role: "system", content: roastSystemOverride },
@@ -328,7 +329,7 @@ MISSION: Unleash an UNFILTERED, BRUTAL, GOD-TIER SAVAGE ROAST ("Banda ro de leve
         chatId,
         "roast",
         promptMessages,
-        { temperature: 0.85, maxTokens: 280 },
+        { temperature: 0.85, maxTokens: 480 },
         roastProviders,
         { prioritizeFirst: true }
       );
@@ -444,8 +445,8 @@ Seed: ${randomSeed}
 
 MISSION: Unleash an UNFILTERED, BRUTAL, GOD-TIER SAVAGE ROAST ("Banda ro de level bezzati"):
 1. Read their messages carefully. Pinpoint their exact clown behavior, fake attitude, desperate attention-seeking, dry replies, and recurring contradictions.
-2. Build 3 to 4 short, lethal punchlines with razor-sharp Hinglish street slang.
-3. CRITICAL BREVITY: Strictly 1 to 2 short sentences per punchline. Absolutely NO stories, NO long essays, NO paragraph-sized narratives!
+2. Deliver 3 to 5 lethal, savage punchlines with razor-sharp Hinglish street slang.
+3. LENGTH LIMIT: STRICT MAXIMUM 300 WORDS TOTAL. Absolutely NO fairytale stories, NO long narrative essays, NO bedtime stories!
 4. Put a blank line between every punchline. Highlight key insults with *bold* (STRICT: do NOT output raw HTML tags like <b> or <i>).
 5. Deliver a final knockout hit so savage that they contemplate quitting Telegram. Zero mercy, zero generic fillers!
 6. OUTPUT ONLY the punchlines: NO titles, headers (no 'BREAKING NEWS:', 'AUTOPSY REPORT:'), bullet numbers, or intro/outros.`;
@@ -453,10 +454,11 @@ MISSION: Unleash an UNFILTERED, BRUTAL, GOD-TIER SAVAGE ROAST ("Banda ro de leve
       const roastSystemOverride = `${systemPrompt}
 
 [ROAST COMMAND ABSOLUTE DIRECTIVE — "BANDA RO DE LEVEL"]:
-- STRICT BREVITY: ABSOLUTELY NO STORIES, NO ESSAYS, NO LENGTHY MONOLOGUES, NO WALLS OF TEXT!
-- Deliver exactly 3 to 4 short, devastating punchlines (strictly 1 to 2 short sentences per punchline).
+- MAXIMUM 300 WORDS TOTAL (Strict ceiling).
+- Absolutely NO long stories or narrative essays. Every line must be a direct, devastating verbal assault.
+- Deliver 3 to 5 savage, hard-hitting roast sections separated by blank lines.
 - Dismantle their ego, expose their clown behavior, and leave them with zero comebacks.
-- Every single line must hit like a freight train. Short, compact, savage Hinglish!`;
+- Razor-sharp, savage Hinglish!`;
 
       const promptMessages: AiChatMessage[] = [
         { role: "system", content: roastSystemOverride },
@@ -468,7 +470,7 @@ MISSION: Unleash an UNFILTERED, BRUTAL, GOD-TIER SAVAGE ROAST ("Banda ro de leve
         chatId,
         "roast",
         promptMessages,
-        { temperature: 0.85, maxTokens: 280 },
+        { temperature: 0.85, maxTokens: 480 },
         roastProviders,
         { prioritizeFirst: true }
       );

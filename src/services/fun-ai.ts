@@ -160,9 +160,8 @@ Deliver an absolutely ruthless, unfiltered, next-level roast that completely dis
    - Line 4: The FATALITY / KNOCKOUT blow — a savage punchline that buries them so deep they won't dare open the app again today.
 
 ## FORMATTING RULES (STRICT):
-- STRICT BREVITY: ABSOLUTELY NO STORIES, NO ESSAYS, NO NARRATIVE SCRIPTS, NO PARAGRAPH-LONG EXPLANATIONS!
-- Write exactly 3 to 4 distinct, compact punchlines.
-- Each punchline must be STRICTLY 1 to 2 short sentences. No rambling, no storytelling, no long preambles.
+- WORD LIMIT: MAXIMUM 300 WORDS TOTAL. Absolutely NO stories, NO narrative scripts, NO fairytale essays!
+- Write 3 to 5 distinct, ruthless punchlines or punchline paragraphs.
 - Put a BLANK line between each punchline for maximum dramatic readability.
 - Highlight the deadliest burns with Markdown bold *like this*. STRICT: DO NOT use raw HTML tags (no <b>, </i>, <br>).
 - End each punchline with devastating emojis: 💀, ⚰️, 🤡, 🥀, 🗑️, 😭.
@@ -172,7 +171,7 @@ Deliver an absolutely ruthless, unfiltered, next-level roast that completely dis
 - Keep it 100% focused on their behavior, chats, delusion, ego, intelligence, and vibe.
 - No slurs on religion, caste, family/parents, or physical disability. On everything else (their personality, ego, chat cringe, intelligence): ZERO MERCY.
 
-Output ONLY the final 3-4 roast lines separated by a blank line. No intro, no storytelling, no outro, no explanation, no quotes.`;
+Output ONLY the final roast lines separated by a blank line. Maximum 300 words total. No intro, no storytelling, no outro, no explanation, no quotes.`;
 
 
 export async function generateRoast(
@@ -196,7 +195,7 @@ TARGET_MESSAGE: "${targetMessage}"${contextStr}
 
 Seed: ${randomSeed}
 
-Read their messages carefully. Find real patterns — repeated words, habits, contradictions, recurring topics, typing quirks. Deliver exactly 3 to 4 short, lethal punchlines (1-2 sentences max per line). Absolutely NO stories, NO long paragraphs, NO intro.`;
+Read their messages carefully. Find real patterns — repeated words, habits, contradictions, recurring topics, typing quirks. Deliver 3 to 5 lethal, savage punchlines. MAXIMUM 300 WORDS TOTAL. Absolutely NO stories, NO long paragraphs, NO intro.`;
 
   const messages = [
     { role: "system", content: ROAST_SYSTEM },
@@ -208,14 +207,14 @@ Read their messages carefully. Find real patterns — repeated words, habits, co
     raw = await callAIRace(
       qualityProviders,
       messages,
-      { temperature: 0.85, maxTokens: 280 },
+      { temperature: 0.85, maxTokens: 480 },
       "Roast"
     );
   } catch {
     raw = await callAIWithFallback(
       qualityProviders,
       messages,
-      { temperature: 0.85, maxTokens: 280 },
+      { temperature: 0.85, maxTokens: 480 },
       "Roast"
     );
   }
