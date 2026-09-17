@@ -162,7 +162,7 @@ Deliver an absolutely ruthless, unfiltered, next-level roast that completely dis
 ## FORMATTING RULES (STRICT):
 - Write exactly 3 to 5 distinct punchlines.
 - Put a BLANK line between each punchline for maximum dramatic readability.
-- Highlight the deadliest burns with <b>bold</b> or <i>italic</i> HTML tags.
+- Highlight the deadliest burns with Markdown bold *like this*. STRICT: DO NOT use raw HTML tags (no <b>, </i>, <br>).
 - End each punchline with devastating emojis: 💀, ⚰️, 🤡, 🥀, 🗑️, 😭.
 - DO NOT hold back. DO NOT be soft, polite, or apologetic. NO generic filler lines ("tu aisa hai lol"). Every single sentence must be a razor-sharp verbal slap.
 
