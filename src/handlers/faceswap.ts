@@ -11,7 +11,7 @@ import {
 } from "../services/faceswap-engine.js";
 import { replyEphemeral } from "../utils/ephemeral.js";
 
-async function resolvePhotoUrl(ctx: Context): Promise<string | null> {
+export async function resolvePhotoUrl(ctx: Context): Promise<string | null> {
   if (ctx.message?.reply_to_message?.photo) {
     const photoArray = ctx.message.reply_to_message.photo;
     const fileId = photoArray[photoArray.length - 1].file_id;

@@ -5,6 +5,7 @@ import { bot, currentContextStore } from "./bot.js";
 import { initDB } from "./db/index.js";
 import { BOT_TOKEN, OWNER_ID } from "./config.js";
 import { callAIRace, PROVIDERS } from "./services/ai-client.js";
+import { runProactiveChecks } from "./services/proactive.js";
 import adminHandler from "../api/admin.js";
 
 const PORT = Number(process.env.PORT) || 7860;
@@ -265,6 +266,10 @@ Personality:
       try {
         await fetch(`${KEEP_ALIVE_URL}/health`);
         console.log(`[KEEP-ALIVE] Ping sent at ${new Date().toLocaleTimeString()}`);
+        
+        // Run proactive AI checks every 10 minutes
+        runProactiveChecks(bot).catch(console.error);
+        
       } catch (err: any) {
         console.warn(`[KEEP-ALIVE] Ping failed:`, err.message);
       }

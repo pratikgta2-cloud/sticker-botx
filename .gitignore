@@ -5,13 +5,9 @@ dist/
 graphify-out/
 *.log
 paw-paw-bot-*.zip
-.env
-.env.local
-.env.production
 _admin-head.txt 
 _lc-tail.txt 
 _admin-full.txt 
 _admin-stats.txt 
 _tsc.txt 
 .vercel
-.env*
