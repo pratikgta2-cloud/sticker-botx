@@ -22,12 +22,10 @@ function escapeHtml(text: string): string {
 function formatRoastForTelegram(rawRoast: string): string {
   if (!rawRoast) return "";
 
-  let text = rawRoast;
-
   // 1. Remove reasoning / chain-of-thought blocks
-  text = text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  let text = rawRoast.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
 
-  // 2. Decode any encoded HTML entities so tags are uniform
+  // 2. Decode any pre-escaped entities
   text = text
     .replace(/&amp;lt;/gi, "<")
     .replace(/&amp;gt;/gi, ">")
@@ -37,64 +35,30 @@ function formatRoastForTelegram(rawRoast: string): string {
     .replace(/&quot;/gi, '"')
     .replace(/&amp;/gi, "&");
 
-  // 3. Convert Markdown bold/italic syntax to HTML tags
+  // 3. Normalize all existing HTML tags into Markdown so no raw <b>, </i>, etc. leak into text
+  text = text
+    .replace(/<\/?(?:b|strong)>/gi, "**")
+    .replace(/<\/?(?:i|em)>/gi, "_")
+    .replace(/<\/?(?:u|s|code|span|div|p)[^>]*>/gi, "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[a-zA-Z\/][^>]*>/g, ""); // Strip any other HTML-like tags
+
+  // 4. Escape special characters (&, <, >) for Telegram HTML safety
+  text = text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+
+  // 5. Convert clean Markdown bold (**text**) to Telegram HTML <b>text</b>
   text = text.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
-  text = text.replace(/__([^_]+)__/g, "<b>$1</b>");
-  text = text.replace(/(^|[^\w*])\*([^*\n]+)\*([^\w*]|$)/g, "$1<i>$2</i>$3");
+
+  // 6. Convert clean Markdown italic (_text_) to Telegram HTML <i>text</i>
   text = text.replace(/(^|[^\w_])_([^_\n]+)_([^\w_]|$)/g, "$1<i>$2</i>$3");
 
-  // 4. Normalize tag casing
-  text = text
-    .replace(/<\/?b>/gi, (m) => m.toLowerCase())
-    .replace(/<\/?i>/gi, (m) => m.toLowerCase())
-    .replace(/<\/?u>/gi, (m) => m.toLowerCase())
-    .replace(/<\/?s>/gi, (m) => m.toLowerCase())
-    .replace(/<\/?code>/gi, (m) => m.toLowerCase());
+  // 7. Clean up any single asterisks (*text*) to <b>text</b>
+  text = text.replace(/(^|[^\w*])\*([^*\n]+)\*([^\w*]|$)/g, "$1<b>$2</b>$3");
 
-  // 5. Balance line-by-line unclosed <b> and <i> tags
-  const lines = text.split("\n");
-  const fixedLines = lines.map((line) => {
-    let l = line.trim();
-    if (!l) return "";
-
-    const openB = (l.match(/<b>/g) || []).length;
-    const closeB = (l.match(/<\/b>/g) || []).length;
-    if (openB > closeB) {
-      l += "</b>".repeat(openB - closeB);
-    } else if (closeB > openB) {
-      l = "<b>".repeat(closeB - openB) + l;
-    }
-
-    const openI = (l.match(/<i>/g) || []).length;
-    const closeI = (l.match(/<\/i>/g) || []).length;
-    if (openI > closeI) {
-      l += "</i>".repeat(openI - closeI);
-    } else if (closeI > openI) {
-      l = "<i>".repeat(closeI - openI) + l;
-    }
-
-    return l;
-  });
-  text = fixedLines.join("\n");
-
-  // 6. Safe tokenization: split by allowed tags and escape special chars in text
-  const tagRegex = /(<\/?(?:b|i|code|u|s)>|<a\s+href="[^"]+">|<\/a>)/gi;
-  const parts = text.split(tagRegex);
-
-  let result = "";
-  for (const part of parts) {
-    if (!part) continue;
-    if (tagRegex.test(part)) {
-      result += part;
-    } else {
-      result += part
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
-    }
-  }
-
-  return filterProfanityAndToxicity(result.trim());
+  return filterProfanityAndToxicity(text.trim());
 }
 
 async function sendRoastReply(
@@ -123,7 +87,7 @@ async function sendRoastReply(
   // Safe Fallback: Strip ALL HTML tags completely so NO raw <b>, <i> codes ever leak
   const cleanRoast = rawRoast
     .replace(/<think>[\s\S]*?<\/think>/gi, "")
-    .replace(/<\/?(?:b|i|u|s|code|a)[^>]*>/gi, "")
+    .replace(/<[^>]+>/g, "")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
     .replace(/&amp;/gi, "&")
@@ -336,7 +300,7 @@ Seed: ${randomSeed}
 MISSION: Unleash an UNFILTERED, BRUTAL, GOD-TIER SAVAGE ROAST ("Banda ro de level bezzati"):
 1. Read their messages and history carefully. Pinpoint their exact clown behavior, fake attitude, desperate attention-seeking, dry replies, and recurring contradictions.
 2. Build 3 to 5 lethal, escalating punchlines with razor-sharp Hinglish street slang and brutal punchlines.
-3. Put a blank line between every punchline. Use <b>bold</b> or <i>italic</i> tags on the key insults.
+3. Put a blank line between every punchline. Highlight key insults with *bold* (STRICT: do NOT output raw HTML tags like <b> or <i>).
 4. Deliver a final knockout hit so savage that they contemplate quitting Telegram. Zero mercy, zero generic fillers!`;
 
       const roastSystemOverride = `${systemPrompt}
@@ -474,7 +438,7 @@ Seed: ${randomSeed}
 MISSION: Unleash an UNFILTERED, BRUTAL, GOD-TIER SAVAGE ROAST ("Banda ro de level bezzati"):
 1. Read their messages carefully. Pinpoint their exact clown behavior, fake attitude, desperate attention-seeking, dry replies, and recurring contradictions.
 2. Build 3 to 5 lethal, escalating punchlines with razor-sharp Hinglish street slang and brutal punchlines.
-3. Put a blank line between every punchline. Use <b>bold</b> or <i>italic</i> tags on the key insults.
+3. Put a blank line between every punchline. Highlight key insults with *bold* (STRICT: do NOT output raw HTML tags like <b> or <i>).
 4. Deliver a final knockout hit so savage that they contemplate quitting Telegram. Zero mercy, zero generic fillers!`;
 
       const roastSystemOverride = `${systemPrompt}
