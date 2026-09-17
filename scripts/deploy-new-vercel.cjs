@@ -1,7 +1,7 @@
 const fs = require("fs");
 const { execSync } = require("child_process");
 
-const TOKEN = "vcp_27nfSVdiUYqZ1QgGXyCEZiU2Li4VTg4h4BZoY8V768KBdU91xx0mQ8br";
+const TOKEN = "vcp_0rIaPr44W2x2yzaTeiuyMKoniGOQotjBeunnU5K5GojdJi94u91OQvNc";
 const PROJECT_NAME = "sticker-bot";
 
 async function run() {
