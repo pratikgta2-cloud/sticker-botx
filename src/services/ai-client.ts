@@ -202,6 +202,8 @@ async function callOpenAICompatible(
   return trimmed;
 }
 
+let apinexKeyRoundRobinIndex = 0;
+
 export async function callAI(
   provider: AIProvider,
   messages: ChatMessage[],
@@ -220,9 +222,17 @@ export async function callAI(
       ? APINEX_API_KEYS
       : [provider.key || APINEX_API_KEY].filter(Boolean);
 
-    for (let i = 0; i < apinexKeys.length; i++) {
+    if (apinexKeys.length === 0) {
+      throw new Error("No Apinex keys configured.");
+    }
+
+    const startIndex = apinexKeyRoundRobinIndex % apinexKeys.length;
+    apinexKeyRoundRobinIndex = (apinexKeyRoundRobinIndex + 1) % apinexKeys.length;
+
+    for (let attempt = 0; attempt < apinexKeys.length; attempt++) {
       if (signal?.aborted) throw new Error("AbortError");
-      const activeKey = apinexKeys[i];
+      const keyIdx = (startIndex + attempt) % apinexKeys.length;
+      const activeKey = apinexKeys[keyIdx];
       try {
         const res = await fetch(provider.url, {
           method: "POST",
@@ -251,14 +261,13 @@ export async function callAI(
           }
         } else {
           const errData = await res.json().catch(() => ({}));
-          console.warn(`[AI-CLIENT] Apinex key index ${i} returned status ${res.status}: ${errData?.error?.message || res.statusText}`);
-          if (res.status === 429) {
-            continue; // Try next key in pool
-          }
+          console.warn(`[AI-CLIENT] Apinex key index ${keyIdx} returned status ${res.status}: ${errData?.error?.message || res.statusText}`);
+          continue; // Try next key in round-robin pool
         }
       } catch (err: any) {
         if (signal?.aborted || err.name === "AbortError") throw err;
-        console.warn(`[AI-CLIENT] Apinex key index ${i} failed: ${err.message}`);
+        console.warn(`[AI-CLIENT] Apinex key index ${keyIdx} failed: ${err.message}`);
+        continue;
       }
     }
     throw new Error("All Apinex keys failed or rate-limited.");

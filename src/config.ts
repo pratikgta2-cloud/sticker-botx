@@ -71,13 +71,16 @@ export const TOKENFORGE_BASE_URL = (process.env.TOKENFORGE_BASE_URL || "https://
 export const TABITOKEN_API_KEY = (process.env.TABITOKEN_API_KEY || "").trim();
 export const TABITOKEN_BASE_URL = (process.env.TABITOKEN_BASE_URL || "https://tabitoken.com/v1").trim();
 
-export const APINEX_API_KEY = (process.env.APINEX_API_KEY || "sk-apx465cfbb9f54fec7514a6b9dd2631f686e6ad2783510d139").trim();
+export const APINEX_API_KEY = (process.env.APINEX_API_KEY || "sk-apxac21aeb6db0defee5c64616cd0cfa66028793ab70ffebfd").trim();
 export const APINEX_BASE_URL = (process.env.APINEX_BASE_URL || "https://api.apinex.bond/v1").trim();
 export const APINEX_API_KEYS = parseKeyList(process.env.APINEX_API_KEYS, [
   process.env.APINEX_API_KEY,
   process.env.APINEX_API_KEY_BACKUP,
   process.env.APINEX_API_KEY_BACKUP2,
   process.env.APINEX_API_KEY_BACKUP3,
+  "sk-apxac21aeb6db0defee5c64616cd0cfa66028793ab70ffebfd",
+  "sk-apxb0d6c4f72ddd280165d709fc36b5dc51aac3ee6d47b55aa",
+  "sk-apxc59b4627d09cdcbeefec65c2572cefb6292d65c3d399229",
   "sk-apx465cfbb9f54fec7514a6b9dd2631f686e6ad2783510d139",
 ]);
 

@@ -13,7 +13,7 @@ import {
 import { getChatHistory, getChatHistoryAsync, getRecentUsers, getLatestMessageIdForUser } from "../services/chat-history.js";
 import { getUserByUsername, getRecentChatMessages, getUserMessagesFromDb } from "../db/index.js";
 import { assembleContext } from "../services/context-builder.js";
-import { runMemoryExtraction } from "../services/memory-engine.js";
+import { runMemoryExtraction, getUserMemoriesForPrompt, getUserMemoriesByUsername } from "../services/memory-engine.js";
 import { getLangForContext } from "../utils/i18n.js";
 
 function formatMentions(text: string): string {
@@ -151,13 +151,30 @@ export async function rizzHandler(ctx: Context) {
       }
     }
 
-    // 3. Fetch user's past messages from database for deep personalization
+    // 3. Fetch user's past messages & memories from database for deep personalization
     let userPastMessages: string[] = [];
+    let targetMemories: string[] = [];
     if (chatId && targetUserId) {
       try {
-        userPastMessages = await getUserMessagesFromDb(chatId, targetUserId, 40);
+        const [pastMsgs, mems] = await Promise.all([
+          getUserMessagesFromDb(chatId, targetUserId, 40),
+          getUserMemoriesForPrompt(chatId, targetUserId, 5),
+        ]);
+        userPastMessages = pastMsgs || [];
+        targetMemories = mems || [];
         if (!targetMessage && userPastMessages.length > 0) {
           targetMessage = userPastMessages[userPastMessages.length - 1];
+        }
+      } catch (e) {}
+    } else if (chatId && rawText && rawText.startsWith("@")) {
+      try {
+        const memObj = await getUserMemoriesByUsername(chatId, rawText, 5);
+        if (memObj) {
+          targetMemories = memObj.memories || [];
+          if (!targetUserId && memObj.userId) {
+            targetUserId = memObj.userId;
+            userPastMessages = await getUserMessagesFromDb(chatId, targetUserId, 20);
+          }
         }
       } catch (e) {}
     }
@@ -171,7 +188,8 @@ export async function rizzHandler(ctx: Context) {
       history,
       chatId,
       botName,
-      userPastMessages
+      userPastMessages,
+      targetMemories
     );
 
     const formattedLine = formatMentions(line);
@@ -223,6 +241,7 @@ export async function shayariHandler(ctx: Context) {
 
     let targetName: string | undefined;
     let targetMessage: string | undefined;
+    let targetUserId: number | undefined;
 
     // 1. Tagged / Replied message extraction
     if (ctx.message?.reply_to_message) {
@@ -231,6 +250,7 @@ export async function shayariHandler(ctx: Context) {
 
       if (replyMsg.from) {
         const u = replyMsg.from;
+        targetUserId = u.id;
         const name = u.first_name ? `${u.first_name}${u.last_name ? ' ' + u.last_name : ''}` : (u.username || "Dost");
         targetName = u.id ? `${name} (ID: ${u.id})` : name;
       }
@@ -260,12 +280,40 @@ export async function shayariHandler(ctx: Context) {
         const lastMsg = history[history.length - 1];
         if (lastMsg) {
           const name = lastMsg.name;
+          targetUserId = lastMsg.userId;
           targetName = lastMsg.userId ? `${name} (ID: ${lastMsg.userId})` : name;
           if (!targetMessage) {
             targetMessage = lastMsg.text;
           }
         }
       }
+    }
+
+    // 3. Fetch target's memories and past messages for deep personalization
+    let userPastMessages: string[] = [];
+    let targetMemories: string[] = [];
+    if (chatId && targetUserId) {
+      try {
+        const [pastMsgs, mems] = await Promise.all([
+          getUserMessagesFromDb(chatId, targetUserId, 30),
+          getUserMemoriesForPrompt(chatId, targetUserId, 5),
+        ]);
+        userPastMessages = pastMsgs || [];
+        targetMemories = mems || [];
+        if (!targetMessage && userPastMessages.length > 0) {
+          targetMessage = userPastMessages[userPastMessages.length - 1];
+        }
+      } catch (e) {}
+    } else if (chatId && targetName && targetName.startsWith("@")) {
+      try {
+        const memObj = await getUserMemoriesByUsername(chatId, targetName, 5);
+        if (memObj) {
+          targetMemories = memObj.memories || [];
+          if (memObj.userId) {
+            userPastMessages = await getUserMessagesFromDb(chatId, memObj.userId, 20);
+          }
+        }
+      } catch (e) {}
     }
 
     const shayariType = rawText || "random";
@@ -276,7 +324,9 @@ export async function shayariHandler(ctx: Context) {
       targetName,
       targetMessage,
       chatId,
-      botName
+      botName,
+      targetMemories,
+      userPastMessages
     );
 
     const formattedShayari = formatMentions(shayari);

@@ -105,6 +105,22 @@ export const roastProviders = [
   PROVIDERS.groq("qwen/qwen3.8-27b"),
 ];
 
+export const rizzProviders = [
+  PROVIDERS.apinex("free/claude-sonnet-4.6"),
+  PROVIDERS.apinex("free/gemini-3.8-flash"),
+  PROVIDERS.gemini("gemini-2.5-flash"),
+  PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.mistral("open-mistral-nemo"),
+];
+
+export const shayariProviders = [
+  PROVIDERS.apinex("free/claude-sonnet-4.6"),
+  PROVIDERS.apinex("free/gemini-3.8-flash"),
+  PROVIDERS.gemini("gemini-2.5-flash"),
+  PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.mistral("open-mistral-nemo"),
+];
+
 export function getGptSystem(lang: Lang = "hi"): string {
   return GPT_SYSTEM + getAILanguageInstruction(lang);
 }
@@ -225,21 +241,26 @@ Read their messages carefully. Find real patterns — repeated words, habits, co
 // ═══════════════════════════════════════
 //  RIZZ — Shayari Generator 💋✨
 // ═══════════════════════════════════════
-export const RIZZ_SYSTEM = `You are a master Hinglish Shayari & Rizz poet.
-Generate a smooth, charming, 2 to 4 line shayari built specifically around the target message to impress them.
+export const RIZZ_SYSTEM = `You are a master Hinglish Shayari & Rizz poet (Urdu/Hindi Sher-o-Shayari specialist).
+Generate a smooth, charming, clever, 2 to 4 line rizz shayari built specifically around the target's message, memory traits, and personality to captivate them.
 
-CRITICAL RHYME RULES (NON-NEGOTIABLE):
-1. The last words of the rhyming lines MUST SOUND EXACTLY THE SAME (e.g., baat/raat, dil/mil, yaar/pyaar, paas/aas, aana/jaana).
-2. DO NOT use words that just look similar but don't rhyme. It must flow like a real song/sher.
-3. Keep the meter (rhythm) smooth and lines of similar length.
-4. Write in PURE HINGLISH ONLY (Hindi/Urdu words written in English alphabet). No Devanagari script.
-5. If writing 4 lines, use AABB or AABA rhyme scheme. If 2 lines, use AA.
+CRITICAL RHYME & METER RULES ("MAST RHYMING" - NON-NEGOTIABLE):
+1. FLAWLESS END-RHYME (Qafiya & Radif): The ending words MUST rhyme musically and perfectly:
+   - Strong rhyming pairs: (baat / raat), (deedar / pyaar), (paas / khaas), (nazar / khabar), (deewana / fasana), (shaan / jaan), (ada / fida), (qareeb / naseeb), (nigahein / panahein), (saath / haath).
+2. NEVER use fake, forced, or nonsense words. Every word must make natural, romantic, witty sense in Hinglish.
+3. RHYTHMIC METER: Keep line lengths balanced so it reads like a lyrical song or melody, not broken prose.
+4. PURE HINGLISH ONLY: Standard Hindi/Urdu written in English alphabet. No Devanagari script.
+5. If writing 4 lines, use AABB or AABA scheme. If 2 lines, use AA scheme.
+6. INCORPORATE TARGET DETAILS: Blend what they said and their known memory traits into the lines seamlessly.
 
-Example of perfect rhyme:
-<i>Teri baaton mein alag hi nasha hai,
-Dil ko chura lene ka tera hi bas ek bahana hai.</i>
+Examples of perfect rhyming rizz:
+<i>Teri ek muskaan pe hum dil haar baithe,
+Bina kuch kahe hi tumse bepanah pyaar kar baithe.</i>
 
-Output ONLY the final shayari (2-4 lines) wrapped in <i>...</i> HTML tags, nothing else. No explanation, no intro.`;
+<i>Teri har baat me alag hi meethas hai,
+Tu door sahi par dil ke sabse paas hai.</i>
+
+Output ONLY the final shayari (2 to 4 lines) wrapped in <i>...</i> HTML tags, nothing else. No explanation, no intro.`;
 
 function cleanLineForRhyme(line: string): string {
   return line
@@ -308,7 +329,8 @@ export async function generateRizz(
   chatHistory: ChatMessage[] = [],
   chatId: number = 0,
   botName?: string,
-  userPastMessages: string[] = []
+  userPastMessages: string[] = [],
+  targetMemories: string[] = []
 ): Promise<string> {
   const randomSeed = Math.floor(Math.random() * 1000000);
 
@@ -318,16 +340,24 @@ export async function generateRizz(
 
   const inputMessage = targetMessage || topic || "";
 
+  const memoryContext = targetMemories && targetMemories.length > 0
+    ? `\nTarget's saved facts/personality traits from memory:\n- ${targetMemories.join("\n- ")}`
+    : "";
+
+  const pastContext = userPastMessages && userPastMessages.length > 0
+    ? `\nTarget's recent chat messages:\n- ${userPastMessages.slice(-5).map(m => `"${m}"`).join("\n- ")}`
+    : "";
+
   let prompt: string;
 
   if (!inputMessage && !cleanName) {
-    prompt = `Write a smooth, charming shayari. No specific topic given — write something universally flirty and impressive.\nSeed: ${randomSeed}`;
+    prompt = `Write a smooth, charming shayari with flawless end-rhyme (AABB or AA). No specific topic given — write something universally flirty and impressive.\nSeed: ${randomSeed}`;
   } else if (cleanName && inputMessage) {
-    prompt = `Target person: ${cleanName}\nTheir message: "${inputMessage}"\n\nWrite a shayari specifically about what they said, addressing ${cleanName} by name.\nSeed: ${randomSeed}`;
+    prompt = `Target person: ${cleanName}\nTheir message: "${inputMessage}"${memoryContext}${pastContext}\n\nWrite a smooth, beautifully rhymed rizz shayari addressing ${cleanName}. Deeply incorporate what they specifically said ("${inputMessage}") and their traits/memory. Ensure the ending words rhyme perfectly.\nSeed: ${randomSeed}`;
   } else if (cleanName) {
-    prompt = `Target person: ${cleanName}\n\nWrite a shayari addressing ${cleanName} by name.\nSeed: ${randomSeed}`;
+    prompt = `Target person: ${cleanName}${memoryContext}${pastContext}\n\nWrite a smooth, beautifully rhymed rizz shayari addressing ${cleanName} by name, utilizing their known traits/memory. Flawless rhyming is required.\nSeed: ${randomSeed}`;
   } else {
-    prompt = `Message/topic: "${inputMessage}"\n\nWrite a shayari specifically built around this message/topic.\nSeed: ${randomSeed}`;
+    prompt = `Message/topic: "${inputMessage}"${memoryContext}\n\nWrite a smooth, beautifully rhymed rizz shayari specifically built around this message/topic. Flawless rhyming is required.\nSeed: ${randomSeed}`;
   }
 
   const messages = [
@@ -336,21 +366,23 @@ export async function generateRizz(
   ];
 
   let rawResult: string;
-  try {
+  if (chatId) {
+    rawResult = await generateAntiRepeatResponse(
+      chatId,
+      "Rizz",
+      messages,
+      { temperature: 0.85, maxTokens: 250 },
+      rizzProviders,
+      { prioritizeFirst: true }
+    );
+  } else {
     rawResult = await callAIPrioritized(
-      qualityPrimaryProvider,
-      qualityFallbackProviders,
+      rizzProviders[0],
+      rizzProviders.slice(1),
       messages,
       { temperature: 0.85, maxTokens: 250 },
       "Rizz",
       15000
-    );
-  } catch {
-    rawResult = await callAIWithFallback(
-      qualityProviders,
-      messages,
-      { temperature: 0.85, maxTokens: 250 },
-      "Rizz"
     );
   }
 
@@ -365,13 +397,13 @@ export async function generateRizz(
   const rhymed = isShayariRhymed(lines);
 
   if (!rhymed && lines.length >= 2) {
-    console.log("[Rizz] Rhyme validation failed, engaging polisher...");
+    console.log("[Rizz] Rhyme validation failed, engaging polisher with Apinex priority...");
     try {
-      const polishPrompt = `The following shayari does not rhyme properly:\n${cleanResult}\n\nRewrite it into 2-4 lines that HAVE PERFECT RHYMING (e.g. baat/raat). The last words of rhyming lines MUST sound the same.\nKeep it in pure Hinglish.\n${cleanName ? `Address ${cleanName} naturally.` : ""}\n${inputMessage ? `Stay on topic: "${inputMessage}".` : ""}\nOutput ONLY the lines inside <i>...</i> tags.`;
+      const polishPrompt = `The following shayari does not rhyme properly:\n${cleanResult}\n\nRewrite it into 2-4 lines that HAVE PERFECT RHYMING (e.g. baat/raat, deedar/pyaar). The last words of rhyming lines MUST sound the same.\nKeep it in pure Hinglish.\n${cleanName ? `Address ${cleanName} naturally.` : ""}\n${inputMessage ? `Stay on topic: "${inputMessage}".` : ""}\nOutput ONLY the lines inside <i>...</i> tags.`;
 
       const polished = await callAIPrioritized(
-        qualityPrimaryProvider,
-        qualityFallbackProviders,
+        rizzProviders[0],
+        rizzProviders.slice(1),
         [
           { role: "system", content: RIZZ_SYSTEM },
           { role: "user", content: polishPrompt },
@@ -409,15 +441,14 @@ export async function generateRizz(
 const SHAYARI_SYSTEM = `You are a master Hinglish Shayari poet (Ghazal & Sher specialist).
 Generate 1 beautiful, 4-line Hinglish Shayari (2 rhyming couplets) for an Indian Telegram chat.
 
-CRITICAL QUALITY & RHYME RULES:
-1. NATURAL & MEANINGFUL WORDS (MUST MAKE COMPLETE SENSE):
-   - Every single word MUST be standard, meaningful Hinglish.
-   - NEVER invent fake, broken, or nonsense words just to force a rhyme!
-   - The shayari must carry genuine emotion, humor, or witty observation that makes sense when read.
-2. ELEGANT END RHYME & METER ("mst rhyming sher"):
+CRITICAL QUALITY & RHYME RULES ("MAST RHYMING SHER"):
+1. FLAWLESS END RHYME & METER (NON-NEGOTIABLE):
    - End words MUST rhyme naturally in Hinglish meter (AABB or AABA rhyme scheme).
-   - Natural rhyming pairs (e.g. baat/raat, dil/mil, yaar/pyaar, paas/aas, zabaan/shaan, gaye/aaye, hai/sahe).
-   - Metre must flow smoothly and read like a musical sher.
+   - The rhyming words MUST sound identical at the end (e.g. baat/raat, deedar/pyaar, paas/khaas, nazar/khabar, deewana/parwana, shaan/jaan, ada/fida, dil/mil, qareeb/naseeb, nigahein/panahein, saath/haath).
+   - NEVER invent fake, broken, or nonsense words just to force a rhyme!
+   - Meter must flow smoothly and read musically like a real sher.
+2. DEEP PERSONALIZATION & SENSE:
+   - Must be meaningful, emotional, or witty, deeply connected to what the user said and their personality/memory.
 3. NO BOT MENTIONS:
    - NEVER mention the bot's name, bot username, or "bot".
    - Address ONLY the target user or what they said.
@@ -429,7 +460,7 @@ EXAMPLES OF MEANINGFUL & RHYMING SHAYARI:
 Example 1:
 ♥ ─────────────────── ♥
 Teri har baat me alag hi meethas hai,
-Tu door sahi par dil ke paas hai.
+Tu door sahi par dil ke sabse paas hai.
 Tujhe dekhe bina din nahi guzarta,
 Tu hi meri pehli aur aakhri aas hai.
 ♥ ─────────────────── ♥
@@ -444,10 +475,10 @@ Pura mood hi tum akele bana gaye.
 
 STRICT OUTPUT FORMAT — follow this EXACTLY:
 ♥ ─────────────────── ♥
-[line 1 - natural & rhyming]
-[line 2 - natural & rhyming]
-[line 3 - smooth setup]
-[line 4 - punchline rhyming with line 1/2]
+[line 1 - natural & smooth setup]
+[line 2 - punchline rhyming with line 1]
+[line 3 - beautiful continuation]
+[line 4 - punchline rhyming with line 1/2 or line 3]
 ♥ ─────────────────── ♥
 
 Output ONLY the formatted shayari box above, nothing else.`;
@@ -490,7 +521,9 @@ export async function generateShayari(
   targetName?: string,
   currentMessage?: string,
   chatId: number = 0,
-  botName?: string
+  botName?: string,
+  targetMemories: string[] = [],
+  userPastMessages: string[] = []
 ): Promise<string> {
   const genre = type === "random"
     ? SHAYARI_GENRES[Math.floor(Math.random() * SHAYARI_GENRES.length)]
@@ -506,33 +539,41 @@ export async function generateShayari(
     }).join("\n")}`
     : "";
 
+  const memoryContext = targetMemories && targetMemories.length > 0
+    ? `\nTarget's saved facts/personality traits from memory:\n- ${targetMemories.join("\n- ")}`
+    : "";
+
+  const pastContext = userPastMessages && userPastMessages.length > 0
+    ? `\nTarget's recent messages from chat:\n- ${userPastMessages.slice(-5).map(m => `"${m}"`).join("\n- ")}`
+    : "";
+
   let prompt: string;
   if (targetName && currentMessage) {
-    prompt = `Write a meaningful, beautifully rhyming ${genre} Hinglish shayari for ${targetName} who said: "${currentMessage}".
+    prompt = `Write a meaningful, beautifully rhyming ${genre} Hinglish shayari for ${targetName} who said: "${currentMessage}".${memoryContext}${pastContext}
 ${contextStr}
 
 RULES:
 - Must be natural, smooth, and make complete sense.
-- Use what ${targetName} said ("${currentMessage}") as inspiration.
-- Flawless end-rhyme scheme (AABB or AABA).
+- Use what ${targetName} said ("${currentMessage}") and their memory traits as primary inspiration.
+- Flawless end-rhyme scheme (AABB or AABA) with musical meter.
 - NO bot mentions.
 - Seed: ${randomSeed}`;
   } else if (targetName) {
-    prompt = `Write a meaningful, beautifully rhyming ${genre} Hinglish shayari dedicated to ${targetName}.
+    prompt = `Write a meaningful, beautifully rhyming ${genre} Hinglish shayari dedicated to ${targetName}.${memoryContext}${pastContext}
 ${contextStr}
 
 RULES:
 - Must be natural, smooth, and make complete sense.
-- Flawless end-rhyme scheme (AABB or AABA).
+- Flawless end-rhyme scheme (AABB or AABA) with musical meter.
 - NO bot mentions.
 - Seed: ${randomSeed}`;
   } else {
-    prompt = `Write a meaningful, beautifully rhyming ${genre} Hinglish shayari based on recent chat context.
+    prompt = `Write a meaningful, beautifully rhyming ${genre} Hinglish shayari based on recent chat context.${memoryContext}${pastContext}
 ${contextStr}
 
 RULES:
 - Must be natural, smooth, and make complete sense.
-- Flawless end-rhyme scheme (AABB or AABA).
+- Flawless end-rhyme scheme (AABB or AABA) with musical meter.
 - NO bot mentions.
 - Seed: ${randomSeed}`;
   }
@@ -548,11 +589,19 @@ RULES:
       chatId,
       "Shayari",
       messages,
-      { temperature: 0.72, maxTokens: 180 },
-      gptProviders
+      { temperature: 0.72, maxTokens: 250 },
+      shayariProviders,
+      { prioritizeFirst: true }
     );
   } else {
-    rawResult = await callAIRace(gptProviders, messages, { temperature: 0.72, maxTokens: 180 }, "Shayari");
+    rawResult = await callAIPrioritized(
+      shayariProviders[0],
+      shayariProviders.slice(1),
+      messages,
+      { temperature: 0.72, maxTokens: 250 },
+      "Shayari",
+      15000
+    );
   }
 
   // Safety fallback: Strip any accidental bot name references if generated
