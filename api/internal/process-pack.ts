@@ -1,127 +1,200 @@
 import { VercelRequest, VercelResponse } from "@vercel/node";
 import { waitUntil } from "@vercel/functions";
 import { bot } from "../../src/bot.js";
-import { popStickersFromJob } from "../../src/db/index.js";
-import { convertToStickerBuffer, updateStatusMessage } from "../../src/handlers/emoji-kang.js";
+import { BOT_TOKEN } from "../../src/config.js";
+import { getPackJob, popStickersFromJob } from "../../src/db/index.js";
+import { convertToStickerBuffer } from "../../src/handlers/emoji-kang.js";
 import { uploadStickerWithRetry } from "../../src/services/pack-queue.js";
 import { InputFile } from "grammy";
-import fetch from "node-fetch";
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function safeEditStatus(chatId: number, messageId: number, text: string, replyToId?: number) {
+  try {
+    await bot.api.editMessageText(chatId, messageId, text, { parse_mode: "Markdown" });
+  } catch {
+    try {
+      await bot.api.editMessageText(chatId, messageId, text);
+    } catch {
+      try {
+        await bot.api.sendMessage(chatId, text, { parse_mode: "Markdown", reply_to_message_id: replyToId });
+      } catch {}
+    }
+  }
+}
+
+async function addStickerToSetWithRetry(
+  userId: number,
+  packName: string,
+  sticker: { sticker: string; emoji_list: string[]; format: "static" | "animated" | "video" },
+  maxRetries = 3
+): Promise<boolean> {
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      await bot.api.addStickerToSet(userId, packName, sticker);
+      return true;
+    } catch (err: any) {
+      const msg = (err.message || "").toLowerCase();
+      const desc = (err.description || "").toLowerCase();
+      const isFlood = msg.includes("too many") || desc.includes("too many") || msg.includes("flood") || desc.includes("flood");
+      const retryAfter = err.parameters?.retry_after || (attempt * 2);
+
+      if (isFlood && attempt < maxRetries) {
+        console.warn(`[AddStickerRetry] FloodWait hit. Waiting ${retryAfter + 1}s before retry ${attempt}/${maxRetries}...`);
+        await sleep((retryAfter + 1) * 1000);
+        continue;
+      }
+      if (attempt === maxRetries) {
+        console.error(`[AddStickerRetry] Failed to add sticker to set:`, err?.message || err);
+        return false;
+      }
+      await sleep(1000);
+    }
+  }
+  return false;
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") return res.status(405).send("Method Not Allowed");
-  const { jobId } = req.body;
+  const { jobId } = req.body || {};
   if (!jobId) return res.status(400).send("Missing jobId");
 
-  try {
-    const jobResult = await popStickersFromJob(jobId, 0); // peek first to check format
-    if (!jobResult || !jobResult.job) return res.status(200).send("Job completed or not found");
+  const jobIdStr = String(jobId);
 
-    const format = jobResult.job.format as "static" | "animated" | "video";
-    const limit = format === "static" ? 30 : 15;
-    
-    // Now pop the actual chunk
-    const popResult = await popStickersFromJob(jobId, limit);
+  try {
+    const initialJob = await getPackJob(jobIdStr);
+    if (!initialJob) {
+      console.log(`[PackJob] Job ${jobIdStr} not found or already completed.`);
+      return res.status(200).send("Job completed or not found");
+    }
+
+    const format = (initialJob.format || "static") as "static" | "animated" | "video";
+    const limit = format === "static" ? 20 : format === "animated" ? 15 : 5;
+
+    // Pop the next chunk from DB
+    const popResult = await popStickersFromJob(jobIdStr, limit);
     if (!popResult || !popResult.chunk || popResult.chunk.length === 0) {
+      console.log(`[PackJob] Job ${jobIdStr} has no more chunks to process.`);
       return res.status(200).send("Job fully completed");
     }
 
-    const { job, chunk } = popResult;
-    const CHUNK_SIZE = format === "static" ? 4 : 2;
+    const { job, chunk, remainingCount, newProcessed } = popResult;
+    console.log(`[PackJob] Processing chunk of ${chunk.length} stickers for job ${jobIdStr} (${remainingCount} remaining after)...`);
 
-    const processedStickers: any[] = [];
-    let chunkCompletedCount = 0;
+    const ext = format === "animated" ? "tgs" : format === "video" ? "webm" : "webp";
+    const processedStickers: { sticker: string; emoji_list: string[]; format: "static" | "animated" | "video" }[] = [];
 
-    for (let i = 0; i < chunk.length; i += CHUNK_SIZE) {
-      const slice = chunk.slice(i, i + CHUNK_SIZE);
+    // Process chunk in parallel batches
+    const BATCH_SIZE = format === "static" ? 4 : 2;
+    for (let i = 0; i < chunk.length; i += BATCH_SIZE) {
+      const slice = chunk.slice(i, i + BATCH_SIZE);
       const results = await Promise.all(
         slice.map(async (s: any, idx: number) => {
           try {
-            const fileId = s.custom_emoji_id;
-            const fileUrl = await bot.api.getFile(fileId).then((f) => `https://api.telegram.org/file/bot${bot.token}/${f.file_path}`);
-            const buf = await fetch(fileUrl).then((r) => r.buffer());
+            let fileId = s.file_id;
+            if (!fileId && s.custom_emoji_id) {
+              const customStickers = await bot.api.getCustomEmojiStickers([s.custom_emoji_id]);
+              fileId = customStickers[0]?.file_id;
+            }
+
+            if (!fileId) {
+              console.warn(`[PackJob] No file_id found for sticker:`, s);
+              return null;
+            }
+
+            const file = await bot.api.getFile(fileId);
+            const fileUrl = `https://api.telegram.org/file/bot${BOT_TOKEN}/${file.file_path}`;
+            const fetchRes = await fetch(fileUrl);
+            if (!fetchRes.ok) throw new Error(`Download HTTP error: ${fetchRes.status}`);
+            const buf = Buffer.from(await fetchRes.arrayBuffer());
+
             const stickerBuf = await convertToStickerBuffer(buf, format);
-            
-            const emojis = s.emoji ? [s.emoji] : ["✨"];
+            const filename = `e_${i + idx}.${ext}`;
+
             const uploadedFileId = await uploadStickerWithRetry(
-              { api: bot.api } as any, // Mock ctx for uploadStickerWithRetry
+              { api: bot.api } as any,
               Number(job.user_id),
               format,
-              new InputFile(stickerBuf)
+              new InputFile(stickerBuf, filename)
             );
+
+            const emojiList = s.emoji ? [s.emoji] : ["✨"];
             return {
               sticker: uploadedFileId,
-              emoji_list: emojis,
+              emoji_list: emojiList,
               format
             };
           } catch (e: any) {
-            console.error(`[PackJob] Error processing sticker ${s.custom_emoji_id}:`, e?.message);
+            console.error(`[PackJob] Error processing sticker in job ${jobIdStr}:`, e?.message || e);
             return null;
           }
         })
       );
-      
-      const validResults = results.filter(Boolean);
-      processedStickers.push(...validResults);
-      chunkCompletedCount += validResults.length;
+
+      for (const r of results) {
+        if (r) processedStickers.push(r);
+      }
     }
 
+    // Add each uploaded sticker to the set on Telegram
     if (processedStickers.length > 0) {
-      // Add the processed stickers to the newly created pack
-      for (const st of processedStickers) {
-        try {
-          await bot.api.addStickerToSet(Number(job.user_id), job.new_pack_name, {
-            sticker: st.sticker,
-            emoji_list: st.emoji_list,
-            format: job.format as "static" | "animated" | "video"
-          });
-        } catch (addErr: any) {
-          console.error(`[PackJob] Error adding sticker to set:`, addErr?.message);
+      for (let i = 0; i < processedStickers.length; i++) {
+        const st = processedStickers[i];
+        await addStickerToSetWithRetry(Number(job.user_id), job.new_pack_name, st);
+        if (i < processedStickers.length - 1) {
+          await sleep(300);
         }
       }
     }
 
-    // Check if there are more stickers remaining
-    const peekNext = await popStickersFromJob(jobId, 0); // peek again
-    const remainingCount = peekNext?.job ? (peekNext.job.stickers_json as any[]).length : 0;
-    const newProcessedTotal = (job.processed_count || 0) + chunk.length;
-    const totalCount = job.total_count || 0;
+    const totalCount = Number(job.total_count) || (newProcessed + remainingCount);
 
     if (remainingCount > 0) {
-      // Update progress
-      await updateStatusMessage(
-        { api: bot.api } as any,
+      // Update intermediate progress
+      await safeEditStatus(
+        Number(job.chat_id),
         Number(job.status_msg_id),
-        `⏳ Processing ${newProcessedTotal} / ${totalCount} emojis from "${job.original_pack_name}"...`,
+        `⏳ **Cloning Emojis...** (${newProcessed}/${totalCount})\n\n📦 **Pack:** ${job.new_pack_title}\n_Processing remaining ${remainingCount} emojis in the background..._`,
         Number(job.reply_to_id)
       );
 
       // Trigger the next chunk asynchronously
-      const host = req.headers.host;
-      const protocol = host?.includes("localhost") ? "http" : "https";
+      const host = req.headers.host || process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || "sticker-bot-coral.vercel.app";
+      const protocol = host.includes("localhost") ? "http" : "https";
       const selfUrl = `${protocol}://${host}/api/internal/process-pack`;
-      
-      waitUntil(
-        fetch(selfUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ jobId }),
-        }).catch(err => console.error("[PackJob] Failed to trigger next chunk:", err))
-      );
+
+      console.log(`[PackJob] Triggering next chunk for job ${jobIdStr} at ${selfUrl} (${remainingCount} remaining)...`);
+
+      const nextPromise = fetch(selfUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId: jobIdStr }),
+      }).then(r => console.log(`[PackJob] Next chunk triggered response status: ${r.status}`))
+        .catch(err => console.error("[PackJob] Failed to trigger next chunk:", err));
+
+      waitUntil(nextPromise);
+      await Promise.race([nextPromise, sleep(1500)]);
     } else {
-      // Job fully done!
-      const botUser = await bot.api.getMe();
+      // Job 100% finished!
       const packUrl = `https://t.me/addstickers/${job.new_pack_name}`;
-      await updateStatusMessage(
-        { api: bot.api } as any,
+      await safeEditStatus(
+        Number(job.chat_id),
         Number(job.status_msg_id),
-        `✅ Successfully cloned **${newProcessedTotal}** emojis!\n\n📦 **Pack:** [${job.new_pack_title}](${packUrl})\n\n🔗 Share Link: \`https://t.me/addstickers/${job.new_pack_name}\``,
+        `🎉 **Emoji Pack Cloned Successfully!**\n\n` +
+        `📦 **Pack:** [${job.new_pack_title}](${packUrl})\n` +
+        `✨ **Total Stickers:** ${newProcessed} emojis\n` +
+        `👑 **Created by:** @${job.bot_username} (by @cyraxzod)\n\n` +
+        `📥 [Tap Here to Add Sticker Pack](${packUrl})`,
         Number(job.reply_to_id)
       );
+      console.log(`[PackJob] Job ${jobIdStr} 100% complete! Total: ${newProcessed} stickers.`);
     }
 
     return res.status(200).send("Chunk processed");
   } catch (err: any) {
-    console.error("[PackJob] process-pack error:", err?.message);
+    console.error("[PackJob] process-pack error:", err?.message || err);
     return res.status(500).send("Error processing chunk");
   }
 }
