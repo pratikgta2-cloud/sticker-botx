@@ -173,8 +173,7 @@ export async function emojiKangHandler(ctx: Context) {
   // Create a new pack job for /emojikang
   // For now, we'll keep /emojikang synchronous since it's just from one message 
   // (max 15 emojis, totally safe).
-  // Vercel 60s Timeout Guard: Limit to 15 emojis per request
-  const emojiIds = allEmojiIds.slice(0, 15);
+  const emojiIds = allEmojiIds;
 
   const userId = ctx.from?.id;
   if (!userId) return;
@@ -201,7 +200,7 @@ export async function emojiKangHandler(ctx: Context) {
         await updateStatusMessage(
           ctx,
           statusMsg.message_id,
-          `⏳ Fetching ${emojiIds.length} premium emoji(s)... ${allEmojiIds.length > 15 ? "(Limiting to 15 to prevent timeout)" : ""}`,
+          `⏳ Fetching ${emojiIds.length} premium emoji(s)...`,
           replyToId
         );
 
@@ -217,74 +216,128 @@ export async function emojiKangHandler(ctx: Context) {
         const suffix = `_by_${botUsername}`;
         const maxPrefixLen = PACK_NAME_MAX - suffix.length;
 
-        let added = 0;
-        let lastPackUrl = "";
+        // Determine format from the first sticker
+        const firstSticker = stickers[0];
+        const format = getStickerFormat(firstSticker);
+        const prefixTag = format === "video" ? `ek_v_${userId}` : format === "animated" ? `ek_a_${userId}` : `ek_${userId}`;
+        const prefix = prefixTag.slice(0, maxPrefixLen);
+        const packName = `${prefix}${suffix}`;
+        const formatLabel = format === "video" ? " Video" : format === "animated" ? " Animated" : "";
+        const rawTitle = `${ctx.from?.first_name || "User"}${formatLabel} Emojis`;
+        const title = formatPackTitle(rawTitle, botUsername);
+        const packUrl = `https://t.me/addstickers/${packName}`;
 
-        for (let i = 0; i < stickers.length; i++) {
-          const s = stickers[i];
-          try {
-            const format = getStickerFormat(s);
-            const emoji = s.emoji || "✨";
+        let packExists = false;
+        try {
+          await ctx.api.getStickerSet(packName);
+          packExists = true;
+        } catch {}
 
-            const prefixTag = format === "video" ? `ek_v_${userId}` : format === "animated" ? `ek_a_${userId}` : `ek_${userId}`;
-            const prefix = prefixTag.slice(0, maxPrefixLen);
-            const packName = `${prefix}${suffix}`;
-            const formatLabel = format === "video" ? " Video" : format === "animated" ? " Animated" : "";
-            const rawTitle = `${ctx.from?.first_name || "User"}${formatLabel} Emojis`;
-            const title = formatPackTitle(rawTitle, botUsername);
-            lastPackUrl = `https://t.me/addstickers/${packName}`;
+        // Add 1st sticker
+        const fileBuf = await downloadFileById(ctx, firstSticker.file_id);
+        const converted = await convertToStickerBuffer(fileBuf, format);
+        const filename = getFilename(format, 0);
+        const uploadedFileId = await uploadStickerWithRetry(ctx, userId, format, new InputFile(converted, filename));
+        const inputSticker = {
+          sticker: uploadedFileId,
+          emoji_list: [firstSticker.emoji || "✨"],
+          format
+        };
 
-            let packExists = false;
-            try {
-              await ctx.api.getStickerSet(packName);
-              packExists = true;
-            } catch {}
+        if (!packExists) {
+          await ctx.api.createNewStickerSet(userId, packName, title, [inputSticker]);
+        } else {
+          await ctx.api.addStickerToSet(userId, packName, inputSticker);
+        }
 
-            const fileBuf = await downloadFileById(ctx, s.file_id);
-            const converted = await convertToStickerBuffer(fileBuf, format);
-            const filename = getFilename(format, i);
-
-            const uploadedFileId = await uploadStickerWithRetry(ctx, userId, format, new InputFile(converted, filename));
-
-            const inputSticker = {
-              sticker: uploadedFileId,
-              emoji_list: [emoji],
-              format: format
-            };
-
-            if (!packExists && added === 0) {
-              await ctx.api.createNewStickerSet(userId, packName, title, [inputSticker]);
-            } else {
-              await ctx.api.addStickerToSet(userId, packName, inputSticker);
+        const remainingStickers = stickers.slice(1);
+        if (remainingStickers.length > 0) {
+          // If small number (<= 6 remaining), process synchronously
+          if (remainingStickers.length <= 6) {
+            let added = 1;
+            for (let i = 0; i < remainingStickers.length; i++) {
+              const s = remainingStickers[i];
+              try {
+                const sBuf = await downloadFileById(ctx, s.file_id);
+                const sConv = await convertToStickerBuffer(sBuf, format);
+                const sName = getFilename(format, i + 1);
+                const sUpload = await uploadStickerWithRetry(ctx, userId, format, new InputFile(sConv, sName));
+                await ctx.api.addStickerToSet(userId, packName, {
+                  sticker: sUpload,
+                  emoji_list: [s.emoji || "✨"],
+                  format
+                });
+                added++;
+                await updateStatusMessage(
+                  ctx,
+                  statusMsg.message_id,
+                  `⏳ Added ${added}/${stickers.length} emoji(s)...`,
+                  replyToId
+                );
+              } catch (e) {
+                console.error(`[EmojiKang] Error adding sticker ${i}:`, e);
+              }
+              await sleep(300);
             }
-            added++;
 
-            if ((i + 1) % 2 === 0 || i === stickers.length - 1) {
-              await updateStatusMessage(
-                ctx,
-                statusMsg.message_id,
-                `⏳ Added ${added}/${stickers.length} emoji(s)...`,
-                replyToId
-              );
-            }
-          } catch (err) {
-            console.error(`[EmojiKang] Failed emoji ${i}:`, err);
+            await updateStatusMessage(
+              ctx,
+              statusMsg.message_id,
+              `✅ **${added} Premium Emoji(s) Kanged!**\n\n` +
+              `👑 **Pack by:** @${botUsername} (by @cyraxzod)\n` +
+              `📥 [Add Sticker Pack](${packUrl})`,
+              replyToId
+            );
+          } else {
+            // More than 6 remaining, offload to background queue!
+            const chatId = ctx.chat?.id || userId;
+            const jobId = await insertPackJob({
+              chatId,
+              userId,
+              statusMsgId: statusMsg.message_id,
+              replyToId: replyToId || 0,
+              botUsername,
+              originalPackName: `${ctx.from?.first_name || "User"}'s Emojis`,
+              newPackName: packName,
+              newPackTitle: title,
+              format,
+              stickers: remainingStickers,
+              totalCount: stickers.length
+            });
+
+            await updateStatusMessage(
+              ctx,
+              statusMsg.message_id,
+              `⏳ Pack created with 1st emoji! Cloning remaining ${remainingStickers.length} emojis in the background...`,
+              replyToId
+            );
+
+            const host = (globalThis as any).__CURRENT_HOST || process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || "sticker-bot-coral.vercel.app";
+            const protocol = host.includes("localhost") ? "http" : "https";
+            const selfUrl = `${protocol}://${host}/api/internal/process-pack`;
+
+            console.log(`[EmojiKang] Triggering process-pack for job ${jobId} at ${selfUrl}...`);
+
+            const triggerPromise = fetch(selfUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ jobId }),
+            }).then(r => console.log(`[EmojiKang] Trigger response status: ${r.status}`))
+              .catch(err => console.error("[EmojiKang] Failed to trigger process-pack:", err));
+
+            waitUntil(triggerPromise);
+            await Promise.race([triggerPromise, sleep(1500)]);
           }
-          if (i < stickers.length - 1) await sleep(300);
+        } else {
+          await updateStatusMessage(
+            ctx,
+            statusMsg.message_id,
+            `✅ **1 Premium Emoji Kanged!**\n\n` +
+            `👑 **Pack by:** @${botUsername} (by @cyraxzod)\n` +
+            `📥 [Add Sticker Pack](${packUrl})`,
+            replyToId
+          );
         }
-
-        if (added === 0) {
-          throw new Error("No emojis could be added to the pack");
-        }
-
-        await updateStatusMessage(
-          ctx,
-          statusMsg.message_id,
-          `✅ **${added} Premium Emoji(s) Kanged!**\n\n` +
-          `👑 **Pack by:** @${botUsername} (by @cyraxzod)\n` +
-          `📥 [Add Sticker Pack](${lastPackUrl})`,
-          replyToId
-        );
       } catch (err: any) {
         console.error("[EmojiKang] Error:", err);
         await updateStatusMessage(
@@ -446,28 +499,37 @@ export async function emojiPackHandler(ctx: Context) {
             newPackName,
             newPackTitle: title,
             format,
-            stickers: remainingStickers
+            stickers: remainingStickers,
+            totalCount: stickersToProcess.length
           });
+
+          if (!jobId) {
+            throw new Error("Failed to register background pack job");
+          }
 
           await updateStatusMessage(
             ctx,
             statusMsg.message_id,
-            `⏳ Pack created! Processing remaining ${remainingStickers.length} emojis in the background...`,
+            `⏳ Pack created with 1st emoji! Cloning remaining ${remainingStickers.length} emojis in the background...`,
             replyToId
           );
 
           // Trigger background Vercel function
-          const protocol = process.env.VERCEL_URL?.includes("localhost") ? "http" : "https";
-          const webhookHost = process.env.VERCEL_URL || "localhost:3000";
-          const selfUrl = `${protocol}://${webhookHost}/api/internal/process-pack`;
+          const host = (globalThis as any).__CURRENT_HOST || process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || "sticker-bot-coral.vercel.app";
+          const protocol = host.includes("localhost") ? "http" : "https";
+          const selfUrl = `${protocol}://${host}/api/internal/process-pack`;
           
-          waitUntil(
-            fetch(selfUrl, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ jobId }),
-            }).catch(err => console.error("[EmojiPack] Failed to trigger process-pack:", err))
-          );
+          console.log(`[EmojiPack] Triggering process-pack for job ${jobId} at ${selfUrl}...`);
+
+          const triggerPromise = fetch(selfUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ jobId }),
+          }).then(r => console.log(`[EmojiPack] Trigger response status: ${r.status}`))
+            .catch(err => console.error("[EmojiPack] Failed to trigger process-pack:", err));
+
+          waitUntil(triggerPromise);
+          await Promise.race([triggerPromise, sleep(1500)]);
         } else {
           await updateStatusMessage(
             ctx,

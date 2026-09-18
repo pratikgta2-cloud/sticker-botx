@@ -135,6 +135,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const update = req.body;
+  if (req.headers.host) {
+    (globalThis as any).__CURRENT_HOST = req.headers.host;
+  }
 
   // ═══════════════════════════════════════
   //  PROCESS UPDATE WITH FULL CPU POWER

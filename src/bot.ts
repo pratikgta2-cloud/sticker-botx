@@ -1363,7 +1363,7 @@ bot.command("qrand", qrandHandler);
 bot.command("qcolor", qcolorHandler);
 bot.command(["shrink", "mini", "small"], shrinkHandler);
 bot.command(["shrinkpack", "minipack", "smallpack"], shrinkPackHandler);
-bot.command(["emojikang", "ek"], emojiKangHandler);
+bot.command(["emojikang", "ek", "emojisticker", "es"], emojiKangHandler);
 bot.command(["emojipack", "ep"], emojiPackHandler);
 bot.command("dare", dareHandler);
 
