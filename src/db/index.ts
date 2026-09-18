@@ -494,6 +494,7 @@ export async function runFullMigrations(db: any = sql) {
   await initBotSentMessagesTable(db);
   await initMoodAndThreadTables(db);
   await initMemoryAndGenreTables(db);
+  await initPackQueueTable(db);
 
   await db`
     CREATE TABLE IF NOT EXISTS group_metadata (
@@ -2364,4 +2365,89 @@ export async function deleteDbMemeSession(userId: number) {
   }
 }
 
+// ═══════════════════════════════════════
+//  EMOJI PACK QUEUE - Background Vercel Chaining
+// ═══════════════════════════════════════
+
+export async function initPackQueueTable(db: any = sql) {
+  await db`
+    CREATE TABLE IF NOT EXISTS pack_jobs (
+      id BIGSERIAL PRIMARY KEY,
+      chat_id BIGINT NOT NULL,
+      user_id BIGINT NOT NULL,
+      status_msg_id BIGINT,
+      reply_to_id BIGINT,
+      bot_username TEXT,
+      original_pack_name TEXT,
+      new_pack_name TEXT,
+      new_pack_title TEXT,
+      format TEXT,
+      stickers_json JSONB NOT NULL,
+      processed_count INT DEFAULT 0,
+      total_count INT DEFAULT 0,
+      created_at TIMESTAMPTZ DEFAULT now()
+    )
+  `.catch(() => {});
+}
+
+export async function insertPackJob(job: {
+  chatId: number;
+  userId: number;
+  statusMsgId: number;
+  replyToId: number;
+  botUsername: string;
+  originalPackName: string;
+  newPackName: string;
+  newPackTitle: string;
+  format: string;
+  stickers: any[];
+}) {
+  return await writeAll(async (db) => {
+    const [row] = await db`
+      INSERT INTO pack_jobs (
+        chat_id, user_id, status_msg_id, reply_to_id, bot_username, 
+        original_pack_name, new_pack_name, new_pack_title, format, 
+        stickers_json, total_count
+      ) VALUES (
+        ${job.chatId}, ${job.userId}, ${job.statusMsgId}, ${job.replyToId}, ${job.botUsername},
+        ${job.originalPackName}, ${job.newPackName}, ${job.newPackTitle}, ${job.format},
+        ${JSON.stringify(job.stickers)}::jsonb, ${job.stickers.length}
+      )
+      RETURNING id
+    `;
+    return row?.id;
+  });
+}
+
+export async function popStickersFromJob(jobId: string | number, limit: number) {
+  try {
+    const [job] = await sql`SELECT * FROM pack_jobs WHERE id = ${jobId}`;
+    if (!job) return null;
+
+    const stickers = (job.stickers_json as any[]) || [];
+    if (stickers.length === 0) {
+      await sql`DELETE FROM pack_jobs WHERE id = ${jobId}`;
+      return { job, chunk: [] };
+    }
+
+    const chunk = stickers.slice(0, limit);
+    const remaining = stickers.slice(limit);
+    const newProcessed = (job.processed_count || 0) + chunk.length;
+
+    if (remaining.length === 0) {
+      await sql`DELETE FROM pack_jobs WHERE id = ${jobId}`;
+    } else {
+      await sql`
+        UPDATE pack_jobs 
+        SET stickers_json = ${JSON.stringify(remaining)}::jsonb, processed_count = ${newProcessed}
+        WHERE id = ${jobId}
+      `;
+    }
+
+    return { job, chunk };
+  } catch (err: any) {
+    console.error("[DB] popStickersFromJob error:", err?.message);
+    return null;
+  }
+}
 
