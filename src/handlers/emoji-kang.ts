@@ -3,6 +3,8 @@ import { BOT_TOKEN } from "../config.js";
 import { convertToVideoSticker } from "../services/video-sticker.js";
 import { packQueue, formatPackTitle, uploadStickerWithRetry } from "../services/pack-queue.js";
 import { replyEphemeral } from "../utils/ephemeral.js";
+import { insertPackJob } from "../db/index.js";
+import { waitUntil } from "@vercel/functions";
 import sharp from "sharp";
 import zlib from "zlib";
 
@@ -105,7 +107,7 @@ function normalizeTgsBuffer(buf: Buffer): Buffer {
   }
 }
 
-async function convertToStickerBuffer(buf: Buffer, format: "static" | "animated" | "video"): Promise<Buffer> {
+export async function convertToStickerBuffer(buf: Buffer, format: "static" | "animated" | "video"): Promise<Buffer> {
   if (format === "video") {
     return await convertToVideoSticker(buf);
   }
@@ -133,14 +135,16 @@ function extractEmojiPackName(input: string): string | null {
   return null;
 }
 
-async function updateStatusMessage(ctx: Context, msgId: number, text: string, replyToId?: number) {
+const MAX_PACK_SIZE = 120; // safe max to avoid TG limits
+
+export async function updateStatusMessage(ctx: Context, messageId: number, text: string, replyToMessageId?: number) {
   try {
-    await ctx.api.editMessageText(ctx.chat!.id, msgId, text, { parse_mode: "Markdown" });
+    await ctx.api.editMessageText(ctx.chat!.id, messageId, text, { parse_mode: "Markdown" });
   } catch {
     try {
-      await ctx.api.editMessageText(ctx.chat!.id, msgId, text);
+      await ctx.api.editMessageText(ctx.chat!.id, messageId, text);
     } catch {
-      await ctx.reply(text, { parse_mode: "Markdown", reply_to_message_id: replyToId }).catch(() => {});
+      await ctx.reply(text, { parse_mode: "Markdown", reply_to_message_id: replyToMessageId }).catch(() => {});
     }
   }
 }
@@ -166,6 +170,9 @@ export async function emojiKangHandler(ctx: Context) {
     });
   }
   
+  // Create a new pack job for /emojikang
+  // For now, we'll keep /emojikang synchronous since it's just from one message 
+  // (max 15 emojis, totally safe).
   // Vercel 60s Timeout Guard: Limit to 15 emojis per request
   const emojiIds = allEmojiIds.slice(0, 15);
 
@@ -400,104 +407,75 @@ export async function emojiPackHandler(ctx: Context) {
           );
         }
 
-        // Vercel Timeout Guard: Max 15 for video/animated, 30 for static
-        const isAnimOrVideo = originalSet.stickers[0].is_video || originalSet.stickers[0].is_animated;
-        const limit = isAnimOrVideo ? 15 : 30;
-        const stickersToProcess = originalSet.stickers.slice(0, limit);
+        const stickersToProcess = originalSet.stickers;
 
         await updateStatusMessage(
           ctx,
           statusMsg.message_id,
-          `📦 Processing ${stickersToProcess.length} emojis from "${originalSet.title}"...\n*(Limit applied to prevent server timeout)*`,
+          `🚀 Starting conversion of ${stickersToProcess.length} emojis from "${originalSet.title}"...`,
           replyToId
         );
 
-        // Limit concurrency to prevent Vercel OOM crashes on 1GB Memory limit
-        const CHUNK_SIZE = isAnimOrVideo ? 2 : 4;
-        const processedStickers: any[] = [];
-        let completedCount = 0;
+        // We MUST create the pack with at least ONE sticker synchronously.
+        const firstSticker = stickersToProcess[0];
+        const format = getStickerFormat(firstSticker);
+        const emoji = firstSticker.emoji || "✨";
+        const fileBuf = await downloadFileById(ctx, firstSticker.file_id);
+        const converted = await convertToStickerBuffer(fileBuf, format);
+        const filename = getFilename(format, 0);
+        const uploadedFileId = await uploadStickerWithRetry(ctx, userId, format, new InputFile(converted, filename));
 
-        for (let i = 0; i < stickersToProcess.length; i += CHUNK_SIZE) {
-          const chunk = stickersToProcess.slice(i, i + CHUNK_SIZE);
-          const results = await Promise.all(
-            chunk.map(async (s, idx) => {
-              const globalIdx = i + idx;
-              try {
-                const format = getStickerFormat(s);
-                const emoji = s.emoji || "✨";
+        await ctx.api.createNewStickerSet(userId, newPackName, title, [{
+          sticker: uploadedFileId,
+          emoji_list: [emoji],
+          format
+        }]);
 
-                const fileBuf = await downloadFileById(ctx, s.file_id);
-                const converted = await convertToStickerBuffer(fileBuf, format);
-                const filename = getFilename(format, globalIdx);
+        // Push the REST of the stickers to the background DB queue
+        const remainingStickers = stickersToProcess.slice(1);
+        
+        if (remainingStickers.length > 0) {
+          const chatId = ctx.chat?.id || userId;
+          const jobId = await insertPackJob({
+            chatId,
+            userId,
+            statusMsgId: statusMsg.message_id,
+            replyToId: replyToId || 0,
+            botUsername,
+            originalPackName: originalSet.title,
+            newPackName,
+            newPackTitle: title,
+            format,
+            stickers: remainingStickers
+          });
 
-                const uploadedFileId = await uploadStickerWithRetry(ctx, userId, format, new InputFile(converted, filename));
-                return {
-                  sticker: uploadedFileId,
-                  emoji_list: [emoji],
-                  format: format
-                };
-              } catch (err) {
-                console.error(`[EmojiPack] Failed emoji ${globalIdx}:`, err);
-                return null;
-              }
-            })
-          );
-
-          for (const res of results) {
-            if (res) processedStickers.push(res);
-          }
-
-          completedCount += chunk.length;
           await updateStatusMessage(
             ctx,
             statusMsg.message_id,
-            `⏳ Converted ${Math.min(completedCount, stickersToProcess.length)}/${stickersToProcess.length} emojis to 512px stickers...`,
+            `⏳ Pack created! Processing remaining ${remainingStickers.length} emojis in the background...`,
+            replyToId
+          );
+
+          // Trigger background Vercel function
+          const protocol = process.env.VERCEL_URL?.includes("localhost") ? "http" : "https";
+          const webhookHost = process.env.VERCEL_URL || "localhost:3000";
+          const selfUrl = `${protocol}://${webhookHost}/api/internal/process-pack`;
+          
+          waitUntil(
+            fetch(selfUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ jobId }),
+            }).catch(err => console.error("[EmojiPack] Failed to trigger process-pack:", err))
+          );
+        } else {
+          await updateStatusMessage(
+            ctx,
+            statusMsg.message_id,
+            `🎉 **Emoji Pack Cloned!**\n\n📦 **Pack:** ${title}\n📥 [Add Sticker Pack](${packUrl})`,
             replyToId
           );
         }
-
-        if (processedStickers.length === 0) {
-          throw new Error("No emojis could be converted into stickers. Ensure bot is started in private chat.");
-        }
-
-        await updateStatusMessage(
-          ctx,
-          statusMsg.message_id,
-          "🎨 Creating sticker pack on Telegram...",
-          replyToId
-        );
-
-        const firstBatch = processedStickers.slice(0, 10);
-        await ctx.api.createNewStickerSet(userId, newPackName, title, firstBatch);
-
-        for (let i = 10; i < processedStickers.length; i++) {
-          try {
-            await ctx.api.addStickerToSet(userId, newPackName, processedStickers[i]);
-          } catch (err) {
-            console.error(`[EmojiPack] Failed to add sticker ${i}:`, err);
-          }
-          await sleep(150);
-
-          if ((i + 1) % 5 === 0 || i === processedStickers.length - 1) {
-            await updateStatusMessage(
-              ctx,
-              statusMsg.message_id,
-              `⏳ Adding stickers to set... ${i + 1}/${processedStickers.length}`,
-              replyToId
-            );
-          }
-        }
-
-        await updateStatusMessage(
-          ctx,
-          statusMsg.message_id,
-          `🎉 **Emoji Pack Cloned as Stickers!**\n\n` +
-          `📦 **Pack:** ${title}\n` +
-          `✨ **Stickers:** ${processedStickers.length}\n` +
-          `👑 **Created by:** @${botUsername} (by @cyraxzod)\n\n` +
-          `📥 [Add Sticker Pack](${packUrl})`,
-          replyToId
-        );
       } catch (err: any) {
         console.error("[EmojiPack] Error:", err);
         const errMsg = err.message || String(err);
