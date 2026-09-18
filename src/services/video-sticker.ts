@@ -70,7 +70,7 @@ export async function convertToVideoSticker(inputBuffer: Buffer): Promise<Buffer
         "-row-mt", "1",
         "-r", String(attempt.fps),
         "-t", "3",
-        "-vf", "scale='if(gt(iw,ih),512,-2)':'if(gt(iw,ih),-2,512)':flags=lanczos+accurate_rnd,unsharp=luma_msize_x=5:luma_msize_y=5:luma_amount=0.8:chroma_msize_x=5:chroma_msize_y=5:chroma_amount=0.4,format=yuva420p",
+        "-vf", "scale='if(gt(iw,ih),512,-2)':'if(gt(iw,ih),-2,512)':flags=lanczos,format=yuva420p",
         outputPath,
       ];
 

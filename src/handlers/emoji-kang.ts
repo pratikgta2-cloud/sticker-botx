@@ -49,10 +49,57 @@ function normalizeTgsBuffer(buf: Buffer): Buffer {
   try {
     const jsonStr = zlib.gunzipSync(buf).toString("utf-8");
     const lottie = JSON.parse(jsonStr);
-    lottie.w = 512;
-    lottie.h = 512;
-    const modified = JSON.stringify(lottie);
-    return zlib.gzipSync(Buffer.from(modified, "utf-8"), { level: 9 });
+    const origW = lottie.w || 100;
+    const origH = lottie.h || 100;
+
+    if (origW !== 512 || origH !== 512) {
+      const scaleW = 512 / origW;
+      const scaleH = 512 / origH;
+      const scale = Math.min(scaleW, scaleH);
+      
+      const offsetX = (512 - origW * scale) / 2;
+      const offsetY = (512 - origH * scale) / 2;
+
+      const wrapper = {
+        v: lottie.v || "5.5.2",
+        fr: lottie.fr || 30,
+        ip: lottie.ip || 0,
+        op: lottie.op || 60,
+        w: 512,
+        h: 512,
+        nm: "scaled_emoji",
+        ddd: lottie.ddd || 0,
+        assets: [
+          {
+            id: "emoji_wrapper_comp",
+            layers: lottie.layers
+          },
+          ...(lottie.assets || [])
+        ],
+        layers: [
+          {
+            ty: 0,
+            nm: "Emoji",
+            refId: "emoji_wrapper_comp",
+            ind: 1,
+            st: 0,
+            ip: lottie.ip || 0,
+            op: lottie.op || 60,
+            ks: {
+              o: { a: 0, k: 100, ix: 11 },
+              r: { a: 0, k: 0, ix: 10 },
+              p: { a: 0, k: [offsetX, offsetY, 0], ix: 2 },
+              a: { a: 0, k: [0, 0, 0], ix: 1 },
+              s: { a: 0, k: [scale * 100, scale * 100, 100], ix: 6 }
+            }
+          }
+        ]
+      };
+      
+      const modified = JSON.stringify(wrapper);
+      return zlib.gzipSync(Buffer.from(modified, "utf-8"), { level: 9 });
+    }
+    return buf;
   } catch {
     return buf;
   }
@@ -65,14 +112,12 @@ async function convertToStickerBuffer(buf: Buffer, format: "static" | "animated"
   if (format === "animated") {
     return normalizeTgsBuffer(buf);
   }
-  return await sharp(buf, { animated: true })
-    .ensureAlpha()
+  return await sharp(buf)
     .resize(512, 512, {
       fit: "contain",
       background: { r: 0, g: 0, b: 0, alpha: 0 },
       kernel: sharp.kernel.lanczos3
     })
-    .sharpen({ sigma: 1.0, m1: 0.8, m2: 1.5 })
     .webp({ quality: 98, alphaQuality: 100, effort: 6 })
     .toBuffer();
 }
@@ -114,12 +159,15 @@ export async function emojiKangHandler(ctx: Context) {
     });
   }
 
-  const emojiIds = extractCustomEmojiIds(reply);
-  if (emojiIds.length === 0) {
+  const allEmojiIds = extractCustomEmojiIds(reply);
+  if (allEmojiIds.length === 0) {
     return ctx.reply("❌ No premium/custom emojis found in the replied message!", {
       reply_to_message_id: replyToId
     });
   }
+  
+  // Vercel 60s Timeout Guard: Limit to 15 emojis per request
+  const emojiIds = allEmojiIds.slice(0, 15);
 
   const userId = ctx.from?.id;
   if (!userId) return;
@@ -146,7 +194,7 @@ export async function emojiKangHandler(ctx: Context) {
         await updateStatusMessage(
           ctx,
           statusMsg.message_id,
-          `⏳ Fetching ${emojiIds.length} premium emoji(s)...`,
+          `⏳ Fetching ${emojiIds.length} premium emoji(s)... ${allEmojiIds.length > 15 ? "(Limiting to 15 to prevent timeout)" : ""}`,
           replyToId
         );
 
@@ -352,17 +400,20 @@ export async function emojiPackHandler(ctx: Context) {
           );
         }
 
-        const limit = originalSet.stickers[0].is_video || originalSet.stickers[0].is_animated ? 30 : 50;
+        // Vercel Timeout Guard: Max 15 for video/animated, 30 for static
+        const isAnimOrVideo = originalSet.stickers[0].is_video || originalSet.stickers[0].is_animated;
+        const limit = isAnimOrVideo ? 15 : 30;
         const stickersToProcess = originalSet.stickers.slice(0, limit);
 
         await updateStatusMessage(
           ctx,
           statusMsg.message_id,
-          `📦 Processing & scaling ${stickersToProcess.length} emojis from "${originalSet.title}"...`,
+          `📦 Processing ${stickersToProcess.length} emojis from "${originalSet.title}"...\n*(Limit applied to prevent server timeout)*`,
           replyToId
         );
 
-        const CHUNK_SIZE = 4;
+        // Limit concurrency to prevent Vercel OOM crashes on 1GB Memory limit
+        const CHUNK_SIZE = isAnimOrVideo ? 2 : 4;
         const processedStickers: any[] = [];
         let completedCount = 0;
 
