@@ -150,8 +150,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const parsedMediaList = rawUrls.map((u) => parseMediaItem(u));
     const singleMedia = parsedMediaList[0] || (mediaUrl ? parseMediaItem(mediaUrl) : null);
 
-    // Process targets in concurrent chunks of 4 for maximum speed
-    const CHUNK_SIZE = 4;
+    // Process targets in concurrent chunks of 8 for maximum speed
+    const CHUNK_SIZE = 8;
     for (let i = 0; i < targets.length; i += CHUNK_SIZE) {
       if (Date.now() - startTime > maxExecutionTime) {
         console.warn(`[BROADCAST] Approaching timeout threshold (48s). Sent ${successCount}/${targets.length}`);
@@ -249,11 +249,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               `.catch(() => {});
             }
           } else {
-            const errorMsg = lastError || "Unknown error";
+            const errorMsg = (lastError || "Unknown error").toLowerCase();
             if (
               errorMsg.includes("bot was blocked") ||
               errorMsg.includes("user is deactivated") ||
-              errorMsg.includes("chat not found")
+              errorMsg.includes("chat not found") ||
+              errorMsg.includes("initiate") ||
+              errorMsg.includes("user_bot_to_bot")
             ) {
               blockedCount++;
               sql`

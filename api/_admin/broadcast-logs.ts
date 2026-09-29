@@ -27,6 +27,32 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       `;
       return res.status(200).json({ logs });
     } else {
+      // Get overall summary metrics across all broadcasts
+      const [summaryRow] = await sql`
+        SELECT 
+          COUNT(DISTINCT broadcast_id)::integer as total_broadcasts,
+          COUNT(*)::integer as total_recipients,
+          COUNT(*) FILTER (WHERE status = 'delivered')::integer as total_delivered,
+          COUNT(*) FILTER (WHERE status = 'deleted')::integer as total_recalled,
+          COUNT(*) FILTER (WHERE status = 'blocked')::integer as total_blocked,
+          COUNT(*) FILTER (WHERE status = 'failed')::integer as total_failed
+        FROM broadcast_logs
+      `;
+
+      const totalDelivered = summaryRow?.total_delivered || 0;
+      const totalRecipients = summaryRow?.total_recipients || 0;
+      const successRate = totalRecipients > 0 ? Math.round((totalDelivered / totalRecipients) * 1000) / 10 : 0;
+
+      const summary = {
+        totalBroadcasts: summaryRow?.total_broadcasts || 0,
+        totalRecipients: totalRecipients,
+        totalDelivered: totalDelivered,
+        totalRecalled: summaryRow?.total_recalled || 0,
+        totalBlocked: summaryRow?.total_blocked || 0,
+        totalFailed: summaryRow?.total_failed || 0,
+        successRate: successRate,
+      };
+
       // Get broadcast session summaries
       const broadcasts = await sql`
         SELECT 
@@ -42,9 +68,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         FROM broadcast_logs
         GROUP BY broadcast_id
         ORDER BY MIN(created_at) DESC
-        LIMIT 25
+        LIMIT 50
       `;
-      return res.status(200).json({ broadcasts });
+      return res.status(200).json({ summary, broadcasts });
     }
   } catch (err: any) {
     console.error("Broadcast logs API error:", err);

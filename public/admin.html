@@ -291,7 +291,8 @@
       overflow-x: hidden;
       flex: 1;
       -webkit-overflow-scrolling: touch;
-      touch-action: pan-y;
+      scroll-behavior: smooth;
+      overscroll-behavior-y: contain;
     }
 
     .cg {
@@ -334,6 +335,13 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 1.2rem
+    }
+
+    @media (max-width: 960px) {
+      .grid-2,
+      #tab-broadcast .grid-2 {
+        grid-template-columns: 1fr !important;
+      }
     }
 
     .tw {
@@ -1976,6 +1984,26 @@
       <!-- Broadcast -->
       <div class="tab-c" id="tab-broadcast">
         <div style="max-width:1050px;padding-bottom:3.5rem">
+          <!-- Broadcast Overall KPI Metrics Banner -->
+          <div class="cg" style="margin-bottom:1.5rem">
+            <div class="c">
+              <div class="n" id="bc-stat-total-sessions">—</div>
+              <div class="l">📢 Total Broadcasts Dispatched</div>
+            </div>
+            <div class="c">
+              <div class="n" id="bc-stat-total-recipients">—</div>
+              <div class="l">🚀 Total Recipient Reach</div>
+            </div>
+            <div class="c">
+              <div class="n" id="bc-stat-total-delivered" style="background:linear-gradient(135deg,var(--mint),#a8ff78);-webkit-background-clip:text;-webkit-text-fill-color:transparent">—</div>
+              <div class="l">✅ Successfully Delivered</div>
+            </div>
+            <div class="c">
+              <div class="n" id="bc-stat-success-rate" style="background:linear-gradient(135deg,var(--gold),#ffb703);-webkit-background-clip:text;-webkit-text-fill-color:transparent">—%</div>
+              <div class="l">🎯 Delivery Success Rate</div>
+            </div>
+          </div>
+
           <div style="display:grid;grid-template-columns:1.2fr .8fr;gap:1.5rem;align-items:start;margin-bottom:1.5rem"
             class="grid-2">
             <!-- Broadcast Composer -->
@@ -2174,6 +2202,7 @@
                 <thead>
                   <tr>
                     <th>Broadcast ID</th>
+                    <th>Message Preview</th>
                     <th>Type</th>
                     <th>Delivered</th>
                     <th>Recalled</th>
@@ -3016,7 +3045,20 @@
 
     function loadBroadcastLogs() {
       fetch('/api/admin/broadcast-logs?key=' + KEY).then(function (r) { return r.json(); }).then(function (d) {
-        bcLogs = d.broadcasts || []; renderBcLogs();
+        bcLogs = d.broadcasts || [];
+        var s = d.summary;
+        if (!s) {
+          var tSessions = bcLogs.length;
+          var tRecip = 0, tDeliv = 0;
+          bcLogs.forEach(function (b) { tRecip += (b.total || 0); tDeliv += (b.delivered || 0); });
+          var sRate = tRecip > 0 ? Math.round((tDeliv / tRecip) * 1000) / 10 : 0;
+          s = { totalBroadcasts: tSessions, totalRecipients: tRecip, totalDelivered: tDeliv, successRate: sRate };
+        }
+        if ($('bc-stat-total-sessions')) $('bc-stat-total-sessions').textContent = s.totalBroadcasts || '0';
+        if ($('bc-stat-total-recipients')) $('bc-stat-total-recipients').textContent = s.totalRecipients || '0';
+        if ($('bc-stat-total-delivered')) $('bc-stat-total-delivered').textContent = s.totalDelivered || '0';
+        if ($('bc-stat-success-rate')) $('bc-stat-success-rate').textContent = (s.successRate || 0) + '%';
+        renderBcLogs();
       }).catch(function () { });
     }
 
@@ -3030,21 +3072,28 @@
           ? '<span style="color:#ff6677;font-weight:700">' + recalledCount + '</span>'
           : '<span style="color:var(--muted)">0</span>';
 
-        h += '<tr><td style="font-family:monospace;font-size:.76rem;color:var(--cyan)">' + esc(b.broadcast_id) + '</td>' +
+        var captionClean = (b.caption || '').replace(/<[^>]*>?/gm, '').trim();
+        var captionPreview = captionClean
+          ? '<div style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.76rem;color:var(--text)" title="' + esc(captionClean) + '">' + esc(captionClean) + '</div>'
+          : '<span style="color:var(--muted);font-style:italic;font-size:.72rem">No text caption</span>';
+
+        h += '<tr>' +
+          '<td style="font-family:monospace;font-size:.74rem;color:var(--cyan);white-space:nowrap">' + esc(b.broadcast_id) + '</td>' +
+          '<td>' + captionPreview + '</td>' +
           '<td>' + typeBadge + '</td>' +
           '<td><span style="color:var(--mint);font-weight:700">' + (b.delivered || 0) + '</span></td>' +
           '<td>' + recalledBadge + '</td>' +
           '<td><span style="color:var(--gold);font-weight:700">' + (b.blocked || 0) + '</span></td>' +
           '<td><span style="color:#ff0044;font-weight:700">' + (b.failed || 0) + '</span></td>' +
           '<td><b>' + (b.total || 0) + '</b></td>' +
-          '<td style="font-size:.76rem;color:var(--muted)">' + (b.started_at ? new Date(b.started_at).toLocaleString() : '—') + '</td>' +
+          '<td style="font-size:.74rem;color:var(--muted);white-space:nowrap">' + (b.started_at ? new Date(b.started_at).toLocaleString() : '—') + '</td>' +
           '<td><div style="display:flex;gap:4px;flex-wrap:nowrap">' +
           '<button class="btn btn-s btn-c" style="padding:2px 8px;font-size:.7rem" onclick="showBroadcastRecipients(\'' + esc(b.broadcast_id) + '\')">🔍 View</button>' +
           '<button class="btn btn-s" style="background:#ff0044;border-color:#ff0044;padding:2px 8px;font-size:.7rem" onclick="deleteBroadcast(\'' + esc(b.broadcast_id) + '\')">🗑️ Recall</button>' +
           '</div></td>' +
           '</tr>';
       });
-      $('bc-logs').innerHTML = h || '<tr><td colspan="9" style="color:var(--muted);text-align:center;padding:1.5rem">No broadcasts recorded yet</td></tr>';
+      $('bc-logs').innerHTML = h || '<tr><td colspan="10" style="color:var(--muted);text-align:center;padding:1.5rem">No broadcasts recorded yet</td></tr>';
     }
 
     function showBroadcastRecipients(broadcastId) {
@@ -3161,6 +3210,10 @@
       var btn = $('bc-send-btn');
       btn.disabled = true;
       btn.textContent = '⏳ Dispatching Broadcast across Telegram...';
+      if ($('bc-result')) {
+        $('bc-result').innerHTML = '<div class="c" style="color:var(--cyan);border:1px solid var(--cyan);margin-top:.5rem">⏳ Dispatching broadcast across Telegram... Please wait.</div>';
+        $('bc-result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
 
       fetch('/api/admin/broadcast-trigger?key=' + KEY, {
         method: 'POST',
@@ -3209,6 +3262,9 @@
           } else {
             $('bc-result').innerHTML = '<div class="c" style="color:#ff0044;border:1px solid #ff0044;margin-top:.5rem">❌ Error: ' + esc(d.error || 'Failed to dispatch') + '</div>';
           }
+          if ($('bc-result')) {
+            $('bc-result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
           loadBroadcastLogs();
         })
         .catch(function (err) {
@@ -3216,6 +3272,9 @@
           btn.disabled = false;
           btn.innerHTML = '📢 Dispatch Broadcast Now';
           $('bc-result').innerHTML = '<div class="c" style="color:#ff0044;border:1px solid #ff0044;margin-top:.5rem">❌ Error: ' + esc(err.message || 'Unknown network error') + '</div>';
+          if ($('bc-result')) {
+            $('bc-result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
         });
     }
 

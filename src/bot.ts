@@ -9,7 +9,7 @@ sharp.concurrency(1);
 sharp.simd(true);
 
 export const currentContextStore = new AsyncLocalStorage<Context>();
-import { initDB, getUser, setLastImage, upsertUser, saveCommandLog, getBotState, setBotState, resetDailyCounts, logBotSentMessage, getBotSentMessages, removeBotSentMessagesFromDb, getBotMessageIdsFromChatMessages, removeBotMessagesFromChatMessages, logChatMessage, logGroupEvent, getGroupSettings, setGroupSetting, pendingDbWrites, trackDbWrite } from "./db/index.js";
+import { initDB, getUser, setLastImage, upsertUser, setActive, saveCommandLog, getBotState, setBotState, resetDailyCounts, logBotSentMessage, getBotSentMessages, removeBotSentMessagesFromDb, getBotMessageIdsFromChatMessages, removeBotMessagesFromChatMessages, logChatMessage, logGroupEvent, getGroupSettings, setGroupSetting, pendingDbWrites, trackDbWrite } from "./db/index.js";
 export { pendingDbWrites, trackDbWrite };
 import { chatHistoryMiddleware } from "./services/chat-history.js";
 import { rememberMessage } from "./utils/reply-cache.js";
@@ -43,7 +43,7 @@ import { upscaleHandler } from "./handlers/upscale.js";
 import { editHandler, editCallbackHandler } from "./handlers/edit.js";
 
 
-import { adminHandler, broadcastHandler, writeHandler, adminCallbackHandler, recallBroadcastHandler } from "./handlers/admin.js";
+import { adminHandler, broadcastHandler, writeHandler, adminCallbackHandler, recallBroadcastHandler, isAdmin } from "./handlers/admin.js";
 import { quotaHandler, quotaCallbackHandler } from "./handlers/quota.js";
 import { checkHandler } from "./handlers/check.js";
 import { psychoHandler } from "./handlers/psycho.js";
@@ -309,6 +309,27 @@ bot.use(async (ctx, next) => {
 bot.use(async (ctx, next) => {
   if (ctx.from) {
     upsertUser(ctx.from.id, ctx.from.username, ctx.from.first_name, ctx.from.last_name).catch(() => { });
+    if (ctx.chat?.type === "private") {
+      setActive(ctx.from.id, true).catch(() => { });
+    }
+  }
+  await next();
+});
+
+// Intercept Admin broadcast & recall commands (.broadcast, .brodcast, /brodcast, !broadcast, etc.)
+bot.use(async (ctx, next) => {
+  const text = ctx.message?.text || ctx.message?.caption;
+  const userId = ctx.from?.id;
+  if (text && userId && isAdmin(userId)) {
+    const trimmed = text.trim();
+    if (/^[./!](?:broadcast|brodcast|bc|broadcast_ai|aibc)\b/i.test(trimmed)) {
+      await broadcastHandler(ctx);
+      return;
+    }
+    if (/^[./!](?:recall|broadcast_delete|brodcast_delete|deletebroadcast)\b/i.test(trimmed)) {
+      await recallBroadcastHandler(ctx);
+      return;
+    }
   }
   await next();
 });
@@ -1395,8 +1416,8 @@ bot.command("fakechat", fakechatHandler);
 bot.command("admin", adminHandler);
 bot.command("quota", quotaHandler);
 bot.command("vercel", quotaHandler);
-bot.command(["broadcast", "bc", "broadcast_ai", "aibc"], broadcastHandler);
-bot.command(["recall", "broadcast_delete", "deletebroadcast"], recallBroadcastHandler);
+bot.command(["broadcast", "brodcast", "bc", "broadcast_ai", "aibc"], broadcastHandler);
+bot.command(["recall", "broadcast_delete", "brodcast_delete", "deletebroadcast"], recallBroadcastHandler);
 bot.command("sen", sendHandler);
 bot.command(["fflood", "flood", "userflood", "slowuser"], ffloodHandler);
 bot.command("wri", writeHandler);
