@@ -231,6 +231,7 @@ export async function executeBroadcastDispatch(
       return;
     }
 
+    const totalTargets = activeUsers.length + groupChats.length;
     await ctx.api.editMessageText(
       ctx.chat!.id,
       statusMsg.message_id,
@@ -246,45 +247,86 @@ export async function executeBroadcastDispatch(
     let groupSuccess = 0;
     let groupFail = 0;
 
-    // ── Broadcast to user DMs ──
-    if (activeUsers.length > 0) {
-      for (const u of activeUsers) {
-        const targetChatId = Number(u.telegram_id);
-        if (isOwner(targetChatId)) continue;
+    const startTime = Date.now();
+    const maxDurationMs = 28_000; // Safeguard against Vercel serverless execution limit
+    let lastEditTime = Date.now();
 
-        try {
-          const res = await sendSafeBroadcastMessage(ctx, targetChatId, reply, broadcastText);
-          userSuccess++;
-          saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'delivered', null, res.messageId, res.mediaType, captionSnippet).catch(() => {});
-        } catch (err: any) {
-          const errorMsg = String(err).toLowerCase();
-          if (errorMsg.includes("blocked") || errorMsg.includes("deactivated")) {
-            userBlocked++;
-            saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'blocked', errorMsg.substring(0, 200), null, null, captionSnippet).catch(() => {});
-            try { await setActive(targetChatId, false); } catch {}
-          } else {
-            userFail++;
-            saveBroadcastLog(broadcastId, targetChatId, u.first_name || null, u.username || null, 'failed', errorMsg.substring(0, 200), null, null, captionSnippet).catch(() => {});
-          }
-        }
-        await new Promise((r) => setTimeout(r, 20));
-      }
+    // Unified target queue: prioritize groups first, then users
+    interface DispatchTarget {
+      id: number;
+      isGroup: boolean;
+      firstName?: string | null;
+      username?: string | null;
     }
 
-    // ── Broadcast to groups ──
-    if (groupChats.length > 0) {
-      for (const chatId of groupChats) {
-        try {
-          const res = await sendSafeBroadcastMessage(ctx, chatId, reply, broadcastText);
-          groupSuccess++;
-          saveBroadcastLog(broadcastId, chatId, `Group_${chatId}`, null, 'delivered', null, res.messageId, res.mediaType, captionSnippet).catch(() => {});
-        } catch (err: any) {
-          groupFail++;
-          const errorMsg = String(err).toLowerCase();
-          saveBroadcastLog(broadcastId, chatId, `Group_${chatId}`, null, 'failed', errorMsg.substring(0, 200), null, null, captionSnippet).catch(() => {});
-        }
-        await new Promise((r) => setTimeout(r, 20));
+    const dispatchQueue: DispatchTarget[] = [
+      ...groupChats.map(gid => ({ id: gid, isGroup: true })),
+      ...activeUsers.map(u => ({ id: Number(u.telegram_id), isGroup: false, firstName: u.first_name, username: u.username }))
+    ];
+
+    const BATCH_SIZE = 8;
+    for (let i = 0; i < dispatchQueue.length; i += BATCH_SIZE) {
+      if (Date.now() - startTime > maxDurationMs) {
+        console.warn(`[BROADCAST] Approaching runtime limit (${maxDurationMs}ms). Processed ${i}/${dispatchQueue.length}`);
+        break;
       }
+
+      const batch = dispatchQueue.slice(i, i + BATCH_SIZE);
+      await Promise.allSettled(
+        batch.map(async (target) => {
+          if (target.isGroup) {
+            try {
+              const res = await sendSafeBroadcastMessage(ctx, target.id, reply, broadcastText);
+              groupSuccess++;
+              saveBroadcastLog(broadcastId, target.id, `Group_${target.id}`, null, 'delivered', null, res.messageId, res.mediaType, captionSnippet).catch(() => {});
+            } catch (err: any) {
+              groupFail++;
+              const errorMsg = String(err).toLowerCase();
+              saveBroadcastLog(broadcastId, target.id, `Group_${target.id}`, null, 'failed', errorMsg.substring(0, 200), null, null, captionSnippet).catch(() => {});
+            }
+          } else {
+            try {
+              const res = await sendSafeBroadcastMessage(ctx, target.id, reply, broadcastText);
+              userSuccess++;
+              saveBroadcastLog(broadcastId, target.id, target.firstName || null, target.username || null, 'delivered', null, res.messageId, res.mediaType, captionSnippet).catch(() => {});
+            } catch (err: any) {
+              const errorMsg = String(err).toLowerCase();
+              if (
+                errorMsg.includes("blocked") ||
+                errorMsg.includes("deactivated") ||
+                errorMsg.includes("initiate") ||
+                errorMsg.includes("user_bot_to_bot") ||
+                errorMsg.includes("chat not found")
+              ) {
+                userBlocked++;
+                saveBroadcastLog(broadcastId, target.id, target.firstName || null, target.username || null, 'blocked', errorMsg.substring(0, 200), null, null, captionSnippet).catch(() => {});
+                try { await setActive(target.id, false); } catch {}
+              } else {
+                userFail++;
+                saveBroadcastLog(broadcastId, target.id, target.firstName || null, target.username || null, 'failed', errorMsg.substring(0, 200), null, null, captionSnippet).catch(() => {});
+              }
+            }
+          }
+        })
+      );
+
+      // Periodically edit status in Telegram so UI never appears stuck
+      const processedCount = Math.min(i + BATCH_SIZE, dispatchQueue.length);
+      if (Date.now() - lastEditTime > 2500 && processedCount < dispatchQueue.length) {
+        lastEditTime = Date.now();
+        await ctx.api.editMessageText(
+          ctx.chat!.id,
+          statusMsg.message_id,
+          `📢 *Broadcasting [Mode: ${targetMode.toUpperCase()}]...*\n\n` +
+          `⚡ Progress: *${processedCount}/${dispatchQueue.length}* targets\n` +
+          `• Delivered: *${userSuccess + groupSuccess}*\n` +
+          `• Inactive/Blocked: *${userBlocked}*\n` +
+          `• Failed: *${userFail + groupFail}*`,
+          { parse_mode: "Markdown" }
+        ).catch(() => {});
+      }
+
+      await new Promise((r) => setTimeout(r, 25));
     }
 
     const reportText =
@@ -292,11 +334,12 @@ export async function executeBroadcastDispatch(
       `🆔 Broadcast ID: \`${broadcastId}\`\n\n` +
       `👤 *Users (DMs):*\n` +
       `• Sent: *${userSuccess}*\n` +
-      `• Blocked: *${userBlocked}*\n` +
+      `• Blocked/Inactive: *${userBlocked}*\n` +
       `• Failed: *${userFail}*\n\n` +
       `👥 *Groups:*\n` +
       `• Sent: *${groupSuccess}*\n` +
-      `• Failed: *${groupFail}*`;
+      `• Failed: *${groupFail}*\n\n` +
+      `🗑️ *To Recall/Delete:* \`/recall ${broadcastId}\``;
 
     const keyboard = new InlineKeyboard()
       .text("🗑️ Recall This Broadcast", `admin_recall_${broadcastId}`)
@@ -336,15 +379,15 @@ export async function broadcastHandler(ctx: Context) {
   const reply = ctx.message?.reply_to_message;
   const rawText = ctx.message?.text || "";
 
-  // Check if AI formatting mode requested
+  // Check if AI formatting mode requested (handles /, ., ! and broadcast/brodcast/bc)
   const isAIMode =
-    /^\/(?:broadcast|bc|broadcast_ai|aibc)(?::\w+)?\s+ai\b/i.test(rawText) ||
-    /^\/(?:broadcast_ai|aibc)\b/i.test(rawText) ||
-    rawText.trim().toLowerCase() === "/broadcast ai";
+    /^[./!]?(?:broadcast|brodcast|bc|broadcast_ai|aibc)(?::\w+)?\s+ai\b/i.test(rawText) ||
+    /^[./!]?(?:broadcast_ai|aibc)\b/i.test(rawText) ||
+    /^[./!]?(?:broadcast|brodcast|bc)\s+ai$/i.test(rawText.trim());
 
   if (isAIMode) {
     let draftText = rawText
-      .replace(/^\/(?:broadcast|bc|broadcast_ai|aibc)(?::\w+)?\s*/i, "")
+      .replace(/^[./!]?(?:broadcast|brodcast|bc|broadcast_ai|aibc)(?::\w+)?\s*/i, "")
       .replace(/^ai\s*/i, "")
       .trim();
 
@@ -417,11 +460,11 @@ export async function broadcastHandler(ctx: Context) {
     return;
   }
 
-  // Parse broadcast mode
+  // Parse broadcast mode (supports /, ., ! and broadcast/brodcast/bc)
   let targetMode: "all" | "groups" | "users" = "all";
-  let broadcastText = rawText.replace(/^\/(?:broadcast|bc)(?::\w+)?\s*/i, "").trim();
+  let broadcastText = rawText.replace(/^[./!]?(?:broadcast|brodcast|bc|broadcast_ai|aibc)(?::\w+)?\s*/i, "").trim();
 
-  const modeMatch = rawText.match(/^\/(?:broadcast|bc):(\w+)/i);
+  const modeMatch = rawText.match(/^[./!]?(?:broadcast|brodcast|bc):(\w+)/i);
   if (modeMatch) {
     const m = modeMatch[1].toLowerCase();
     if (m === "groups" || m === "group") targetMode = "groups";
@@ -440,7 +483,7 @@ export async function broadcastHandler(ctx: Context) {
       `📢 *BROADCAST CONTROL PANEL*\n` +
       `━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
       `*Commands:*\n` +
-      `• \`/broadcast <text>\` (Send to All DMs + Groups)\n` +
+      `• \`/broadcast <text>\` or \`.broadcast <text>\` (Send to All DMs + Groups)\n` +
       `• \`/broadcast ai <rough text>\` (✨ AI Polish & Preview)\n` +
       `• \`/broadcast:groups <text>\` (Send ONLY to Groups)\n` +
       `• \`/broadcast:users <text>\` (Send ONLY to User DMs)\n` +
