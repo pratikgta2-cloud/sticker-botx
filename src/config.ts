@@ -7,9 +7,10 @@ dotenv.config({ path: join(__dirname, "..", ".env") });
 dotenv.config({ path: join(__dirname, "..", ".env.local"), override: true });
 
 export const BOT_TOKEN = (process.env.BOT_TOKEN || "").trim();
-export const DATABASE_URL = (process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_URL_NON_POOLING || "postgresql://pratik:jQ7lqw_txLEvozse7WEivw@chief-loach-32861.j77.aws-ap-south-1.cockroachlabs.cloud:26257/defaultdb?sslmode=verify-full").trim();
+export const DATABASE_URL = (process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_URL_NON_POOLING || "postgresql://pratik:PXj4ql8IF-S12WwuFuGYgw@leaner-buffalo-34862.j77.aws-ap-south-1.cockroachlabs.cloud:26257/defaultdb?sslmode=verify-full").trim();
 export const DATABASE_URL_2 = (process.env.DATABASE_URL_2 || "postgresql://postgres.wzzkhoonadvmrnucmpfr:Pratik%408310@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres").trim();
 export const ARCHIVE_DATABASE_URL = (process.env.ARCHIVE_DATABASE_URL || "postgresql://neondb_owner:npg_XaO0zni4tWMV@ep-lively-cell-axlb1vw5-pooler.c-4.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require").trim();
+export const OLD_COCKROACH_DATABASE_URL = (process.env.OLD_COCKROACH_DATABASE_URL || "postgresql://pratik:jQ7lqw_txLEvozse7WEivw@chief-loach-32861.j77.aws-ap-south-1.cockroachlabs.cloud:26257/defaultdb?sslmode=verify-full").trim();
 
 export const GROQ_API_KEY = (process.env.GROQ_API_KEY || "").trim();
 export const GROQ_API_KEY_BACKUP = (process.env.GROQ_API_KEY_BACKUP || "").trim();
@@ -30,7 +31,7 @@ export const CLOUDFLARE_ACCOUNT_ID = (process.env.CLOUDFLARE_ACCOUNT_ID || "").t
 export const SAMBANOVA_API_KEY = (process.env.SAMBANOVA_API_KEY || "6616565d-3cc8-47ad-8f78-07a58b9534dc").trim();
 export const OMNIROUTE_API_KEY = (process.env.OMNIROUTE_API_KEY || "sk-309ce9032024e94b-45904c-0305300e").trim();
 export const OMNIROUTE_BASE_URL = (process.env.OMNIROUTE_BASE_URL || "https://omniroute.nubcoders.com/v1").trim();
-export const VERCEL_TOKEN = (process.env.VERCEL_TOKEN || "vcp_2hiZkUFGYN5PRCqRXINW2uPEG4Ns0Fp6lcymANNlQ8lku3gkcr0bLfU9").trim();
+export const VERCEL_TOKEN = (process.env.VERCEL_TOKEN || "vcp_8fYJNjhrMmevb8T1LzQX8aUW6uLOAHIRsoHhUUzkXtR6WWWPyL2kpycw").trim();
 
 // Multi-account TTS Configurations
 function parseKeyList(envValue?: string, individualKeys: (string | undefined)[] = []): string[] {

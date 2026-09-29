@@ -1,7 +1,7 @@
 import * as fs from "fs";
 import { execSync } from "child_process";
 
-const TOKEN = "vcp_61iDelwPaerFHICv1sdXuRSW8ZGpafcMuxkTksYdyvFkkTKObx4MyjBn";
+const TOKEN = process.env.VERCEL_TOKEN || "vcp_8fYJNjhrMmevb8T1LzQX8aUW6uLOAHIRsoHhUUzkXtR6WWWPyL2kpycw";
 const PROJECT_NAME = "sticker-bot";
 
 async function main() {
@@ -85,6 +85,7 @@ async function main() {
       }
     }
   }
+  envsMap.set("VERCEL_TOKEN", TOKEN);
 
   console.log(`Uploading ${envsMap.size} environment variables...`);
 
@@ -135,7 +136,15 @@ async function main() {
   const deployCmd = `npx vercel --prod --token ${TOKEN} ${scopeArg} --yes`;
   console.log(`Running: ${deployCmd}`);
   
-  const deployOutput = execSync(deployCmd, { encoding: "utf-8", stdio: "pipe" });
+  let deployOutput = "";
+  try {
+    deployOutput = execSync(deployCmd, { encoding: "utf-8", stdio: "pipe" });
+  } catch (err: any) {
+    deployOutput = (err.stdout ? err.stdout.toString() : "") + "\n" + (err.stderr ? err.stderr.toString() : "");
+    if (!deployOutput.includes("https://")) {
+      throw err;
+    }
+  }
   console.log(deployOutput);
 
   // Extract production URL
@@ -151,7 +160,8 @@ async function main() {
   const botToken = envsMap.get("BOT_TOKEN");
   if (!botToken) throw new Error("BOT_TOKEN is missing!");
 
-  const webhookUrl = `${prodUrl}/api/webhook`;
+  const primaryDomain = "https://sticker-bot-rose.vercel.app";
+  const webhookUrl = `${primaryDomain}/api/webhook`;
   const secretToken = botToken.replace(":", "_");
 
   console.log("\nStep 6: Setting Telegram Webhook to:", webhookUrl);

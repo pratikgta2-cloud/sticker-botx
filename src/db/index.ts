@@ -1,5 +1,5 @@
 import postgres from "postgres";
-import { DATABASE_URL, DATABASE_URL_2, ARCHIVE_DATABASE_URL, BLOCKED_UNREG_USER_IDS, isUnregBlocked } from "../config.js";
+import { DATABASE_URL, DATABASE_URL_2, ARCHIVE_DATABASE_URL, OLD_COCKROACH_DATABASE_URL, BLOCKED_UNREG_USER_IDS, isUnregBlocked } from "../config.js";
 import { isGameText } from "../utils/game-filter.js";
 
 export const sql = postgres(DATABASE_URL, {
@@ -37,6 +37,14 @@ export function getSqlArchive() {
   return _sqlArchive;
 }
 
+let _sqlOldCockroach: any = null;
+export function getSqlOldCockroach() {
+  if (!_sqlOldCockroach && OLD_COCKROACH_DATABASE_URL) {
+    _sqlOldCockroach = postgres(OLD_COCKROACH_DATABASE_URL, { ssl: "require", max: 1, idle_timeout: 10, connect_timeout: 3, prepare: false });
+  }
+  return _sqlOldCockroach;
+}
+
 export function getAllDbs() {
   const dbs = [sql];
   try {
@@ -55,6 +63,10 @@ export function getAllReadDbs() {
   try {
     const arc = getSqlArchive();
     if (arc) dbs.push(arc);
+  } catch { }
+  try {
+    const oldCr = getSqlOldCockroach();
+    if (oldCr) dbs.push(oldCr);
   } catch { }
   return dbs;
 }
