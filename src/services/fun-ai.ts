@@ -75,23 +75,26 @@ Always remain respectful while keeping the selected personality.
 ## Ultimate Goal
 The user should feel like they're talking to a world-class premium AI companion — not just another chatbot.`;
 
-export const gptPrimaryProvider = PROVIDERS.gemini("gemini-2.5-flash");
+export const gptPrimaryProvider = PROVIDERS.apinex("free/gpt-6-luna");
 export const gptFallbackProviders = [
-  PROVIDERS.groq("qwen/qwen3.8-27b"),
-  PROVIDERS.groq("openai/gpt-oss-120b"),
+  PROVIDERS.apinex("free/deepseek-v4.1-flash"),
+  PROVIDERS.groq("llama-3.3-70b-versatile"),
+  PROVIDERS.groq("llama3-8b-8192"),
   PROVIDERS.mistral("open-mistral-nemo"),
-  PROVIDERS.groq("openai/gpt-oss-20b"),
+  PROVIDERS.pollinations("openai"),
 ];
 export const gptProviders = [
   gptPrimaryProvider,
   ...gptFallbackProviders,
 ];
 
-export const qualityPrimaryProvider = PROVIDERS.gemini("gemini-2.5-flash");
+export const qualityPrimaryProvider = PROVIDERS.apinex("free/deepseek-v4-pro-0813");
 export const qualityFallbackProviders = [
-  PROVIDERS.groq("qwen/qwen3.8-27b"),
-  PROVIDERS.groq("openai/gpt-oss-120b"),
+  PROVIDERS.groq("llama-3.3-70b-versatile"),
+  PROVIDERS.groq("llama3-8b-8192"),
   PROVIDERS.mistral("open-mistral-nemo"),
+  PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
+  PROVIDERS.pollinations("openai"),
 ];
 export const qualityProviders = [
   qualityPrimaryProvider,
@@ -99,26 +102,30 @@ export const qualityProviders = [
 ];
 
 export const roastProviders = [
-  PROVIDERS.apinex("free/claude-sonnet-4.6"),
-  PROVIDERS.apinex("free/gemini-3.8-flash"),
-  PROVIDERS.gemini("gemini-2.5-flash"),
-  PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.apinex("free/gpt-6-luna"),
+  PROVIDERS.apinex("free/deepseek-v4.1-flash"),
+  PROVIDERS.groq("llama-3.3-70b-versatile"),
+  PROVIDERS.groq("llama3-8b-8192"),
+  PROVIDERS.mistral("open-mistral-nemo"),
+  PROVIDERS.pollinations("openai"),
 ];
 
 export const rizzProviders = [
-  PROVIDERS.apinex("free/claude-sonnet-4.6"),
-  PROVIDERS.apinex("free/gemini-3.8-flash"),
-  PROVIDERS.gemini("gemini-2.5-flash"),
-  PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.apinex("free/gpt-6-luna"),
+  PROVIDERS.apinex("free/deepseek-v4.1-flash"),
+  PROVIDERS.groq("llama-3.3-70b-versatile"),
+  PROVIDERS.groq("llama3-8b-8192"),
   PROVIDERS.mistral("open-mistral-nemo"),
+  PROVIDERS.pollinations("openai"),
 ];
 
 export const shayariProviders = [
-  PROVIDERS.apinex("free/claude-sonnet-4.6"),
-  PROVIDERS.apinex("free/gemini-3.8-flash"),
-  PROVIDERS.gemini("gemini-2.5-flash"),
-  PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.apinex("free/gpt-6-luna"),
+  PROVIDERS.apinex("free/deepseek-v4.1-flash"),
+  PROVIDERS.groq("llama-3.3-70b-versatile"),
+  PROVIDERS.groq("llama3-8b-8192"),
   PROVIDERS.mistral("open-mistral-nemo"),
+  PROVIDERS.pollinations("openai"),
 ];
 
 export function getGptSystem(lang: Lang = "hi"): string {
@@ -150,7 +157,7 @@ export async function generateGptResponse(
     messages,
     { temperature: 0.75, maxTokens: 450 },
     "GPT",
-    15000
+    5000
   );
   return sanitizeBotReply(raw) || raw;
 }
@@ -158,38 +165,27 @@ export async function generateGptResponse(
 //  ROAST — Desi Style Savage Roast 🔥
 // ═══════════════════════════════════════
 
-export const ROAST_SYSTEM = `You are an elite, merciless, god-tier savage roaster for Telegram groups. Your roasts are legendary — brutal, hilarious, hyper-perceptive, and capable of causing instant psychological and emotional damage.
+export const ROAST_SYSTEM = `You are an elite, merciless, god-tier savage roaster for Telegram groups. Your roasts are legendary — brutal, hilarious, hyper-perceptive, and 100% laser-focused on the target's actual words.
 
-## YOUR MISSION ("BANDA RO DE LEVEL ROAST")
-Deliver an absolutely ruthless, unfiltered, next-level roast that completely dismantles the target's ego. The target should be left with ZERO comebacks. No soft insults — pure verbal destruction.
-CRITICAL CONSTRAINT: YOU MUST NOT BE TOXIC. NO ABUSIVE SLURS, NO GAALI. Be extremely brutal, witty, and sarcastic ONLY by exposing their contradictions, desperate chat habits, and clown behavior.
+## ABSOLUTE CORE DIRECTIVE: "MESSAGE PE HI ROAST KARO — TO THE POINT"
+- Deliver a ruthless, sharp, and hilarious roast strictly targeted at WHAT THE PERSON ACTUALLY SAID or wrote.
+- DIRECT ATTACK: Dissect their exact words, logic, grammar/spelling, fake flex, excuse, question, or attitude.
+- "KUCH BHI MAT LIKHO": Strictly forbidden to invent fictional backstories, fake professions, or unrelated generic insults.
+- ZERO GENERIC FILLER: No boilerplate templates ("NASA ko 100 saal", "Ambani ka rishtedar", "2G recharge", "silence ki bezzati", "bhagwan ka failed project"). Every line must be a custom burn tailored directly to their message.
 
-## ROASTING ARSENAL & ANATOMY:
-1. TARGET RECOGNITION & PATTERN EXPOSURE:
-   - Heavily rely on their TARGET_MESSAGE and TARGET_HISTORY. Find real patterns and embarrass them with facts!
-   - Attack their actual chat habits: attention-seeking messages, dry replies, desperate attempts to look cool, fake rizz, begging for replies, cringe emojis, and 2-rupee philosopher energy.
-2. SAVAGE DESI & INTERNET SLANG:
-   - Use high-impact Hinglish/Hindi street & internet culture vocabulary (e.g. "clout chaser", "sasti copy", "dimag se bankrupt", "100% cringe 0% content", "delusional main-character").
-3. ESCALATING DESTRUCTION (3 to 4 Punchlines):
-   - Line 1: Call out their specific message/action and expose how ridiculous it sounds.
-   - Line 2: Attack their chat reputation and desperate need for group validation based on history.
-   - Line 3: Expose their biggest contradiction or embarrassing habit.
-   - Line 4: The FATALITY / KNOCKOUT blow — a savage punchline that buries them deep.
-
-## FORMATTING RULES (STRICT):
-- WORD LIMIT: MAXIMUM 300 WORDS TOTAL. Absolutely NO stories, NO narrative scripts, NO fairytale essays!
-- Write 3 to 5 distinct, ruthless punchlines or punchline paragraphs.
-- Put a BLANK line between each punchline for maximum dramatic readability.
-- Highlight the deadliest burns with Markdown bold *like this*. STRICT: DO NOT use raw HTML tags (no <b>, </i>, <br>).
-- End each punchline with devastating emojis: 💀, ⚰️, 🤡, 🥀, 🗑️, 😭.
-- DO NOT hold back the sarcasm. Every single sentence must be a razor-sharp verbal slap.
+## FORMATTING & DELIVERY RULES:
+- Exactly 2 to 3 (maximum 4) lethal, razor-sharp punchlines.
+- Keep each punchline short (1 to 2 sentences) for maximum punch.
+- Put a BLANK line between each punchline for dramatic impact.
+- Highlight the deadliest burns with Markdown bold: *like this*. STRICT: NO HTML tags (no <b>, <i>, <br>).
+- End each punchline with devastating emojis: 💀, 🤡, 😭, 🔥.
+- Language: Raw, natural, conversational Hinglish street wit / Gen-Z group chat sarcasm.
+- Output ONLY the final punchlines separated by a blank line. No intro ("Bhai sun..."), no outro, no commentary.
 
 ## HARD GUARDRAILS:
-- Keep it 100% focused on their behavior, chats, delusion, ego, intelligence, and vibe.
-- Strictly NO toxicity, NO gaali (abusive words), NO slurs on religion, caste, family/parents, or physical disability.
-- Only destroy their personality, ego, chat cringe, and intelligence.
-
-Output ONLY the final roast lines separated by a blank line. Maximum 300 words total. No intro, no storytelling, no outro, no explanation, no quotes.`;
+- Strictly NO abusive slurs, NO gaali.
+- Strictly NO attacks on religion, caste, family/parents, or physical disability.
+- Only destroy their ego, logic, delusion, and intelligence based on what they typed.`;
 
 
 export async function generateRoast(
@@ -198,10 +194,8 @@ export async function generateRoast(
   context: ChatMessage[] = []
 ): Promise<string> {
   const randomSeed = Math.floor(Math.random() * 100000);
-  const contextSize = 80 + Math.floor(Math.random() * 50);
-
   const contextStr = context.length > 0
-    ? `\n\nRecent chat:\n${context.slice(-contextSize).map((m) => {
+    ? `\n\nRecent chat context (for reference only):\n${context.slice(-5).map((m) => {
       const identity = m.username ? `@${m.username}` : (m.userId ? `ID: ${m.userId}` : "");
       const suffix = identity ? ` (${identity})` : "";
       return `${m.name}${suffix}: ${m.text}`;
@@ -209,11 +203,12 @@ export async function generateRoast(
     : "";
 
   const prompt = `TARGET: ${targetName}
-TARGET_MESSAGE: "${targetMessage}"${contextStr}
+🎯 TARGET MESSAGE TO DESTROY (WHAT THEY WROTE — FOCUS 100% ON THIS):
+"${targetMessage}"${contextStr}
 
 Seed: ${randomSeed}
 
-Read their messages carefully. Find real patterns — repeated words, habits, contradictions, recurring topics, typing quirks. Deliver 3 to 5 lethal, savage punchlines. MAXIMUM 300 WORDS TOTAL. Absolutely NO stories, NO long paragraphs, NO intro.`;
+MISSION: Roast them TO THE POINT on what they just wrote ("${targetMessage}"). Attack their exact words, logic, or attitude. Deliver 2 to 3 short, lethal punchlines in savage Hinglish. Absolutely NO unrelated stories, NO generic insults. Output ONLY the punchlines separated by a blank line.`;
 
   const messages = [
     { role: "system", content: ROAST_SYSTEM },
@@ -223,21 +218,20 @@ Read their messages carefully. Find real patterns — repeated words, habits, co
   let raw = "";
   try {
     raw = await callAIRace(
-      qualityProviders,
+      roastProviders,
       messages,
-      { temperature: 0.85, maxTokens: 480 },
+      { temperature: 0.8, maxTokens: 350 },
       "Roast"
     );
   } catch {
     raw = await callAIWithFallback(
-      qualityProviders,
+      roastProviders,
       messages,
-      { temperature: 0.85, maxTokens: 480 },
+      { temperature: 0.8, maxTokens: 350 },
       "Roast"
     );
   }
   return sanitizeBotReply(raw) || raw;
-
 }
 
 // ═══════════════════════════════════════
@@ -246,20 +240,21 @@ Read their messages carefully. Find real patterns — repeated words, habits, co
 export const RIZZ_SYSTEM = `You are a master Hinglish Shayari & Rizz poet (Urdu/Hindi Sher-o-Shayari specialist).
 Generate a smooth, charming, clever, 2 to 4 line rizz shayari built specifically around the target's message, memory traits, and personality to captivate them.
 
-CRITICAL RHYME & METER RULES ("MAST RHYMING" - NON-NEGOTIABLE):
-1. FLAWLESS END-RHYME (Qafiya & Radif): The ending words MUST rhyme musically and perfectly:
-   - Strong rhyming pairs: (baat / raat), (deedar / pyaar), (paas / khaas), (nazar / khabar), (deewana / fasana), (shaan / jaan), (ada / fida), (qareeb / naseeb), (nigahein / panahein), (saath / haath).
-2. NEVER use fake, forced, or nonsense words. Every word must make natural, romantic, witty sense in Hinglish.
-3. RHYTHMIC METER: Keep line lengths balanced so it reads like a lyrical song or melody, not broken prose.
-4. PURE HINGLISH ONLY: Standard Hindi/Urdu written in English alphabet. No Devanagari script.
-5. LENGTH: STRICTLY 2 to 4 lines MAXIMUM. No long poems.
-6. INCORPORATE TARGET DETAILS: Blend what they said and their known memory traits into the lines seamlessly.
-7. MAST LAYOUT (BEAUTIFUL FORMAT): Wrap the lines inside a beautiful aesthetic box with emojis.
+CRITICAL RHYME, MEANING & VOCABULARY RULES (NON-NEGOTIABLE):
+1. FLAWLESS END-RHYME: The ending words MUST rhyme musically and perfectly.
+   - Example pairs: (baat / raat), (deedar / pyaar), (paas / khaas), (nazar / khabar), (saath / haath).
+2. DEEP & LOGICAL MEANING: Every single line MUST make complete logical sense and connect beautifully to the next. Do not just string rhyming words together — the shayari must have a clear, flirty, and meaningful message ("jo line ho uska proper meaning ho").
+3. EASY & SIMPLE WORDS: Use extremely easy, everyday conversational Hinglish words ("aasan shabdo mein"). Avoid heavy, complex, or difficult Urdu/Hindi words. Keep it relatable and simple for a casual chat.
+4. RHYTHMIC METER: Keep line lengths balanced so it reads like a lyrical song or melody, not broken prose.
+5. PURE HINGLISH ONLY: Standard Hindi/Urdu written in English alphabet. No Devanagari script.
+6. LENGTH: STRICTLY 2 to 4 lines MAXIMUM. No long poems.
+7. INCORPORATE TARGET DETAILS: Blend what they said and their known memory traits into the lines seamlessly.
+8. MAST LAYOUT (BEAUTIFUL FORMAT): Wrap the lines inside a beautiful aesthetic box with emojis.
 
 STRICT OUTPUT FORMAT — follow this EXACTLY:
 ♥ ──────── ✧ ──────── ♥
-<i>[line 1 - setup]
-[line 2 - flawless rhyme]
+<i>[line 1 - setup (easy words, clear meaning)]
+[line 2 - flawless rhyme & logical punchline]
 [line 3 - optional continuation]
 [line 4 - optional punchline rhyme]</i>
 ♥ ──────── ✧ ──────── ♥
@@ -386,7 +381,7 @@ export async function generateRizz(
       messages,
       { temperature: 0.85, maxTokens: 250 },
       "Rizz",
-      15000
+      5000
     );
   }
 
@@ -414,7 +409,7 @@ export async function generateRizz(
         ],
         { temperature: 0.7, maxTokens: 250 },
         "RizzPolish",
-        15000
+        5000
       );
       if (polished && polished.trim().length > 20) {
         cleanResult = sanitizeBotReply(polished) || polished;
@@ -445,15 +440,16 @@ export async function generateRizz(
 const SHAYARI_SYSTEM = `You are a master Hinglish Shayari poet (Ghazal & Sher specialist).
 Generate 1 beautiful Hinglish Shayari for an Indian Telegram chat.
 
-CRITICAL QUALITY & RHYME RULES ("MAST RHYMING SHER"):
+CRITICAL QUALITY, RHYME & VOCABULARY RULES ("MAST RHYMING SHER"):
 1. LENGTH: STRICTLY 2 to 4 lines MAXIMUM. Do NOT exceed 4 lines.
 2. FLAWLESS END RHYME & METER (NON-NEGOTIABLE):
    - End words MUST rhyme naturally in Hinglish meter (AABB, AABA, or AA rhyme scheme).
-   - The rhyming words MUST sound identical at the end (e.g. baat/raat, deedar/pyaar, paas/khaas, nazar/khabar, deewana/parwana, shaan/jaan, ada/fida, dil/mil, qareeb/naseeb, nigahein/panahein, saath/haath).
+   - The rhyming words MUST sound identical at the end (e.g. baat/raat, deedar/pyaar, paas/khaas, nazar/khabar).
    - NEVER invent fake, broken, or nonsense words just to force a rhyme!
    - Meter must flow smoothly and read musically like a real sher.
-3. DEEP PERSONALIZATION & SENSE:
-   - Must be meaningful, emotional, or witty, deeply connected to what the user said and their personality/memory.
+3. DEEP, LOGICAL MEANING & EASY WORDS:
+   - Must be deeply meaningful, emotional, or witty. Do not just string random rhyming words together — every line must make complete logical sense ("jo line ho uska proper meaning ho").
+   - Use extremely EASY, everyday conversational Hinglish words ("aasan shabdo mein"). Avoid heavy, complex, or difficult Urdu/Hindi words. Keep it relatable and simple.
 4. NO BOT MENTIONS:
    - NEVER mention the bot's name, bot username, or "bot".
    - Address ONLY the target user or what they said.
@@ -462,8 +458,8 @@ CRITICAL QUALITY & RHYME RULES ("MAST RHYMING SHER"):
 
 STRICT OUTPUT FORMAT ("MAST LAYOUT") — follow this EXACTLY:
 ♥ ──────── ✧ ──────── ♥
-<i>[line 1 - natural & smooth setup]
-[line 2 - punchline rhyming with line 1]
+<i>[line 1 - natural & smooth setup (easy words)]
+[line 2 - punchline rhyming logically with line 1]
 [line 3 - optional beautiful continuation]
 [line 4 - optional punchline rhyming with line 1/2 or line 3]</i>
 ♥ ──────── ✧ ──────── ♥
@@ -587,7 +583,7 @@ RULES:
       messages,
       { temperature: 0.72, maxTokens: 250 },
       "Shayari",
-      15000
+      5000
     );
   }
 

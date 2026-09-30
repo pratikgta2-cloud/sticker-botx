@@ -1,13 +1,11 @@
 import { Context } from "grammy";
 import { getChatHistoryAsync, getLatestMessageIdForUser } from "../services/chat-history.js";
-import { assembleContext } from "../services/context-builder.js";
 import { generateAntiRepeatResponse } from "../services/anti-repeat.js";
 import { runMemoryExtraction } from "../services/memory-engine.js";
 import { ChatMessage as AiChatMessage, isAIRefusal } from "../services/ai-client.js";
-import { ROAST_SYSTEM, qualityProviders, roastProviders } from "../services/fun-ai.js";
+import { ROAST_SYSTEM, roastProviders } from "../services/fun-ai.js";
 import { pickRoastGenre, describeGenre } from "../services/roast-genres.js";
 import { getUserMessagesFromDb } from "../db/index.js";
-import { getLangForContext } from "../utils/i18n.js";
 import { filterProfanityAndToxicity } from "../utils/text-sanitizer.js";
 import { isOwner } from "../config.js";
 
@@ -108,21 +106,28 @@ async function sendRoastReply(
 }
 
 const FALLBACK_ROASTS = [
-  "<b>Bhai tu group me bolta hai toh lagta hai kisi ne silence ki bezzati kar di</b> 💀\n\n<i>Teri aukaat aur tere messages dono out of coverage rehte hain</i> 😭\n\n<i>Itna fake confidence lata kahan se hai, aine me khud ko dekh ke sharm nahi aati?</i> 🫠\n\n<b>Group me sab tera mazaak udaate hain jab tu offline rehta hai</b> ⚰️",
-  "<b>Tere hone na hone se kisi ko ratti bhar fark nahi padta, bas notification barbad hoti hai</b> 💀\n\n<i>Har message me attention aise maangta hai jaise bhikari chillar maange</i> 😭\n\n<i>Dimag me 2G connection hai aur baatein billionaire wali karta hai</i> 🤡\n\n<b>Thoda chup rehna seekh le, shayad koi galti se teri izzat kar le</b> 🔥",
-  "<b>Tere messages dekh ke AI bhi confuse hai ki tu insaan hai ya bhagwan ka failed project</b> 💀\n\n<i>Flex aise karta hai jaise Ambani ka rishtedar ho, jabki aukaat 10 rupaye ke recharge ki bhi nahi</i> 😭\n\n<i>Teri baaton ka logic dhoondhne NASA ko bhi 100 saal lagenge</i> 🫠\n\n<b>Bhagwan ne shakal aur akal dono dete waqt tujhe skip kar diya tha</b> ⚰️",
-  "<b>Bhai tu group ka woh member hai jisko koi personally yaad tak nahi karta</b> 💀\n\n<i>Jitna effort yahan cool banne me laga raha hai, utna career pe lagata toh aaj roti kha raha hota</i> 😭\n\n<i>Tera har dialogue ek suicide attempt jaisa flop hota hai</i> 🤡\n\n<b>Bas kar bhai, phone lock kar aur kone me jaake thoda ro le</b> ⚰️"
+  "<b>Bhai tu group me bolta hai toh lagta hai kisi ne silence ki bezzati kar di</b> 💀\n\n<i>Logic ka door-door tak pata nahi rehta</i> 😭\n\n<b>Thoda chup rehna seekh le, shayad koi galti se samajhdaar samajh le</b> 🔥",
+  "<b>Tere hone na hone se kisi ko ratti bhar fark nahi padta, bas notification barbad hoti hai</b> 💀\n\n<i>Kuch dhang ka bolne ko na ho toh shaant rehna bhi ek option hota hai</i> 🤡\n\n<b>Delete kar de message, isse pehle log screenshot le lein</b> ⚰️",
+  "<b>Tere messages dekh ke lagta hai dimag me 0% battery bachi hai</b> 💀\n\n<i>Har baar bina soche bolne ka record banayega kya?</i> 😭\n\n<b>Agli baar kuch likhne se pehle 10 baar soch liya kar</b> 🫠",
 ];
 
-
-function getRandomFallbackRoast(): string {
+function getFallbackRoast(targetMessage?: string): string {
+  if (targetMessage && targetMessage.trim().length > 0 && !targetMessage.startsWith("[")) {
+    const cleanMsg = targetMessage.slice(0, 60).replace(/[<>&]/g, "").trim();
+    const messageBasedFallbacks = [
+      `<b>"${cleanMsg}" bolte waqt dimaag flight mode pe daal diya tha kya?</b> 💀\n\n<i>Group me aisi baatein likh ke khud ki bezzati karwane ka alag hi confidence hai</i> 😭\n\n<b>Delete kar de message, isse pehle log screenshot le lein</b> 🤡`,
+      `<b>Itna overconfidence aata kahan se hai ye "${cleanMsg}" likhne ke liye?</b> 💀\n\n<i>Logic ka door-door tak pata nahi, bas send button dabane ki jaldi rehti hai</i> 😭\n\n<b>Thoda chup rehna seekh le, shayad koi galti se samajhdaar samajh le</b> ⚰️`,
+      `<b>Tere is message "${cleanMsg}" ko dekh ke lagta hai battery 1% pe chal rahi hai</b> 💀\n\n<i>Kuch dhang ka bolne ko na ho toh shaant rehna bhi ek option hota hai</i> 🫠\n\n<b>Next time kuch bolne se pehle 100 baar soch liya kar</b> 🔥`,
+    ];
+    return messageBasedFallbacks[Math.floor(Math.random() * messageBasedFallbacks.length)];
+  }
   return FALLBACK_ROASTS[Math.floor(Math.random() * FALLBACK_ROASTS.length)];
 }
 
 const ROAST_LOADING_MSGS = [
   "🎯 Target lock ho gaya... destruction loading...",
   "🔥 Roast calibrate ho raha hai... bohot bura hone wala hai...",
-  "💀 Evidence collect ho rahi hai... roast incoming...",
+  "💀 Message scan ho raha hai... roast incoming...",
   "⚡ Savage mode activated... punchlines loading...",
   "🎤 Mic check... destruction sequence initiated..."
 ];
@@ -160,11 +165,26 @@ export async function roastHandler(ctx: Context) {
   let repliedText = "";
   let explicitReplyId: number | undefined;
 
-  // Option 1: Reply to someone
+  const rawCommandText = msg?.text || msg?.caption || "";
+  const commandArg = rawCommandText.replace(/^\/roast(?:@\w+)?\s*/i, "").trim();
+
+  const extractMessageText = (targetMsg: any): string => {
+    if (!targetMsg) return "";
+    if (targetMsg.text) return targetMsg.text;
+    if (targetMsg.caption) return targetMsg.caption;
+    if (targetMsg.sticker) return `[Sticker: ${targetMsg.sticker.emoji || "sticker"}]`;
+    if (targetMsg.photo) return "[Photo / Image]";
+    if (targetMsg.video) return "[Video]";
+    if (targetMsg.animation) return "[GIF / Animation]";
+    if (targetMsg.voice) return "[Voice Note]";
+    return "[Media message]";
+  };
+
+  // Option 1: User replied to someone's message
   if (reply && reply.from) {
     if (reply.from.id === ctx.me?.id || reply.from.is_bot) {
       const replyToId = reply.message_id || msg?.message_id;
-      await ctx.reply("🤖 *Apne hi Masterchef Paw Paw ko fry karega?!* Main toh 5-star biryani hoon! Kisi baasi/jale huye snack ko tag karo! 😼🍲", {
+      await ctx.reply("🤖 *Apne hi Paw Paw ko fry karega?!* Main toh 5-star biryani hoon! Kisi baasi/jale huye snack ko tag karo! 😼🍲", {
         parse_mode: "Markdown",
         reply_parameters: replyToId ? { message_id: replyToId } : undefined,
       });
@@ -173,29 +193,65 @@ export async function roastHandler(ctx: Context) {
     targetUserId = reply.from.id;
     targetName = reply.from.first_name || "Unknown";
     targetUsername = reply.from.username || "";
-    repliedText = reply.text || reply.caption || (reply.sticker ? `[Sticker: ${reply.sticker.emoji || "sticker"}]` : (reply.photo ? "[Photo]" : ""));
+    repliedText = extractMessageText(reply);
     explicitReplyId = reply.message_id;
   }
 
   // Option 2: Mention someone in command (e.g. /roast @username)
-  if (!targetUserId && msg?.text) {
-    const mentionMatch = msg.text.match(/@([a-zA-Z0-9_]{5,32})/);
-    if (mentionMatch) {
+  if (!targetUserId && commandArg) {
+    const mentionMatch = commandArg.match(/@([a-zA-Z0-9_]{5,32})/);
+    if (mentionMatch && chatId) {
       const username = mentionMatch[1].toLowerCase();
-      // Try to find this user in the history logs of the chat
-      if (chatId) {
-        const history = await getChatHistoryAsync(chatId, 150);
-        const matched = history.find((m) => m.username?.toLowerCase() === username);
-        if (matched) {
-          targetUserId = matched.userId;
-          targetName = matched.name;
-          targetUsername = matched.username || "";
+      const history = await getChatHistoryAsync(chatId, 150);
+      const matched = history.find((m) => m.username?.toLowerCase() === username);
+      if (matched) {
+        targetUserId = matched.userId;
+        targetName = matched.name;
+        targetUsername = matched.username || "";
+        const targetMsgs = history.filter((m) => m.userId === targetUserId && m.text);
+        if (targetMsgs.length > 0) {
+          const latest = targetMsgs[targetMsgs.length - 1];
+          repliedText = latest.text;
+          explicitReplyId = latest.messageId;
         }
       }
     }
   }
 
-  // Owner is off-limits (unless the owner is roasting himself)
+  // Option 3: User typed a custom statement / topic to roast (e.g. /roast Main 100kg uthata hoon)
+  if (!targetUserId && commandArg && !commandArg.startsWith("@") && ctx.from) {
+    targetUserId = ctx.from.id;
+    targetName = ctx.from.first_name || "User";
+    targetUsername = ctx.from.username || "";
+    repliedText = commandArg;
+    explicitReplyId = msg?.message_id;
+  }
+
+  // Option 4: Standalone /roast in group without reply or args -> pick recent active chatter and roast their message
+  if (!targetUserId && chatId && ctx.chat?.type !== "private") {
+    const history = (await getChatHistoryAsync(chatId, 150)).filter(
+      (m) => !isOwner(m.userId) && m.userId !== ctx.me?.id && m.text
+    );
+    if (history.length > 0) {
+      const randomMsg = history[Math.floor(Math.random() * history.length)];
+      targetUserId = randomMsg.userId;
+      targetName = randomMsg.name || "Member";
+      targetUsername = randomMsg.username || "";
+      repliedText = randomMsg.text;
+      explicitReplyId = randomMsg.messageId;
+    }
+  }
+
+  // If DM without reply and without text
+  if (!targetUserId || !repliedText) {
+    await ctx.reply("Kisi ke message pe reply karke /roast lagao, ya likho:\n`/roast [wo baat jo roast karni ho]`", {
+      parse_mode: "Markdown",
+      reply_to_message_id: msg?.message_id,
+    });
+    return;
+  }
+
+  // Owner is off-limits
   if (isOwner(targetUserId) && !isOwner(ctx.from?.id)) {
     await ctx.reply("🍲 *Mere malik ko fry karun?!* Unhi ke diye huye ration se mera kitchen chalta hai! 🐱🫡", {
       parse_mode: "Markdown",
@@ -217,7 +273,6 @@ export async function roastHandler(ctx: Context) {
         }
       );
 
-      // Ye timer message automatic 2 minute (120,000 ms) baad delete ho jaye
       if (chatId && warningMsg?.message_id) {
         setTimeout(() => {
           ctx.api.deleteMessage(chatId, warningMsg.message_id).catch(() => {});
@@ -231,286 +286,106 @@ export async function roastHandler(ctx: Context) {
 
   recordRoastUsage();
 
-  // Scenario A: Resolved target (by reply or mention)
-  if (targetUserId && chatId) {
-    // Read extensive chat history (up to 300)
-    const history = (await getChatHistoryAsync(chatId, 300)).filter((m) => !isOwner(m.userId));
+  const userTag = targetUsername
+    ? `@${targetUsername}`
+    : `<a href="tg://user?id=${targetUserId}">${escapeHtml(targetName)}</a>`;
 
-    // Fetch deep database history for ammo (150+ messages)
-    const dbArchive = await getUserMessagesFromDb(chatId, targetUserId, 150);
-    const liveMsgs = history.filter((m) => m.userId === targetUserId).map((m) => m.text);
-    const pastMessages = Array.from(new Set([...dbArchive, ...liveMsgs]))
-      .filter((t) => t !== repliedText)
-      .slice(-100);
+  const targetReplyId = explicitReplyId || (chatId ? getLatestMessageIdForUser(chatId, targetUserId) : undefined) || msg?.message_id;
 
-    const fallbackContent = pastMessages.length > 0
-      ? `\n- ` + pastMessages.join("\n- ")
-      : "No recent messages";
-
-    // Build user tag for notification
-    const userTag = targetUsername
-      ? `@${targetUsername}`
-      : `<a href="tg://user?id=${targetUserId}">${escapeHtml(targetName)}</a>`;
-
-    // Reply to TARGET message with safe parameter
-    const targetReplyId = explicitReplyId || getLatestMessageIdForUser(chatId, targetUserId) || msg?.message_id;
-
-    const loadingMsg = ROAST_LOADING_MSGS[Math.floor(Math.random() * ROAST_LOADING_MSGS.length)];
-    const statusMsg = await ctx.reply(loadingMsg, {
-      reply_parameters: targetReplyId ? { message_id: targetReplyId, allow_sending_without_reply: true } : undefined,
-    });
-
-    try {
-      // Compile chat context
-      const chatContext = history.map((m) => ({
-        name: m.name || "Unknown",
-        text: m.text,
-        userId: m.userId,
-        username: m.username,
-      }));
-
-      // 1. Assemble system prompt (Modes + Memories + Genres)
-      const { systemPrompt } = await assembleContext(chatId, targetUserId, ROAST_SYSTEM);
-
-      // 2. Pick a never-repeating roast genre combo (persona × format × twist × domain)
-      const genre = pickRoastGenre(chatId);
-      const genreInstruction = describeGenre(genre, "hi");
-      const randomSeed = Math.floor(Math.random() * 1000000);
-      console.log(`[Roast] roast_style=${genre.key}`);
-
-      const contextStr = chatContext.length > 0
-        ? `\n\nRecent chat context:\n${chatContext.slice(-120).map((m) => {
-            const identity = m.username ? `@${m.username}` : (m.userId ? `ID: ${m.userId}` : "");
-            const suffix = identity ? ` (${identity})` : "";
-            return `${m.name}${suffix}: ${m.text}`;
-          }).join("\n")}`
-        : "";
-
-      const taggedSection = repliedText
-        ? `TARGET_MESSAGE (what they just said):
-"${repliedText}"
-
-TARGET_HISTORY (their past messages — find real patterns, habits, contradictions, repeated phrases):${fallbackContent}`
-        : `TARGET_HISTORY:${fallbackContent}`;
-
-      const prompt = `TARGET: ${targetName} (${targetUsername ? `@${targetUsername}` : "User"})
-${taggedSection}${contextStr}
-
-[GENRE DIRECTIVE & STYLE]:
-${genreInstruction}
-
-Seed: ${randomSeed}
-
-MISSION: Unleash an UNFILTERED, BRUTAL, GOD-TIER SAVAGE ROAST ("Banda ro de level bezzati"):
-1. Read their messages and history carefully. Pinpoint their exact clown behavior, fake attitude, desperate attention-seeking, dry replies, and recurring contradictions.
-2. Deliver 3 to 5 lethal, savage punchlines with razor-sharp Hinglish street slang.
-3. LENGTH LIMIT: STRICT MAXIMUM 300 WORDS TOTAL. Absolutely NO fairytale stories, NO long narrative essays, NO bedtime stories!
-4. Put a blank line between every punchline. Highlight key insults with *bold* (STRICT: do NOT output raw HTML tags like <b> or <i>).
-5. Deliver a final knockout hit so savage that they contemplate quitting Telegram. Zero mercy, zero generic fillers!
-6. OUTPUT ONLY the punchlines: NO titles, headers (no 'BREAKING NEWS:', 'AUTOPSY REPORT:'), bullet numbers, or intro/outros.`;
-
-      const roastSystemOverride = `${systemPrompt}
-
-[ROAST COMMAND ABSOLUTE DIRECTIVE — "BANDA RO DE LEVEL"]:
-- MAXIMUM 300 WORDS TOTAL (Strict ceiling).
-- Absolutely NO long stories or narrative essays. Every line must be a direct, devastating verbal assault.
-- Deliver 3 to 5 savage, hard-hitting roast sections separated by blank lines.
-- Dismantle their ego, expose their clown behavior, and leave them with zero comebacks.
-- Razor-sharp, savage Hinglish!`;
-
-      const promptMessages: AiChatMessage[] = [
-        { role: "system", content: roastSystemOverride },
-        { role: "user", content: prompt },
-      ];
-
-      // 3. Call generator with Anti-Repeat Guard and Apinex Sonnet prioritized
-      const roast = await generateAntiRepeatResponse(
-        chatId,
-        "roast",
-        promptMessages,
-        { temperature: 0.85, maxTokens: 480 },
-        roastProviders,
-        { prioritizeFirst: true }
-      );
-
-      const plainUserTag = targetUsername ? `@${targetUsername}` : targetName;
-      await sendRoastReply(ctx, targetReplyId, userTag, plainUserTag, roast);
-
-      try {
-        await ctx.api.deleteMessage(chatId, statusMsg.message_id);
-      } catch {
-        try {
-          await ctx.api.editMessageText(chatId, statusMsg.message_id, "🔥 *Roast Delivered!* 👇", { parse_mode: "Markdown" });
-        } catch {}
-      }
-
-      // 4. Trigger background memory extraction check (fire-and-forget)
-      runMemoryExtraction(chatId).catch((err: any) => {
-        console.error("[Memory] Background extraction trigger failed:", err);
-      });
-    } catch (err: any) {
-      console.error("[Roast] Error generating roast:", err?.message || err);
-      try {
-        const fallback = getRandomFallbackRoast();
-        const plainTag = targetUsername ? `@${targetUsername}` : (targetName || "Bhai");
-        await sendRoastReply(ctx, targetReplyId, userTag, plainTag, fallback);
-      } catch (fallbackErr) {
-        console.error("[Roast] Fallback delivery failed:", fallbackErr);
-      }
-      try {
-        await ctx.api.deleteMessage(chatId, statusMsg.message_id);
-      } catch {
-        try {
-          await ctx.api.editMessageText(chatId, statusMsg.message_id, "🔥 *Roast Delivered!* 👇", { parse_mode: "Markdown" });
-        } catch {}
-      }
-    }
-    return;
-  }
-
-  // Scenario B: No reply and no mention — roast based on recent chat (random target)
-  if (chatId && ctx.chat?.type !== "private") {
-    const history = (await getChatHistoryAsync(chatId, 300)).filter((m) => !isOwner(m.userId));
-    let filteredHistory = history.filter((m) => m.userId !== ctx.me?.id);
-
-    if (filteredHistory.length === 0 && ctx.from) {
-      filteredHistory = [
-        {
-          name: ctx.from.first_name || ctx.from.username || "Member",
-          text: ctx.message?.text || "roast me",
-          userId: ctx.from.id,
-          username: ctx.from.username,
-          timestamp: Date.now(),
-          messageId: ctx.message?.message_id || 0,
-        },
-      ];
-    }
-
-    const randomMsg = filteredHistory[Math.floor(Math.random() * filteredHistory.length)];
-    const randomUserId = randomMsg.userId;
-    const randomUserName = randomMsg.name;
-
-    const dbArchive = await getUserMessagesFromDb(chatId, randomUserId, 150);
-    const liveMsgs = history.filter((m) => m.userId === randomUserId).map((m) => m.text);
-    const userMessages = Array.from(new Set([...dbArchive, ...liveMsgs]));
-
-    const targetMessageContent = userMessages.length > 1
-      ? `\n- ` + userMessages.slice(-100).join("\n- ")
-      : (userMessages[0] || randomMsg.text);
-
-    const userTag = randomMsg.username
-      ? `@${randomMsg.username}`
-      : `<a href="tg://user?id=${randomUserId}">${escapeHtml(randomUserName)}</a>`;
-
-    const targetReplyId = getLatestMessageIdForUser(chatId, randomUserId) || msg?.message_id;
-
-    const loadingMsg = ROAST_LOADING_MSGS[Math.floor(Math.random() * ROAST_LOADING_MSGS.length)];
-    const statusMsg = await ctx.reply(loadingMsg, {
-      reply_parameters: targetReplyId ? { message_id: targetReplyId, allow_sending_without_reply: true } : undefined,
-    });
-
-    try {
-      const chatContext = history.map((m) => ({
-        name: m.name || "Unknown",
-        text: m.text,
-        userId: m.userId,
-        username: m.username,
-      }));
-
-      // 1. Assemble system prompt (Modes + Memories + Genres)
-      const { systemPrompt } = await assembleContext(chatId, randomUserId, ROAST_SYSTEM);
-
-      // 2. Pick a never-repeating roast genre combo (persona × format × twist × domain)
-      const genre = pickRoastGenre(chatId);
-      const genreInstruction = describeGenre(genre, "hi");
-      const randomSeed = Math.floor(Math.random() * 1000000);
-      console.log(`[Roast] roast_style=${genre.key}`);
-
-      const contextStr = chatContext.length > 0
-        ? `\n\nRecent chat:\n${chatContext.slice(-120).map((m) => {
-            const identity = m.username ? `@${m.username}` : (m.userId ? `ID: ${m.userId}` : "");
-            const suffix = identity ? ` (${identity})` : "";
-            return `${m.name}${suffix}: ${m.text}`;
-          }).join("\n")}`
-        : "";
-
-      const prompt = `TARGET: ${randomUserName}
-TARGET_HISTORY (their messages — find real patterns, habits, contradictions, recurring topics):${targetMessageContent}${contextStr}
-
-[GENRE DIRECTIVE & STYLE]:
-${genreInstruction}
-
-Seed: ${randomSeed}
-
-MISSION: Unleash an UNFILTERED, BRUTAL, GOD-TIER SAVAGE ROAST ("Banda ro de level bezzati"):
-1. Read their messages carefully. Pinpoint their exact clown behavior, fake attitude, desperate attention-seeking, dry replies, and recurring contradictions.
-2. Deliver 3 to 5 lethal, savage punchlines with razor-sharp Hinglish street slang.
-3. LENGTH LIMIT: STRICT MAXIMUM 300 WORDS TOTAL. Absolutely NO fairytale stories, NO long narrative essays, NO bedtime stories!
-4. Put a blank line between every punchline. Highlight key insults with *bold* (STRICT: do NOT output raw HTML tags like <b> or <i>).
-5. Deliver a final knockout hit so savage that they contemplate quitting Telegram. Zero mercy, zero generic fillers!
-6. OUTPUT ONLY the punchlines: NO titles, headers (no 'BREAKING NEWS:', 'AUTOPSY REPORT:'), bullet numbers, or intro/outros.`;
-
-      const roastSystemOverride = `${systemPrompt}
-
-[ROAST COMMAND ABSOLUTE DIRECTIVE — "BANDA RO DE LEVEL"]:
-- MAXIMUM 300 WORDS TOTAL (Strict ceiling).
-- Absolutely NO long stories or narrative essays. Every line must be a direct, devastating verbal assault.
-- Deliver 3 to 5 savage, hard-hitting roast sections separated by blank lines.
-- Dismantle their ego, expose their clown behavior, and leave them with zero comebacks.
-- Razor-sharp, savage Hinglish!`;
-
-      const promptMessages: AiChatMessage[] = [
-        { role: "system", content: roastSystemOverride },
-        { role: "user", content: prompt },
-      ];
-
-      // 3. Call generator with Anti-Repeat Guard and Apinex Sonnet prioritized
-      const roast = await generateAntiRepeatResponse(
-        chatId,
-        "roast",
-        promptMessages,
-        { temperature: 0.85, maxTokens: 480 },
-        roastProviders,
-        { prioritizeFirst: true }
-      );
-
-      const plainUserTag = randomMsg.username ? `@${randomMsg.username}` : randomUserName;
-      await sendRoastReply(ctx, targetReplyId, userTag, plainUserTag, roast);
-
-      try {
-        await ctx.api.deleteMessage(chatId, statusMsg.message_id);
-      } catch {
-        try {
-          await ctx.api.editMessageText(chatId, statusMsg.message_id, "🔥 *Roast Delivered!* 👇", { parse_mode: "Markdown" });
-        } catch {}
-      }
-
-      // 4. Trigger background memory extraction check (fire-and-forget)
-      runMemoryExtraction(chatId).catch((err: any) => {
-        console.error("[Memory] Background extraction trigger failed:", err);
-      });
-    } catch (err: any) {
-      console.error("[Roast] Error generating roast:", err?.message || err);
-      try {
-        const fallback = getRandomFallbackRoast();
-        const plainTag = randomMsg.username ? `@${randomMsg.username}` : (randomUserName || "Member");
-        await sendRoastReply(ctx, targetReplyId, userTag, plainTag, fallback);
-      } catch (fallbackErr) {
-        console.error("[Roast] Fallback delivery failed:", fallbackErr);
-      }
-      try {
-        await ctx.api.deleteMessage(chatId, statusMsg.message_id);
-      } catch {
-        try {
-          await ctx.api.editMessageText(chatId, statusMsg.message_id, "🔥 *Roast Delivered!* 👇", { parse_mode: "Markdown" });
-        } catch {}
-      }
-    }
-    return;
-  }
-
-  // DM without reply
-  await ctx.reply("Kisi ke message pe reply karke /roast lagao!\nGroup mein bhi kaam karta hai.", {
-    reply_to_message_id: msg?.message_id,
+  const loadingMsg = ROAST_LOADING_MSGS[Math.floor(Math.random() * ROAST_LOADING_MSGS.length)];
+  const statusMsg = await ctx.reply(loadingMsg, {
+    reply_parameters: targetReplyId ? { message_id: targetReplyId, allow_sending_without_reply: true } : undefined,
   });
+
+  try {
+    let recentUserMsgs: string[] = [];
+    let surroundingContextStr = "";
+
+    if (chatId) {
+      const history = (await getChatHistoryAsync(chatId, 50)).filter((m) => !isOwner(m.userId));
+      const recentGroupMsgs = history.slice(-5).filter((m) => m.text && m.text !== repliedText);
+      if (recentGroupMsgs.length > 0) {
+        surroundingContextStr =
+          `\nImmediate context in chat:\n` +
+          recentGroupMsgs.map((m) => `${m.name}: ${m.text}`).join("\n");
+      }
+      const liveUserMsgs = history
+        .filter((m) => m.userId === targetUserId && m.text && m.text !== repliedText)
+        .map((m) => m.text);
+      let dbMsgs: string[] = [];
+      try {
+        dbMsgs = await getUserMessagesFromDb(chatId, targetUserId, 10);
+      } catch {}
+      recentUserMsgs = Array.from(new Set([...dbMsgs, ...liveUserMsgs]))
+        .filter((t) => t !== repliedText)
+        .slice(-4);
+    }
+
+    const genre = pickRoastGenre(chatId || 0);
+    const genreInstruction = describeGenre(genre, "hi");
+    console.log(`[Roast] roast_style=${genre.key} targetMsg="${repliedText.slice(0, 40)}"`);
+
+    const userPrompt = `TARGET: ${targetName} (${targetUsername ? `@${targetUsername}` : "User"})
+
+🎯 TARGET MESSAGE TO DESTROY (THEY WROTE/SAID THIS — YOUR ENTIRE ROAST MUST ATTACK THIS):
+"${repliedText}"
+${commandArg && commandArg !== repliedText && !commandArg.startsWith("@") ? `\n🔍 ROASTER'S SPECIAL FOCUS: "${commandArg}"` : ""}${recentUserMsgs.length > 0 ? `\n\nTarget's other recent messages (for detecting hypocrisy or habits):\n- "` + recentUserMsgs.join('"\n- "') + `"` : ""}${surroundingContextStr}
+
+${genreInstruction}
+
+[ABSOLUTE MANDATORY MISSION — ROAST TO THE POINT ON THIS MESSAGE]:
+1. 🎯 SURGICAL HIT ON THEIR MESSAGE: Your entire roast MUST directly dismantle what they wrote in TARGET MESSAGE above ("${repliedText}"). Attack their exact words, logic, cringe attitude, excuse, or fake claim!
+2. 🚫 ZERO UNRELATED NONSENSE ("Kuch bhi mat likh dena"): Strictly forbidden to invent fictional backstories, fake jobs, fake professions, or irrelevant generic insults. Do NOT force random metaphors. Roast ONLY what they actually said!
+3. ⚡ 2 TO 3 SHARP PUNCHLINES: Exactly 2 to 3 short, lethal, hilarious punchlines. Each punchline must be 1 to 2 short sentences. Razor-sharp, to the point, zero fluff!
+4. 🇮🇳 SAVAGE HINGLISH STREET WIT: Natural Desi group chat sarcasm. Make them regret typing that message.
+5. 📝 FORMAT: Put a blank line between each punchline. Bold key burn phrases with *bold*. Put punchy emojis (💀, 🤡, 😭, 🔥) at the end. Output ONLY the raw roast punchlines.`;
+
+    const promptMessages: AiChatMessage[] = [
+      { role: "system", content: ROAST_SYSTEM },
+      { role: "user", content: userPrompt },
+    ];
+
+    const roast = await generateAntiRepeatResponse(
+      chatId || 0,
+      "roast",
+      promptMessages,
+      { temperature: 0.8, maxTokens: 350 },
+      roastProviders,
+      { prioritizeFirst: true }
+    );
+
+    const plainUserTag = targetUsername ? `@${targetUsername}` : targetName;
+    await sendRoastReply(ctx, targetReplyId, userTag, plainUserTag, roast);
+
+    try {
+      if (chatId) await ctx.api.deleteMessage(chatId, statusMsg.message_id);
+    } catch {
+      try {
+        if (chatId) await ctx.api.editMessageText(chatId, statusMsg.message_id, "🔥 *Roast Delivered!* 👇", { parse_mode: "Markdown" });
+      } catch {}
+    }
+
+    if (chatId) {
+      runMemoryExtraction(chatId).catch((err: any) => {
+        console.error("[Memory] Background extraction trigger failed:", err);
+      });
+    }
+  } catch (err: any) {
+    console.error("[Roast] Error generating roast:", err?.message || err);
+    try {
+      const fallback = getFallbackRoast(repliedText);
+      const plainTag = targetUsername ? `@${targetUsername}` : (targetName || "Bhai");
+      await sendRoastReply(ctx, targetReplyId, userTag, plainTag, fallback);
+    } catch (fallbackErr) {
+      console.error("[Roast] Fallback delivery failed:", fallbackErr);
+    }
+    try {
+      if (chatId) await ctx.api.deleteMessage(chatId, statusMsg.message_id);
+    } catch {
+      try {
+        if (chatId) await ctx.api.editMessageText(chatId, statusMsg.message_id, "🔥 *Roast Delivered!* 👇", { parse_mode: "Markdown" });
+      } catch {}
+    }
+  }
 }
+

@@ -6,9 +6,11 @@ import { getLangForContext } from "../utils/i18n.js";
 
 const aiProviders = [
   PROVIDERS.groq("qwen/qwen3.8-27b"),
-  PROVIDERS.groq("openai/gpt-oss-20b"),
+  PROVIDERS.groq("openai/gpt-oss-120b"),
   PROVIDERS.mistral("open-mistral-nemo"),
-  PROVIDERS.gemini("gemini-2.5-flash"),
+  PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
+  PROVIDERS.openrouter("nvidia/nemotron-3-super-120b-a12b:free"),
+  PROVIDERS.pollinations("openai"),
 ];
 
 

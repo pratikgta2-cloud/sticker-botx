@@ -14,7 +14,7 @@ export interface AIProvider {
 }
 
 export const PROVIDERS = {
-  apinex: (model = "free/claude-sonnet-4.6", key?: string): AIProvider => ({
+  apinex: (model = "free/gpt-6-luna", key?: string): AIProvider => ({
     name: "Apinex",
     url: `${APINEX_BASE_URL || "https://api.apinex.bond/v1"}/chat/completions`,
     key: key || APINEX_API_KEY || "sk-apx465cfbb9f54fec7514a6b9dd2631f686e6ad2783510d139",
@@ -32,7 +32,7 @@ export const PROVIDERS = {
     key: GROQ_API_KEY || "",
     model,
   }),
-  mistral: (model = "mistral-small-latest"): AIProvider => ({
+  mistral: (model = "open-mistral-nemo"): AIProvider => ({
     name: "Mistral",
     url: "https://api.mistral.ai/v1/chat/completions",
     key: MISTRAL_API_KEY || "",
@@ -325,12 +325,11 @@ export async function callAI(
 
     if (signal?.aborted) throw new Error("AbortError");
 
-    // Fallback chain: Gemini → Cloudflare → Cerebras → Mistral
+    // Fallback chain: Cloudflare → Mistral → Pollinations
     const fallbacks = [];
-    if (GEMINI_API_KEY) fallbacks.push(() => callGemini(PROVIDERS.gemini(), messages, temperature, maxTokens, signal));
     if (CLOUDFLARE_API_KEY) fallbacks.push(() => callOpenAICompatible(PROVIDERS.cloudflare(), messages, temperature, maxTokens, signal));
-    if (CEREBRAS_API_KEY) fallbacks.push(() => callOpenAICompatible(PROVIDERS.cerebras(), messages, temperature, maxTokens, signal));
-    if (MISTRAL_API_KEY) fallbacks.push(() => callOpenAICompatible(PROVIDERS.mistral(), messages, temperature, maxTokens, signal));
+    if (MISTRAL_API_KEY) fallbacks.push(() => callOpenAICompatible(PROVIDERS.mistral("open-mistral-nemo"), messages, temperature, maxTokens, signal));
+    fallbacks.push(() => callOpenAICompatible(PROVIDERS.pollinations("openai"), messages, temperature, maxTokens, signal));
 
     for (const fb of fallbacks) {
       if (signal?.aborted) throw new Error("AbortError");

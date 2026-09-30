@@ -1,7 +1,7 @@
 import { BOT_TOKEN } from "../src/config.js";
 
 async function setPrimaryWebhook() {
-  const primaryDomain = "https://sticker-bot-coral.vercel.app";
+  const primaryDomain = "https://sticker-bot-rose.vercel.app";
   const webhookUrl = `${primaryDomain}/api/webhook`;
   const secretToken = BOT_TOKEN.replace(":", "_");
 

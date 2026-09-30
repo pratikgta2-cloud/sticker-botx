@@ -1,0 +1,206 @@
+{
+  "free/gpt-6-luna": {
+    "tests": [
+      {
+        "name": "Fast Ping",
+        "success": false,
+        "status": 402,
+        "error": "{\"error\":{\"message\":\"Daily check-in required to use free models. Please visit https://apinex.bond/airdrop?tab=quests to check in.\",\"type\":\"billing_error\",\"param\":null,\"code\":null}}",
+        "duration": 1437
+      },
+      {
+        "name": "Savage Roast",
+        "success": false,
+        "status": 402,
+        "error": "{\"error\":{\"message\":\"Daily check-in required to use free models. Please visit https://apinex.bond/airdrop?tab=quests to check in.\",\"type\":\"billing_error\",\"param\":null,\"code\":null}}",
+        "duration": 805
+      },
+      {
+        "name": "Shayari",
+        "success": false,
+        "status": 402,
+        "error": "{\"error\":{\"message\":\"Daily check-in required to use free models. Please visit https://apinex.bond/airdrop?tab=quests to check in.\",\"type\":\"billing_error\",\"param\":null,\"code\":null}}",
+        "duration": 467
+      },
+      {
+        "name": "Reasoning",
+        "success": false,
+        "status": 402,
+        "error": "{\"error\":{\"message\":\"Daily check-in required to use free models. Please visit https://apinex.bond/airdrop?tab=quests to check in.\",\"type\":\"billing_error\",\"param\":null,\"code\":null}}",
+        "duration": 520
+      }
+    ],
+    "avgDuration": 807,
+    "successes": 0
+  },
+  "free/glm-5.3-flash": {
+    "tests": [
+      {
+        "name": "Fast Ping",
+        "success": false,
+        "status": 402,
+        "error": "{\"error\":{\"message\":\"Daily check-in required to use free models. Please visit https://apinex.bond/airdrop?tab=quests to check in.\",\"type\":\"billing_error\",\"param\":null,\"code\":null}}",
+        "duration": 444
+      },
+      {
+        "name": "Savage Roast",
+        "success": false,
+        "status": 429,
+        "error": "{\"error\":{\"message\":\"Rate limit exceeded. Max 5 requests per minute for this account. Retry in 58s.\",\"type\":\"rate_limit_error\",\"param\":null,\"code\":null}}",
+        "duration": 527
+      },
+      {
+        "name": "Shayari",
+        "success": false,
+        "status": 429,
+        "error": "{\"error\":{\"message\":\"Rate limit exceeded. Max 5 requests per minute for this account. Retry in 57s.\",\"type\":\"rate_limit_error\",\"param\":null,\"code\":null}}",
+        "duration": 454
+      },
+      {
+        "name": "Reasoning",
+        "success": false,
+        "status": 429,
+        "error": "{\"error\":{\"message\":\"Rate limit exceeded. Max 5 requests per minute for this account. Retry in 57s.\",\"type\":\"rate_limit_error\",\"param\":null,\"code\":null}}",
+        "duration": 532
+      }
+    ],
+    "avgDuration": 489,
+    "successes": 0
+  },
+  "free/deepseek-v4.1-flash": {
+    "tests": [
+      {
+        "name": "Fast Ping",
+        "success": false,
+        "status": 429,
+        "error": "{\"error\":{\"message\":\"Rate limit exceeded. Max 5 requests per minute for this account. Retry in 56s.\",\"type\":\"rate_limit_error\",\"param\":null,\"code\":null}}",
+        "duration": 479
+      },
+      {
+        "name": "Savage Roast",
+        "success": false,
+        "status": 429,
+        "error": "{\"error\":{\"message\":\"Rate limit exceeded. Max 5 requests per minute for this account. Retry in 56s.\",\"type\":\"rate_limit_error\",\"param\":null,\"code\":null}}",
+        "duration": 525
+      },
+      {
+        "name": "Shayari",
+        "success": false,
+        "status": 429,
+        "error": "{\"error\":{\"message\":\"Rate limit exceeded. Max 5 requests per minute for this account. Retry in 55s.\",\"type\":\"rate_limit_error\",\"param\":null,\"code\":null}}",
+        "duration": 469
+      },
+      {
+        "name": "Reasoning",
+        "success": false,
+        "status": 429,
+        "error": "{\"error\":{\"message\":\"Rate limit exceeded. Max 5 requests per minute for this account. Retry in 55s.\",\"type\":\"rate_limit_error\",\"param\":null,\"code\":null}}",
+        "duration": 533
+      }
+    ],
+    "avgDuration": 502,
+    "successes": 0
+  },
+  "free/deepseek-v4-pro-0813": {
+    "tests": [
+      {
+        "name": "Fast Ping",
+        "success": false,
+        "status": 429,
+        "error": "{\"error\":{\"message\":\"Rate limit exceeded. Max 5 requests per minute for this account. Retry in 54s.\",\"type\":\"rate_limit_error\",\"param\":null,\"code\":null}}",
+        "duration": 461
+      },
+      {
+        "name": "Savage Roast",
+        "success": false,
+        "status": 429,
+        "error": "{\"error\":{\"message\":\"Rate limit exceeded. Max 5 requests per minute for this account. Retry in 54s.\",\"type\":\"rate_limit_error\",\"param\":null,\"code\":null}}",
+        "duration": 520
+      },
+      {
+        "name": "Shayari",
+        "success": false,
+        "status": 429,
+        "error": "{\"error\":{\"message\":\"Rate limit exceeded. Max 5 requests per minute for this account. Retry in 53s.\",\"type\":\"rate_limit_error\",\"param\":null,\"code\":null}}",
+        "duration": 463
+      },
+      {
+        "name": "Reasoning",
+        "success": false,
+        "status": 429,
+        "error": "{\"error\":{\"message\":\"Rate limit exceeded. Max 5 requests per minute for this account. Retry in 53s.\",\"type\":\"rate_limit_error\",\"param\":null,\"code\":null}}",
+        "duration": 539
+      }
+    ],
+    "avgDuration": 496,
+    "successes": 0
+  },
+  "free/mimo-v2.6-pro": {
+    "tests": [
+      {
+        "name": "Fast Ping",
+        "success": false,
+        "status": 429,
+        "error": "{\"error\":{\"message\":\"Rate limit exceeded. Max 5 requests per minute for this account. Retry in 52s.\",\"type\":\"rate_limit_error\",\"param\":null,\"code\":null}}",
+        "duration": 469
+      },
+      {
+        "name": "Savage Roast",
+        "success": false,
+        "status": 429,
+        "error": "{\"error\":{\"message\":\"Rate limit exceeded. Max 5 requests per minute for this account. Retry in 52s.\",\"type\":\"rate_limit_error\",\"param\":null,\"code\":null}}",
+        "duration": 535
+      },
+      {
+        "name": "Shayari",
+        "success": false,
+        "status": 429,
+        "error": "{\"error\":{\"message\":\"Rate limit exceeded. Max 5 requests per minute for this account. Retry in 51s.\",\"type\":\"rate_limit_error\",\"param\":null,\"code\":null}}",
+        "duration": 455
+      },
+      {
+        "name": "Reasoning",
+        "success": false,
+        "status": 429,
+        "error": "{\"error\":{\"message\":\"Rate limit exceeded. Max 5 requests per minute for this account. Retry in 51s.\",\"type\":\"rate_limit_error\",\"param\":null,\"code\":null}}",
+        "duration": 538
+      }
+    ],
+    "avgDuration": 499,
+    "successes": 0
+  },
+  "free/claude-sonnet-4.6": {
+    "tests": [
+      {
+        "name": "Fast Ping",
+        "success": false,
+        "status": 429,
+        "error": "{\"error\":{\"message\":\"Rate limit exceeded. Max 5 requests per minute for this account. Retry in 50s.\",\"type\":\"rate_limit_error\",\"param\":null,\"code\":null}}",
+        "duration": 458
+      },
+      {
+        "name": "Savage Roast",
+        "success": false,
+        "status": 429,
+        "error": "{\"error\":{\"message\":\"Rate limit exceeded. Max 5 requests per minute for this account. Retry in 50s.\",\"type\":\"rate_limit_error\",\"param\":null,\"code\":null}}",
+        "duration": 531
+      },
+      {
+        "name": "Shayari",
+        "success": false,
+        "status": 429,
+        "error": "{\"error\":{\"message\":\"Rate limit exceeded. Max 5 requests per minute for this account. Retry in 49s.\",\"type\":\"rate_limit_error\",\"param\":null,\"code\":null}}",
+        "duration": 462
+      },
+      {
+        "name": "Reasoning",
+        "success": false,
+        "status": 429,
+        "error": "{\"error\":{\"message\":\"Rate limit exceeded. Max 5 requests per minute for this account. Retry in 49s.\",\"type\":\"rate_limit_error\",\"param\":null,\"code\":null}}",
+        "duration": 535
+      }
+    ],
+    "avgDuration": 497,
+    "successes": 0
+  }
+}

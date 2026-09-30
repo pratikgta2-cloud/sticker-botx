@@ -31,12 +31,12 @@ import { imageToSticker } from "../services/sticker.js";
 const OWNER_ID = 8247812602;
 
 export const aiProviders = [
-  PROVIDERS.apinex("free/claude-sonnet-4.6"),
-  PROVIDERS.gemini("gemini-2.5-flash"),
-  PROVIDERS.groq("qwen/qwen3.8-27b"),
-  PROVIDERS.groq("openai/gpt-oss-20b"),
-  PROVIDERS.groq("openai/gpt-oss-120b"),
+  PROVIDERS.apinex("free/gpt-6-luna"),
+  PROVIDERS.apinex("free/glm-5.3-flash"),
+  PROVIDERS.groq("llama-3.3-70b-versatile"),
+  PROVIDERS.groq("llama3-8b-8192"),
   PROVIDERS.mistral("open-mistral-nemo"),
+  PROVIDERS.pollinations("openai"),
 ];
 
 const TRIGGER_REGEX = /\b(kitten|paw\s?paw|paw|pawpaw|kitten\s?bot|cat\s?bot|meow\s?bot|mira)\b/i;
@@ -194,20 +194,27 @@ interface MemoryUpdate {
 function parseMemoryUpdates(rawResponse: string): { reply: string; memoryUpdates: MemoryUpdate[] } {
   const memoryUpdates: MemoryUpdate[] = [];
 
-  const memoryMarkerRegex = /\n?\s*(?:MEMORY_UPDATE|memory_update)\s*(?:\(.*?\))?\s*:?\s*\n/i;
+  // Aggressive split: find MEMORY_UPDATE regardless of asterisks, brackets, or newlines
+  const memoryMarkerRegex = /\**\[?MEMORY_UPDATE\]?\**[^\n]*\n?/i;
   const parts = rawResponse.split(memoryMarkerRegex);
 
-  let replyText: string;
+  let replyText = parts[0] || rawResponse;
   let memoryBlock: string | undefined;
 
   if (parts.length >= 2) {
-    replyText = parts[0];
     memoryBlock = parts.slice(1).join("\n");
-  } else {
-    replyText = rawResponse;
+  }
+
+  // Double check: if "MEMORY_UPDATE" somehow survived in replyText, truncate it there
+  const fallbackIndex = replyText.toLowerCase().indexOf("memory_update");
+  if (fallbackIndex !== -1) {
+    replyText = replyText.substring(0, fallbackIndex);
   }
 
   replyText = replyText.replace(/^\s*REPLY\s*:\s*/i, "").trim();
+
+  // Strip any lingering markdown formatting that might have wrapped MEMORY_UPDATE
+  replyText = replyText.replace(/```\w*\s*$/g, "").trim();
 
   if (memoryBlock) {
     const factRegex = /[-•]\s*fact\s*:\s*(.+)/gi;
@@ -467,9 +474,10 @@ ${targetPastMessages.length > 0 ? `📜 TARGET'S PAST MESSAGES FROM DATABASE (AM
 
 DEVASTATING ROAST INSTRUCTIONS:
 1. PRIMARY ATTACK: Tear apart the EXACT claim, logic, or words in their message ("${(rMsg ? (rMsg.text || rMsg.caption) : textInput) || ""}"). Quote or mock their exact words!
-2. WEAPONIZE PAST MESSAGES: Use evidence from their past messages above to expose their recurring cringe, contradictions, or failed flexes.
-3. COMEDIC DESTRUCTION ("AISA SUN KE RO DE"): Make the burn so hilariously personal, sharp, and accurate that they have zero comeback and want to log off!
-4. ZERO GENERIC CLICHES: Strictly forbidden to use generic filler jokes ("wifi disconnect", "nasa ko 100 saal", "bhagwan ne skip kar diya", "silence ki bezzati"). Deliver an ORIGINAL, lethal 2-4 line burn!`;
+2. TO THE POINT: Focus 100% on their message. "Kuch bhi mat likh dena" — strictly no random fictional backstories, fake professions, or off-topic rants. Roast ONLY what they actually said!
+3. WEAPONIZE PAST MESSAGES: If relevant, use their past messages above to expose hypocrisy or recurring cringe related to this statement.
+4. COMEDIC DESTRUCTION ("AISA SUN KE RO DE"): Make the burn so hilariously personal, sharp, and accurate that they have zero comeback!
+5. ZERO GENERIC CLICHES: Strictly forbidden to use generic filler jokes ("wifi disconnect", "nasa ko 100 saal", "bhagwan ne skip kar diya", "silence ki bezzati"). Deliver an ORIGINAL, lethal 2-3 line burn!`;
       }
     }
 
