@@ -62,32 +62,30 @@ export function generateSessionId(): string {
 
 // ── Specialist Providers Setup ──
 const REASONER_MODELS: AIProvider[] = [
-  PROVIDERS.apinex("free/claude-sonnet-4.6"),
-  PROVIDERS.groq("llama-3.3-70b-versatile"),
-  PROVIDERS.cerebras("gpt-oss-120b"),
-  PROVIDERS.openrouter("nvidia/nemotron-3-super-120b-a12b:free"),
+  PROVIDERS.apinex("free/deepseek-v4-pro-0813"),
+  PROVIDERS.apinex("free/deepseek-v4.1-flash"),
   PROVIDERS.groq("openai/gpt-oss-120b"),
-  PROVIDERS.sambanova("Meta-Llama-3.3-70B-Instruct"),
-  PROVIDERS.groq("openai/gpt-oss-20b"),
+  PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.openrouter("nvidia/nemotron-3-super-120b-a12b:free"),
+  PROVIDERS.mistral("open-mistral-nemo"),
 ];
 
 const KNOWLEDGE_MODELS: AIProvider[] = [
-  PROVIDERS.apinex("free/claude-sonnet-4.6"),
-  PROVIDERS.gemini("gemini-2.5-flash"),
+  PROVIDERS.apinex("free/deepseek-v4-pro-0813"),
+  PROVIDERS.groq("openai/gpt-oss-120b"),
   PROVIDERS.groq("qwen/qwen3.8-27b"),
   PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
   PROVIDERS.mistral("open-mistral-nemo"),
-  PROVIDERS.groq("llama-3.1-8b-instant"),
+  PROVIDERS.openrouter("nvidia/nemotron-3-super-120b-a12b:free"),
 ];
 
 const SYNTHESIZER_MODELS: AIProvider[] = [
-  PROVIDERS.apinex("free/claude-sonnet-4.6"),
-  PROVIDERS.gemini("gemini-2.5-flash"),
-  PROVIDERS.groq("llama-3.3-70b-versatile"),
-  PROVIDERS.cerebras("gpt-oss-120b"),
-  PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
-  PROVIDERS.sambanova("Meta-Llama-3.3-70B-Instruct"),
+  PROVIDERS.apinex("free/deepseek-v4-pro-0813"),
+  PROVIDERS.apinex("free/gpt-6-luna"),
+  PROVIDERS.groq("openai/gpt-oss-120b"),
   PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
+  PROVIDERS.mistral("open-mistral-nemo"),
 ];
 
 export function detectVisualIntent(query: string): boolean {

@@ -14,7 +14,7 @@ async function main() {
   }
 
   console.log("\n--- 2. Checking Vercel Project Info via Vercel API ---");
-  const token = "vcp_4Nv5XLcOF2ScqTN107p8CXDPjMp9xsFVKE3jnXdYIghrjMciCP2GpPux";
+  const token = process.env.VERCEL_TOKEN || "vcp_8fYJNjhrMmevb8T1LzQX8aUW6uLOAHIRsoHhUUzkXtR6WWWPyL2kpycw";
   try {
     const userRes = await fetch("https://api.vercel.com/v2/user", {
       headers: { Authorization: `Bearer ${token}` }

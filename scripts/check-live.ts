@@ -7,7 +7,7 @@ async function check() {
 
   // Also check which Vercel tokens are valid:
   const tokens = [
-    { name: "config.ts VERCEL_TOKEN", t: "vcp_2hiZkUFGYN5PRCqRXINW2uPEG4Ns0Fp6lcymANNlQ8lku3gkcr0bLfU9" },
+    { name: "config.ts VERCEL_TOKEN", t: "vcp_8fYJNjhrMmevb8T1LzQX8aUW6uLOAHIRsoHhUUzkXtR6WWWPyL2kpycw" },
     { name: "deploy-new-vercel.cjs TOKEN", t: "vcp_27nfSVdiUYqZ1QgGXyCEZiU2Li4VTg4h4BZoY8V768KBdU91xx0mQ8br" },
     { name: "check-vercel.ts token", t: "vcp_4Nv5XLcOF2ScqTN107p8CXDPjMp9xsFVKE3jnXdYIghrjMciCP2GpPux" },
     { name: "deploy-to-new-account.ts TOKEN", t: "vcp_61iDelwPaerFHICv1sdXuRSW8ZGpafcMuxkTksYdyvFkkTKObx4MyjBn" },
