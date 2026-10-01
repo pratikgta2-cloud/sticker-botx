@@ -93,7 +93,7 @@ export async function ensureColumns() {
       const [colCheck] = await db`
         SELECT EXISTS (
           SELECT FROM information_schema.columns 
-          WHERE table_name = 'chat_messages' AND column_name = 'reply_to_name'
+          WHERE table_name = 'afk_status' AND column_name = 'mentions_count'
         ) as exists
       `.catch(() => [{ exists: false }]);
 
@@ -228,6 +228,21 @@ export async function ensureColumns() {
 
       // Ensure pack_jobs queue table exists
       await initPackQueueTable(db).catch(() => { });
+
+      // Ensure AFK status table and dynamic columns
+      await db`
+        CREATE TABLE IF NOT EXISTS afk_status (
+          telegram_id BIGINT NOT NULL PRIMARY KEY,
+          reason TEXT DEFAULT '',
+          set_at TIMESTAMPTZ DEFAULT now()
+        )
+      `.catch(() => { });
+      await db`ALTER TABLE afk_status ADD COLUMN IF NOT EXISTS media_file_id TEXT`.catch(() => {});
+      await db`ALTER TABLE afk_status ADD COLUMN IF NOT EXISTS media_type TEXT`.catch(() => {});
+      await db`ALTER TABLE afk_status ADD COLUMN IF NOT EXISTS username TEXT`.catch(() => {});
+      await db`ALTER TABLE afk_status ADD COLUMN IF NOT EXISTS first_name TEXT`.catch(() => {});
+      await db`ALTER TABLE afk_status ADD COLUMN IF NOT EXISTS mentions_count INTEGER DEFAULT 0`.catch(() => {});
+      await db`ALTER TABLE tag_opt_outs ADD COLUMN IF NOT EXISTS user_id BIGINT`.catch(() => {});
     } catch (err: any) {
       console.error("[DB] ensureColumns error:", err?.message || err);
     }
@@ -1507,18 +1522,33 @@ export async function setAfk(
   firstName?: string | null
 ) {
   invalidateAfkCache();
-  await sql`
-    INSERT INTO afk_status (telegram_id, reason, set_at, media_file_id, media_type, username, first_name, mentions_count)
-    VALUES (${telegramId}, ${reason}, now(), ${mediaFileId || null}, ${mediaType || null}, ${username || null}, ${firstName || null}, 0)
-    ON CONFLICT (telegram_id) DO UPDATE SET
-      reason = ${reason},
-      set_at = now(),
-      media_file_id = ${mediaFileId || null},
-      media_type = ${mediaType || null},
-      username = ${username || null},
-      first_name = ${firstName || null},
-      mentions_count = 0
-  `;
+  try {
+    await sql`
+      INSERT INTO afk_status (telegram_id, reason, set_at, media_file_id, media_type, username, first_name, mentions_count)
+      VALUES (${telegramId}, ${reason}, now(), ${mediaFileId || null}, ${mediaType || null}, ${username || null}, ${firstName || null}, 0)
+      ON CONFLICT (telegram_id) DO UPDATE SET
+        reason = ${reason},
+        set_at = now(),
+        media_file_id = ${mediaFileId || null},
+        media_type = ${mediaType || null},
+        username = ${username || null},
+        first_name = ${firstName || null},
+        mentions_count = 0
+    `;
+  } catch (err: any) {
+    console.warn("[DB] setAfk retry without mentions_count:", err?.message || err);
+    await sql`
+      INSERT INTO afk_status (telegram_id, reason, set_at, media_file_id, media_type, username, first_name)
+      VALUES (${telegramId}, ${reason}, now(), ${mediaFileId || null}, ${mediaType || null}, ${username || null}, ${firstName || null})
+      ON CONFLICT (telegram_id) DO UPDATE SET
+        reason = ${reason},
+        set_at = now(),
+        media_file_id = ${mediaFileId || null},
+        media_type = ${mediaType || null},
+        username = ${username || null},
+        first_name = ${firstName || null}
+    `.catch((e: any) => console.error("[DB] setAfk fallback failed:", e?.message));
+  }
 }
 
 export async function incrementAfkMentions(telegramId: number): Promise<number> {
@@ -1544,15 +1574,31 @@ export async function removeAfk(telegramId: number, _chatId: number) {
 }
 
 export async function getAfk(telegramId: number, _chatId: number): Promise<AfkRecord | null> {
-  const [row] = await sql`
-    SELECT a.telegram_id, a.reason, a.set_at, a.media_file_id, a.media_type, a.mentions_count,
-           COALESCE(a.username, u.username) AS username,
-           COALESCE(a.first_name, u.first_name) AS first_name
-    FROM afk_status a
-    LEFT JOIN users u ON u.telegram_id = a.telegram_id
-    WHERE a.telegram_id = ${telegramId}
-  `;
-  return (row as AfkRecord) || null;
+  try {
+    const [row] = await sql`
+      SELECT a.telegram_id, a.reason, a.set_at, a.media_file_id, a.media_type, a.mentions_count,
+             COALESCE(a.username, u.username) AS username,
+             COALESCE(a.first_name, u.first_name) AS first_name
+      FROM afk_status a
+      LEFT JOIN users u ON u.telegram_id = a.telegram_id
+      WHERE a.telegram_id = ${telegramId}
+    `;
+    return (row as AfkRecord) || null;
+  } catch {
+    try {
+      const [fallbackRow] = await sql`
+        SELECT a.telegram_id, a.reason, a.set_at, a.media_file_id, a.media_type,
+               COALESCE(a.username, u.username) AS username,
+               COALESCE(a.first_name, u.first_name) AS first_name
+        FROM afk_status a
+        LEFT JOIN users u ON u.telegram_id = a.telegram_id
+        WHERE a.telegram_id = ${telegramId}
+      `;
+      return (fallbackRow as AfkRecord) || null;
+    } catch {
+      return null;
+    }
+  }
 }
 
 // Short-TTL cache: getAllAfk is checked on every group message. Caching keeps
@@ -1567,16 +1613,33 @@ export async function getAllAfk(): Promise<AfkRecord[]> {
   if (_afkCache && Date.now() - _afkCache.ts < AFK_CACHE_TTL_MS) {
     return _afkCache.rows;
   }
-  const rows = await sql`
-    SELECT a.telegram_id, a.reason, a.set_at, a.media_file_id, a.media_type, a.mentions_count,
-           COALESCE(a.username, u.username) AS username,
-           COALESCE(a.first_name, u.first_name) AS first_name
-    FROM afk_status a
-    LEFT JOIN users u ON u.telegram_id = a.telegram_id
-  `;
-  const list = (rows as unknown as AfkRecord[]) || [];
-  _afkCache = { rows: list, ts: Date.now() };
-  return list;
+  try {
+    const rows = await sql`
+      SELECT a.telegram_id, a.reason, a.set_at, a.media_file_id, a.media_type, a.mentions_count,
+             COALESCE(a.username, u.username) AS username,
+             COALESCE(a.first_name, u.first_name) AS first_name
+      FROM afk_status a
+      LEFT JOIN users u ON u.telegram_id = a.telegram_id
+    `;
+    const list = (rows as unknown as AfkRecord[]) || [];
+    _afkCache = { rows: list, ts: Date.now() };
+    return list;
+  } catch {
+    try {
+      const rows = await sql`
+        SELECT a.telegram_id, a.reason, a.set_at, a.media_file_id, a.media_type,
+               COALESCE(a.username, u.username) AS username,
+               COALESCE(a.first_name, u.first_name) AS first_name
+        FROM afk_status a
+        LEFT JOIN users u ON u.telegram_id = a.telegram_id
+      `;
+      const list = (rows as unknown as AfkRecord[]) || [];
+      _afkCache = { rows: list, ts: Date.now() };
+      return list;
+    } catch {
+      return [];
+    }
+  }
 }
 
 let botStateCache: { value: boolean; timestamp: number } | null = null;
