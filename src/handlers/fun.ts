@@ -702,37 +702,39 @@ export async function vibeHandler(ctx: Context) {
       }
     }
 
-    // Ensure we gather at least 5 to 8 distinct users by querying DB chat_messages if needed
-    if (userMap.size < 8) {
-      try {
-        const extraRows = await sql`
-          SELECT user_id, first_name, username, message
-          FROM chat_messages
-          WHERE group_id = ${chatId} AND is_from_bot = FALSE AND message IS NOT NULL AND message != ''
-          ORDER BY id DESC
-          LIMIT 400
-        `;
-        for (const r of extraRows) {
-          if (userMap.size >= 8) break;
-          const uid = Number(r.user_id);
-          const name = r.first_name || r.username || "Member";
-          const key = uid || r.username || name;
-          if (!userMap.has(key)) {
-            const cleanMsg = (r.message || "").trim();
-            if (!cleanMsg.startsWith("/")) {
-              userMap.set(key, {
-                userId: uid,
-                name,
-                username: r.username || undefined,
-                quotes: cleanMsg.length > 2 ? [cleanMsg.slice(0, 100)] : [],
-                count: 1,
-              });
-            }
+    // Enrich quotes and gather at least 5 to 8 distinct users by querying DB chat_messages
+    try {
+      const extraRows = await sql`
+        SELECT user_id, first_name, username, message
+        FROM chat_messages
+        WHERE group_id = ${chatId} AND is_from_bot = FALSE AND message IS NOT NULL AND message != ''
+        ORDER BY id DESC
+        LIMIT 400
+      `;
+      for (const r of extraRows) {
+        const uid = Number(r.user_id);
+        const name = r.first_name || r.username || "Member";
+        const key = uid || r.username || name;
+        const cleanMsg = (r.message || "").trim();
+        if (cleanMsg.startsWith("/") || cleanMsg.length < 2) continue;
+
+        if (userMap.has(key)) {
+          const existing = userMap.get(key)!;
+          if (existing.quotes.length < 3 && !existing.quotes.includes(cleanMsg)) {
+            existing.quotes.push(cleanMsg.slice(0, 100));
           }
+        } else if (userMap.size < 8) {
+          userMap.set(key, {
+            userId: uid,
+            name,
+            username: r.username || undefined,
+            quotes: [cleanMsg.slice(0, 100)],
+            count: 1,
+          });
         }
-      } catch (dbErr) {
-        console.warn("[vibeHandler] Extra member query error:", dbErr);
       }
+    } catch (dbErr) {
+      console.warn("[vibeHandler] Extra member query error:", dbErr);
     }
 
     // Sort by activity, select top 5 to 8 active participants
@@ -741,19 +743,33 @@ export async function vibeHandler(ctx: Context) {
 
     // Ensure the command caller is included if they participated
     if (ctx.from?.id) {
-      const callerInActive = activeUsers.some((u) => u.userId === ctx.from!.id);
+      const callerId = ctx.from.id;
+      const callerInActive = activeUsers.some((u) => u.userId === callerId);
       if (!callerInActive) {
-        const callerRecord = allUsers.find((u) => u.userId === ctx.from!.id);
+        const callerRecord = allUsers.find((u) => u.userId === callerId);
         if (callerRecord) {
           if (activeUsers.length >= 8) activeUsers.pop();
           activeUsers.push(callerRecord);
         } else {
+          // Fetch caller's past messages from DB if available
+          let callerQuotes: string[] = [];
+          try {
+            const callerRows = await sql`
+              SELECT message FROM chat_messages 
+              WHERE group_id = ${chatId} AND user_id = ${callerId} AND is_from_bot = FALSE AND message IS NOT NULL AND message != ''
+              ORDER BY id DESC LIMIT 3
+            `;
+            callerQuotes = callerRows
+              .map((r) => (r.message || "").trim())
+              .filter((m) => m.length > 2 && !m.startsWith("/"));
+          } catch {}
+
           if (activeUsers.length >= 8) activeUsers.pop();
           activeUsers.push({
-            userId: ctx.from.id,
+            userId: callerId,
             name: ctx.from.first_name || ctx.from.username || "Vibe Requester",
             username: ctx.from.username,
-            quotes: ["(Triggered /vibe check)"],
+            quotes: callerQuotes.length > 0 ? callerQuotes : ["(Requested /vibe check)"],
             count: 1,
           });
         }
