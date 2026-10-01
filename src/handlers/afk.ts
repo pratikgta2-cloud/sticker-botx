@@ -69,91 +69,102 @@ export function formatDetailedTimer(date: Date | string): {
 const afkAlertCooldown = new Map<string, number>();
 
 export async function afkHandler(ctx: Context) {
-  const text = ctx.message?.text?.trim() || ctx.message?.caption?.trim();
-  if (!ctx.from || !ctx.chat) return;
+  try {
+    const text = ctx.message?.text?.trim() || ctx.message?.caption?.trim();
+    if (!ctx.from || !ctx.chat) return;
 
-  const lang = await getLangForContext(ctx);
-  const rawReason = text ? text.split(/\s+/).slice(1).join(" ").trim() : "";
-  const reason = rawReason || (lang === "en" ? "Busy / Stepped away 💤" : "Kuch kaam se busy hoon 💤");
-  const now = new Date();
+    const lang = await getLangForContext(ctx).catch(() => "en");
+    const rawReason = text ? text.split(/\s+/).slice(1).join(" ").trim() : "";
+    const reason = rawReason || (lang === "en" ? "Busy / Stepped away 💤" : "Kuch kaam se busy hoon 💤");
+    const now = new Date();
 
-  // Extract sticker / photo / animation from replied message or direct message
-  const repliedSticker = ctx.message?.reply_to_message?.sticker;
-  const repliedPhoto = ctx.message?.reply_to_message?.photo;
-  const repliedAnimation = ctx.message?.reply_to_message?.animation;
+    // Extract sticker / photo / animation from replied message or direct message
+    const repliedSticker = ctx.message?.reply_to_message?.sticker;
+    const repliedPhoto = ctx.message?.reply_to_message?.photo;
+    const repliedAnimation = ctx.message?.reply_to_message?.animation;
 
-  let mediaFileId: string | null = null;
-  let mediaType: "sticker" | "photo" | "animation" | null = null;
+    let mediaFileId: string | null = null;
+    let mediaType: "sticker" | "photo" | "animation" | null = null;
 
-  if (repliedSticker) {
-    mediaFileId = repliedSticker.file_id;
-    mediaType = "sticker";
-  } else if (repliedAnimation) {
-    mediaFileId = repliedAnimation.file_id;
-    mediaType = "animation";
-  } else if (repliedPhoto && repliedPhoto.length > 0) {
-    mediaFileId = repliedPhoto[repliedPhoto.length - 1].file_id;
-    mediaType = "photo";
-  } else if (ctx.message?.sticker) {
-    mediaFileId = ctx.message.sticker.file_id;
-    mediaType = "sticker";
-  } else if (ctx.message?.animation) {
-    mediaFileId = ctx.message.animation.file_id;
-    mediaType = "animation";
-  } else if (ctx.message?.photo && ctx.message.photo.length > 0) {
-    mediaFileId = ctx.message.photo[ctx.message.photo.length - 1].file_id;
-    mediaType = "photo";
-  }
+    if (repliedSticker) {
+      mediaFileId = repliedSticker.file_id;
+      mediaType = "sticker";
+    } else if (repliedAnimation) {
+      mediaFileId = repliedAnimation.file_id;
+      mediaType = "animation";
+    } else if (repliedPhoto && repliedPhoto.length > 0) {
+      mediaFileId = repliedPhoto[repliedPhoto.length - 1].file_id;
+      mediaType = "photo";
+    } else if (ctx.message?.sticker) {
+      mediaFileId = ctx.message.sticker.file_id;
+      mediaType = "sticker";
+    } else if (ctx.message?.animation) {
+      mediaFileId = ctx.message.animation.file_id;
+      mediaType = "animation";
+    } else if (ctx.message?.photo && ctx.message.photo.length > 0) {
+      mediaFileId = ctx.message.photo[ctx.message.photo.length - 1].file_id;
+      mediaType = "photo";
+    }
 
-  await setAfk(ctx.from.id, ctx.chat.id, reason, mediaFileId, mediaType, ctx.from.username, ctx.from.first_name);
+    await setAfk(ctx.from.id, ctx.chat.id, reason, mediaFileId, mediaType, ctx.from.username, ctx.from.first_name);
 
-  const name = ctx.from.first_name || "User";
-  const timeStr = formatTimeIST(now);
+    const name = ctx.from.first_name || "User";
+    const timeStr = formatTimeIST(now);
 
-  const cardText =
-    `💤 <b>AFK Mode Activated</b>\n` +
-    `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-    `👤 <b>Member:</b> <a href="tg://user?id=${ctx.from.id}">${escapeHtml(name)}</a>\n` +
-    `📝 <b>Reason:</b> <i>${escapeHtml(reason)}</i>\n` +
-    `⏰ <b>Started At:</b> <code>${timeStr}</code>\n` +
-    `🔕 <b>Status:</b> 🔴 <code>AWAY FROM KEYBOARD</code>\n` +
-    `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-    `<i>💡 Tag karoge toh exact timer ke sath notification aayega!</i>`;
+    const cardText =
+      `💤 <b>AFK Mode Activated</b>\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `👤 <b>Member:</b> <a href="tg://user?id=${ctx.from.id}">${escapeHtml(name)}</a>\n` +
+      `📝 <b>Reason:</b> <i>${escapeHtml(reason)}</i>\n` +
+      `⏰ <b>Started At:</b> <code>${timeStr}</code>\n` +
+      `🔕 <b>Status:</b> 🔴 <code>AWAY FROM KEYBOARD</code>\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `<i>💡 Tag karoge toh exact timer ke sath notification aayega!</i>`;
 
-  const replyTargetId = ctx.message?.message_id;
+    const replyTargetId = ctx.message?.message_id;
 
-  if (mediaFileId && mediaType === "sticker") {
+    if (mediaFileId && mediaType === "sticker") {
+      try {
+        await ctx.replyWithSticker(mediaFileId, {
+          reply_parameters: replyTargetId ? { message_id: replyTargetId } : undefined,
+        });
+        await ctx.reply(cardText, { parse_mode: "HTML" });
+        return;
+      } catch {}
+    } else if (mediaFileId && mediaType === "photo") {
+      try {
+        await ctx.replyWithPhoto(mediaFileId, {
+          caption: cardText,
+          parse_mode: "HTML",
+          reply_parameters: replyTargetId ? { message_id: replyTargetId } : undefined,
+        });
+        return;
+      } catch {}
+    } else if (mediaFileId && mediaType === "animation") {
+      try {
+        await ctx.replyWithAnimation(mediaFileId, {
+          caption: cardText,
+          parse_mode: "HTML",
+          reply_parameters: replyTargetId ? { message_id: replyTargetId } : undefined,
+        });
+        return;
+      } catch {}
+    }
+
     try {
-      await ctx.replyWithSticker(mediaFileId, {
-        reply_parameters: replyTargetId ? { message_id: replyTargetId } : undefined,
-      });
-      await ctx.reply(cardText, { parse_mode: "HTML" });
-      return;
-    } catch {}
-  } else if (mediaFileId && mediaType === "photo") {
-    try {
-      await ctx.replyWithPhoto(mediaFileId, {
-        caption: cardText,
+      await ctx.reply(cardText, {
         parse_mode: "HTML",
         reply_parameters: replyTargetId ? { message_id: replyTargetId } : undefined,
       });
-      return;
-    } catch {}
-  } else if (mediaFileId && mediaType === "animation") {
+    } catch {
+      await ctx.reply(cardText, { parse_mode: "HTML" }).catch(() => {});
+    }
+  } catch (err: any) {
+    console.error("[AFK] Error activating AFK:", err?.message || err);
     try {
-      await ctx.replyWithAnimation(mediaFileId, {
-        caption: cardText,
-        parse_mode: "HTML",
-        reply_parameters: replyTargetId ? { message_id: replyTargetId } : undefined,
-      });
-      return;
+      await ctx.reply("💤 <b>AFK Mode Activated!</b>", { parse_mode: "HTML" });
     } catch {}
   }
-
-  await ctx.reply(cardText, {
-    parse_mode: "HTML",
-    reply_parameters: replyTargetId ? { message_id: replyTargetId } : undefined,
-  });
 }
 
 export async function handleAfkReturn(ctx: Context) {
@@ -188,10 +199,14 @@ export async function handleAfkReturn(ctx: Context) {
     `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
     `✨ <i>AFK status removed automatically!</i>`;
 
-  await ctx.reply(returnCard, {
-    parse_mode: "HTML",
-    reply_parameters: { message_id: ctx.message.message_id },
-  });
+  try {
+    await ctx.reply(returnCard, {
+      parse_mode: "HTML",
+      reply_parameters: { message_id: ctx.message.message_id },
+    });
+  } catch {
+    await ctx.reply(returnCard, { parse_mode: "HTML" }).catch(() => {});
+  }
 }
 
 export async function handleAfkMention(ctx: Context) {
@@ -317,8 +332,12 @@ export async function handleAfkMention(ctx: Context) {
     } catch {}
   }
 
-  await ctx.reply(alertCard, {
-    parse_mode: "HTML",
-    reply_parameters: { message_id: targetMsgId },
-  });
+  try {
+    await ctx.reply(alertCard, {
+      parse_mode: "HTML",
+      reply_parameters: { message_id: targetMsgId },
+    });
+  } catch {
+    await ctx.reply(alertCard, { parse_mode: "HTML" }).catch(() => {});
+  }
 }
