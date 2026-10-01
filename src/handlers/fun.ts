@@ -11,7 +11,7 @@ import {
   generateDatingBio,
 } from "../services/fun-ai.js";
 import { getChatHistory, getChatHistoryAsync, getRecentUsers, getLatestMessageIdForUser } from "../services/chat-history.js";
-import { getUserByUsername, getRecentChatMessages, getUserMessagesFromDb } from "../db/index.js";
+import { getUserByUsername, getRecentChatMessages, getUserMessagesFromDb, sql } from "../db/index.js";
 import { assembleContext } from "../services/context-builder.js";
 import { runMemoryExtraction, getUserMemoriesForPrompt, getUserMemoriesByUsername } from "../services/memory-engine.js";
 import { getLangForContext } from "../utils/i18n.js";
@@ -620,6 +620,9 @@ export async function rapHandler(ctx: Context) {
 // ═══════════════════════════════════════
 //  /vibe
 // ═══════════════════════════════════════
+const inFlightVibeChecks = new Map<number, number>();
+const VIBE_LOCK_TIMEOUT_MS = 60000;
+
 export async function vibeHandler(ctx: Context) {
   const replyToId = ctx.message?.reply_to_message?.message_id || ctx.message?.message_id;
   const lang = await getLangForContext(ctx);
@@ -635,6 +638,23 @@ export async function vibeHandler(ctx: Context) {
     return;
   }
 
+  const chatId = ctx.chat.id;
+  const existingStartTime = inFlightVibeChecks.get(chatId);
+  const now = Date.now();
+
+  // If already in flight, notify user and prevent duplicate spam
+  if (existingStartTime && now - existingStartTime < VIBE_LOCK_TIMEOUT_MS) {
+    await ctx.reply(
+      isEn
+        ? "⏳ A vibe check is already in progress for this group! Please wait a moment, the old one is processing..."
+        : "⏳ Ek vibe check pehle se chal raha hai is group mein! Thoda wait karo, purana wala vibe check abhi ho raha hai...",
+      { reply_to_message_id: replyToId }
+    );
+    return;
+  }
+
+  inFlightVibeChecks.set(chatId, now);
+
   const statusMsg = await ctx.reply(
     isEn ? "🌡️ Scanning group messages & checking vibe..." : "🌡️ Group ke messages aur sabka vibe analyze ho raha hai... ⏳",
     {
@@ -643,7 +663,7 @@ export async function vibeHandler(ctx: Context) {
   );
 
   try {
-    const rawHistory = await getChatHistoryAsync(ctx.chat.id, 200);
+    const rawHistory = await getChatHistoryAsync(chatId, 300);
 
     // Filter out commands (e.g. /vibe, /start), bot mentions, or empty text
     const cleanHistory = rawHistory.filter((m) => {
@@ -682,9 +702,42 @@ export async function vibeHandler(ctx: Context) {
       }
     }
 
-    // Sort by activity, pick top active participants
+    // Ensure we gather at least 5 to 8 distinct users by querying DB chat_messages if needed
+    if (userMap.size < 8) {
+      try {
+        const extraRows = await sql`
+          SELECT user_id, first_name, username, message
+          FROM chat_messages
+          WHERE group_id = ${chatId} AND is_from_bot = FALSE AND message IS NOT NULL AND message != ''
+          ORDER BY id DESC
+          LIMIT 400
+        `;
+        for (const r of extraRows) {
+          if (userMap.size >= 8) break;
+          const uid = Number(r.user_id);
+          const name = r.first_name || r.username || "Member";
+          const key = uid || r.username || name;
+          if (!userMap.has(key)) {
+            const cleanMsg = (r.message || "").trim();
+            if (!cleanMsg.startsWith("/")) {
+              userMap.set(key, {
+                userId: uid,
+                name,
+                username: r.username || undefined,
+                quotes: cleanMsg.length > 2 ? [cleanMsg.slice(0, 100)] : [],
+                count: 1,
+              });
+            }
+          }
+        }
+      } catch (dbErr) {
+        console.warn("[vibeHandler] Extra member query error:", dbErr);
+      }
+    }
+
+    // Sort by activity, select top 5 to 8 active participants
     const allUsers = Array.from(userMap.values()).sort((a, b) => b.count - a.count);
-    let activeUsers = allUsers.slice(0, 7);
+    let activeUsers = allUsers.slice(0, 8);
 
     // Ensure the command caller is included if they participated
     if (ctx.from?.id) {
@@ -754,16 +807,18 @@ export async function vibeHandler(ctx: Context) {
       });
     });
 
-    await ctx.api.deleteMessage(ctx.chat.id, statusMsg.message_id).catch(() => {});
+    await ctx.api.deleteMessage(chatId, statusMsg.message_id).catch(() => {});
   } catch (err) {
     console.error("Vibe error:", err);
     try {
       await ctx.api.editMessageText(
-        ctx.chat.id,
+        chatId,
         statusMsg.message_id,
         isEn ? "❌ Vibe check failed! Try again later." : "❌ Vibe check fail ho gaya! Dobara try karo."
       );
     } catch (e) { }
+  } finally {
+    inFlightVibeChecks.delete(chatId);
   }
 }
 
