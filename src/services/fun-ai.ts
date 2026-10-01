@@ -862,7 +862,8 @@ CRITICAL RULES:
    - ZERO Vulgar Profanity: No dirty abuse (no lund, gaand, chutiya, bhenchod, etc.). Keep it witty, sarcastic, and sharp.
 
 2. MEMBER ANALYSIS & QUOTES ("Sbka Show Kare Message and Vibe"):
-   - For EVERY active participant provided in the member list, create a dedicated entry in the MEMBER VIBE ROSTER.
+   - MANDATORY: You MUST include AT LEAST 5 to 8 members in the MEMBER VIBE ROSTER (or all members provided in the participant list below).
+   - NEVER output only 2 or 3 members! Every single member provided in the participant list MUST have their own complete entry.
    - Quote or reference an actual recent message they sent (or what they were yapping about). Put the quote in <code>"..."</code>.
    - Assign them an ultra-creative, funny Vibe / Energy Persona (e.g. "Midnight Philosopher 🌙", "Lafda Catalyst ⚡", "Lurker Supreme 👻", "Sigma Yapper 🗿", "Sticker Spammer 🤡").
    - Give a 1-liner savage verdict / roast addressing their actual behavior/message.
@@ -880,14 +881,14 @@ STRICT OUTPUT FORMAT:
 ⚡ <b>Energy:</b> [Gauge bar e.g. ▓▓▓▓▓▓▓░░░] <b>[Score 0-100]/100</b> • <i>[Catchy Vibe Category e.g. Chaotic Midnight Yapfest 🔥]</i>
 🌀 <b>Chat Pulse:</b> <i>[1-2 punchy lines in Hinglish summarizing what the group is currently discussing/arguing over based on recent messages]</i>
 
-👥 <b>MEMBER VIBE ROSTER:</b>
+👥 <b>MEMBER VIBE ROSTER (All Active Members):</b>
 
 👤 <b>[@username or Name (ID: xxx)]</b>
 💬 <i>Recent Yap:</i> <code>"[Exact snippet or quote of what they said]"</code>
 ⚡ <i>Vibe:</i> [Savage Persona / Energy Tag with emoji]
 🎯 <i>Verdict:</i> <i>[Funny 1-liner roast or observation directly connecting to their message]</i>
 
-[Repeat for EVERY active member in the provided list...]
+[Repeat for EVERY active member in the provided list — at least 5-8 members...]
 
 👑 <b>Chief Yapper:</b> [@username or Name]
 🤡 <b>Mood Setter / Chaos Agent:</b> [@username or Name]
@@ -937,17 +938,17 @@ export async function generateVibeCheck(
 
   const promptContent = `Analyze the vibe for group: "${groupTitle}"
 
-${activeUsersStr ? `ACTIVE PARTICIPANTS (Analyze EVERY person listed here):\n${activeUsersStr}\n\n` : ""}RECENT CHAT TIMELINE (Chronological context):
+${activeUsersStr ? `ACTIVE PARTICIPANTS (MANDATORY: You MUST include each and every one of these ${opts?.activeUsers?.length || 0} participants in the MEMBER VIBE ROSTER, do not skip anyone):\n${activeUsersStr}\n\n` : ""}RECENT CHAT TIMELINE (Chronological context):
 ${historyStr || "(No recent text messages in chat)"}
 
-Generate the complete GC VIBE CHECK following the STRICT OUTPUT FORMAT. Ensure every participant listed gets their own entry with their quote and vibe!`;
+Generate the complete GC VIBE CHECK following the STRICT OUTPUT FORMAT. Ensure all active participants get their own dedicated entry with their quote and vibe!`;
 
   const messages = [
     { role: "system", content: VIBE_SYSTEM + getAILanguageInstruction(lang) },
     { role: "user", content: promptContent },
   ];
 
-  return callAIWithFallback(vibeProviders, messages, { temperature: 0.85, maxTokens: 1400 }, "Vibe", 10000);
+  return callAIWithFallback(vibeProviders, messages, { temperature: 0.85, maxTokens: 1600 }, "Vibe", 9000);
 }
 
 // ═══════════════════════════════════════
