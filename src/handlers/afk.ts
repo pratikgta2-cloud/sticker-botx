@@ -68,7 +68,7 @@ export function formatDetailedTimer(date: Date | string): {
 }
 
 export function buildAfkKeyboard(afkId: number): InlineKeyboard {
-  return new InlineKeyboard().text("🔄 Refresh Live Timer", `afk_rf:${afkId}`);
+  return new InlineKeyboard().text("🔄 Refresh", `afk_rf:${afkId}`);
 }
 
 export function buildAfkActivationCard(
@@ -78,19 +78,12 @@ export function buildAfkActivationCard(
   setAt: Date | string,
   blinkState: boolean = false
 ): string {
-  const timeStr = formatTimeIST(setAt);
   const timer = formatDetailedTimer(setAt);
   const dot = blinkState ? "🔴" : "🟢";
   return (
-    `💤 <b>AFK Mode Activated</b>\n` +
-    `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-    `👤 <b>Member:</b> <a href="tg://user?id=${afkId}">${escapeHtml(name)}</a>\n` +
+    `💤 <a href="tg://user?id=${afkId}">${escapeHtml(name)}</a> is now AFK\n` +
     `📝 <b>Reason:</b> <i>${escapeHtml(reason)}</i>\n` +
-    `⏰ <b>Started At:</b> <code>${timeStr}</code>\n` +
-    `⏱️ <b>Live Timer:</b> ${timer.formattedTimer} ${dot} <i>Live</i>\n` +
-    `🔕 <b>Status:</b> 🔴 <code>AWAY FROM KEYBOARD</code>\n` +
-    `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-    `<i>💡 Tag karoge toh exact live timer ke sath alert aayega!</i>`
+    `⏱️ <b>Time:</b> ${timer.formattedTimer} ${dot}`
   );
 }
 
@@ -99,22 +92,15 @@ export function buildAfkMentionCard(
   displayName: string,
   reason: string,
   setAt: Date | string,
-  mentionsCount: number,
+  _mentionsCount: number = 0,
   blinkState: boolean = false
 ): string {
-  const timeStr = formatTimeIST(setAt);
   const timer = formatDetailedTimer(setAt);
   const dot = blinkState ? "🔴" : "🟢";
   return (
-    `⏳ <b>User is Currently AFK!</b>\n` +
-    `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-    `👤 <b>Member:</b> <a href="tg://user?id=${afkId}">${escapeHtml(displayName)}</a>\n` +
-    `📝 <b>Reason:</b> <i>${escapeHtml(reason || "Stepped away")}</i>\n` +
-    `⏱️ <b>Away Since:</b> ${timer.formattedTimer} ${dot} <i>Live</i>\n` +
-    `⏰ <b>Since:</b> <code>${timeStr}</code>\n` +
-    `🔔 <b>Mentions:</b> <code>${mentionsCount} ${mentionsCount === 1 ? "time" : "times"} while AFK</code>\n` +
-    `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-    `<i>🔕 Please do not spam mentions!</i>`
+    `⏳ <a href="tg://user?id=${afkId}">${escapeHtml(displayName)}</a> is AFK\n` +
+    `📝 <b>Reason:</b> <i>${escapeHtml(reason || "Busy")}</i>\n` +
+    `⏱️ <b>AFK Since:</b> ${timer.formattedTimer} ${dot}`
   );
 }
 
@@ -320,14 +306,8 @@ export async function handleAfkReturn(ctx: Context) {
   const mentionsMissed = existing.mentions_count || 0;
 
   const returnCard =
-    `👋 <b>Welcome Back, ${escapeHtml(name)}!</b>\n` +
-    `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-    `🟢 <b>Status:</b> <code>ONLINE &amp; ACTIVE</code>\n` +
-    `⏱️ <b>Total AFK Time:</b> ${timer.formattedTimer}\n` +
-    `📝 <b>Reason Was:</b> <i>${escapeHtml(existing.reason || "Busy")}</i>\n` +
-    `🔔 <b>Mentions Missed:</b> <code>${mentionsMissed} ${mentionsMissed === 1 ? "mention" : "mentions"} while away</code>\n` +
-    `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-    `✨ <i>AFK status removed automatically!</i>`;
+    `👋 <a href="tg://user?id=${ctx.from.id}">${escapeHtml(name)}</a> is back online!\n` +
+    `⏱️ <b>Was AFK for:</b> ${timer.formattedTimer}`;
 
   try {
     await ctx.reply(returnCard, {
