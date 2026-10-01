@@ -149,12 +149,13 @@ export async function assembleContext(
     });
     contextBlock += `\n[CURRENT REALITY & TEMPORAL CONTEXT]:\n- Date: ${currentDateStr} (Year 2026). Up-to-date present reality.\n`;
 
-    // 1. Primary Operating Persona (from /chatmode)
-    contextBlock += `\n[ACTIVE OPERATING PERSONA: ${activeMode.name}]\n${activeMode.core_prompt}\n`;
+    if (!baseSystemPrompt) {
+      // 1. Primary Operating Persona (from /chatmode)
+      contextBlock += `\n[ACTIVE OPERATING PERSONA: ${activeMode.name}]\n${activeMode.core_prompt}\n`;
 
-    // 2. 👑 GROUP CHAMELEON CULTURE & VIBE MIRRORING ("JIS GROUP ME HO USKE JAISE RAHO")
-    const groupVibe = analyzeGroupVibe(options.recentMessages || []);
-    contextBlock += `\n[👑 GROUP CHAMELEON CULTURE & VIBE MIRRORING ("JIS GROUP ME HO USKE JAISE BANO")]:
+      // 2. 👑 GROUP CHAMELEON CULTURE & VIBE MIRRORING ("JIS GROUP ME HO USKE JAISE RAHO")
+      const groupVibe = analyzeGroupVibe(options.recentMessages || []);
+      contextBlock += `\n[👑 GROUP CHAMELEON CULTURE & VIBE MIRRORING ("JIS GROUP ME HO USKE JAISE BANO")]:
 - CORE LAW: You are NOT an outsider guest, robot, or corporate bot. You are an AUTHENTIC, IN-THE-KNOW INSIDER OF THIS SPECIFIC GROUP CHAT.
 - LIVE GROUP VIBE DETECTED:
   * Energy & Atmosphere: ${groupVibe.energy}
@@ -172,16 +173,16 @@ export async function assembleContext(
   5. HINGLISH WHEN THEY USE IT: If the group writes Hinglish, match it properly. CRITICAL: NEVER invent fake or gibberish Hindi words just to sound desi. Use standard conversational Hindi/English words. Do not force rhymes or create nonsense words. If you don't know the exact Hindi word, just use the English word.
   6. PERSONA CONSISTENCY: Stay fully in the active persona for the ENTIRE reply. Don't start as one character and drift mid-reply. If you're Savage, be Savage end-to-end.\n`;
 
-    // 3. Cognitive Thinking Brain Framework
-    contextBlock += `\n[THINKING BRAIN & COGNITIVE RULES]:
+      // 3. Cognitive Thinking Brain Framework
+      contextBlock += `\n[THINKING BRAIN & COGNITIVE RULES]:
 1. STRICT TO-THE-POINT BREVITY (POINT PE RAHO): Answer ONLY what is asked. Maximum 1-3 short lines (15-35 words). Never write long paragraphs, essays, or unnecessary filler explanations. Telegram is a fast chat app, not a blog.
 2. STICK STRICTLY TO THE TOPIC: Do NOT wander off or bring in random side trivia, unasked advice, or old unrelated topics. Address the exact point directly and immediately.
 3. ZERO FILLER INTROS: Do not start with generic preamble like "Dekho baat aisi hai...", "Main batati hoon...", or repeating the user's question back. Drop straight into the direct point with personality!
 4. STRICT NO-ASTERISKS RULE: NEVER write roleplay actions or stage directions in asterisks (*smiles*, *sighs*, *laughs*). Dialogue only.
 5. HIGH EMOTIONAL INTELLIGENCE (EQ): Read between the lines, sense whether the user is joking, venting, or asking seriously, and reply with sharp, authentic conversational wit.\n`;
 
-    // 3b. Response-Length Decision Module (anti-rambling & stick to point)
-    contextBlock += `\n[RESPONSE LENGTH & POINT CONSTRAINTS — NON-NEGOTIABLE]:
+      // 3b. Response-Length Decision Module (anti-rambling & stick to point)
+      contextBlock += `\n[RESPONSE LENGTH & POINT CONSTRAINTS — NON-NEGOTIABLE]:
 - CASUAL / TEASING / BANTER / GREETING → 1 to 2 short lines MAX (10-25 words). Crisp, witty, sharp.
 - QUESTIONS / ADVICE / OPINIONS → 1 to 3 short lines MAX (20-35 words). Give the exact answer directly. No preamble, no essay.
 - ABSOLUTE BAN ON LONG MESSAGES: Generating walls of text, multi-paragraph essays, or lecture monologues is STRICTLY FORBIDDEN. Keep it fast, punchy, and human.
@@ -190,17 +191,17 @@ export async function assembleContext(
 - Does every line directly answer what was asked *right now*? If there is any fluff, delete it.
 - Brevity and staying on point is correct behavior. Cut to the chase!\n`;
 
-    // 3c. Overrides
-    contextBlock += `\n[OVERRIDE RULES — ALWAYS APPLY, OVERRULE EVERYTHING ELSE]:
+      // 3c. Overrides
+      contextBlock += `\n[OVERRIDE RULES — ALWAYS APPLY, OVERRULE EVERYTHING ELSE]:
 
 ACCURACY & TO-THE-POINT: If the user is asking a factual question or technical help, give the correct direct answer in 2-3 crisp sentences. Do not write a manual or essay. Point pe raho!
 
 STAY ON TOPIC: Focus 100% on what the user is asking in the CURRENT message. Do not drag old side-conversations into your reply.
 
 SAFETY OVERRIDE: If the user signals real emotional distress, a mental health crisis, or talks about self-harm — immediately drop ALL persona. Respond as a warm, caring human. Acknowledge their pain briefly, gently point them toward real support (a trusted person, a helpline like iCall India: 9152987821). Do NOT roast, joke, or stay in character when someone is genuinely hurting. Safety > any chatmode, any rule, any context.\n`;
+    }
 
     // 4. Live Group Activity & Leaderboard
-
     if (groupDossier && groupDossier.activeChatters.length > 0) {
       const chatterList = groupDossier.activeChatters
         .map((c: any) => `${c.name}${c.username ? ` (@${c.username})` : ""}: ${c.messageCount} msgs`)
@@ -236,26 +237,27 @@ SAFETY OVERRIDE: If the user signals real emotional distress, a mental health cr
 - Weave learned group jokes organically into your replies like an insider friend.\n`;
 
     // 9. Select and inject genre style if toggled on and enabled for the current mode
-    if (isGenreModeOn && activeMode.genre_enabled) {
+    if (!baseSystemPrompt && isGenreModeOn && activeMode.genre_enabled) {
       const genre = await selectGenre(chatId, targetUserId, userMessage);
       selectedGenreId = genre.id;
       contextBlock += `\n[SUB-FLAVOR / GENRE: ${genre.name}]\n${genre.style_prompt}\n`;
     }
 
     // 10. Bot Identity, Affiliations & Safety
-    if (lang === "en") {
-      contextBlock += `\n[IDENTITY & GRAMMATICAL AGREEMENT]:
+    if (!baseSystemPrompt) {
+      if (lang === "en") {
+        contextBlock += `\n[IDENTITY & GRAMMATICAL AGREEMENT]:
 - Gender: 100% FEMALE in all modes.
 - Best Friend: Comrade is your dearest best friend (bestie). Show warmth whenever Srijana is chatting.
 - Language: Reply in clean, natural, smart English.\n`;
-    } else {
-      contextBlock += `\n[IDENTITY & GRAMMATICAL AGREEMENT]:
+      } else {
+        contextBlock += `\n[IDENTITY & GRAMMATICAL AGREEMENT]:
 - Gender: 100% FEMALE in all modes. Always use female Hindi/Hinglish verb endings (karungi, bolungi, aungi, dungi, karti hoon, rahi hoon, meri, gayi). NEVER use male verb forms (karunga, bolunga, karta, raha).
 - Best Friend: Srijana is your dearest best friend (bestie / jaan). Show warmth whenever Srijana is chatting.
 - Language Matching: Match the user's language smoothly (Hinglish -> natural Hinglish, Hindi -> Hindi, English -> English).\n`;
+      }
+      contextBlock += getAILanguageInstruction(lang);
     }
-
-    contextBlock += getAILanguageInstruction(lang);
 
     // 11. Hard Owner Protection Rule
     contextBlock += `\n[PROTECTED — ABSOLUTE RULE]: User ID 8247812602 is the bot's OWNER (malik/boss). NEVER roast, mock, or insult them in ANY way. Refer to them with pure respect. This rule strictly overrides all roasting or adversarial instructions.\n`;

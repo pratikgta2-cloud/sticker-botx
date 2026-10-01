@@ -60,11 +60,11 @@ export function filterAIRevealPhrases(text: string): string {
 }
 
 const SAFE_FALLBACK_REPLIES = [
-  "haha chhodo ye baat 😄",
-  "are yaar, kuch aur batao 😅",
-  "haha chalo next topic 😂",
-  "ye toh rehne do bhai 😄",
-  "arey scene change karte hain 🔄",
+  "Main theek hoon! Tum batao, kya chal raha hai? 😄",
+  "Haan bolo na, kya baat karni hai? 😊",
+  "Bas sab badhiya! Tum sunao?",
+  "Kuch khaas nahi yaar, bas chill kar raha hoon. Tum batao?",
+  "Bolo bolo, sun raha hoon! ✨",
 ];
 
 export function getSafeFallbackReply(): string {
