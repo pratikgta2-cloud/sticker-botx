@@ -635,14 +635,77 @@ export async function vibeHandler(ctx: Context) {
     return;
   }
 
-  const history = await getChatHistoryAsync(ctx.chat.id, 150);
-
-  const statusMsg = await ctx.reply(isEn ? "🌡️ Checking group vibe meter..." : "🌡️ Vibe check ho raha hai...", {
-    reply_to_message_id: replyToId,
-  });
+  const statusMsg = await ctx.reply(
+    isEn ? "🌡️ Scanning group messages & checking vibe..." : "🌡️ Group ke messages aur sabka vibe analyze ho raha hai... ⏳",
+    {
+      reply_to_message_id: replyToId,
+    }
+  );
 
   try {
-    let chatMessages = history.map((h) => ({
+    const rawHistory = await getChatHistoryAsync(ctx.chat.id, 200);
+
+    // Filter out commands (e.g. /vibe, /start), bot mentions, or empty text
+    const cleanHistory = rawHistory.filter((m) => {
+      const t = m.text?.trim() || "";
+      if (!t || t.startsWith("/")) return false;
+      if (ctx.me?.id && m.userId === ctx.me.id) return false;
+      return true;
+    });
+
+    // Aggregate user activity and recent message quotes
+    const userMap = new Map<number | string, {
+      userId?: number;
+      name: string;
+      username?: string;
+      quotes: string[];
+      count: number;
+    }>();
+
+    for (const msg of cleanHistory) {
+      const key = msg.userId || msg.username || msg.name;
+      const existing = userMap.get(key);
+      const cleanText = msg.text.trim();
+      if (existing) {
+        existing.count++;
+        if (existing.quotes.length < 3 && cleanText.length > 2 && !existing.quotes.includes(cleanText)) {
+          existing.quotes.push(cleanText);
+        }
+      } else {
+        userMap.set(key, {
+          userId: msg.userId,
+          name: msg.name,
+          username: msg.username,
+          quotes: cleanText.length > 2 ? [cleanText] : [],
+          count: 1,
+        });
+      }
+    }
+
+    // Sort by activity, pick top active participants
+    const allUsers = Array.from(userMap.values()).sort((a, b) => b.count - a.count);
+    let activeUsers = allUsers.slice(0, 7);
+
+    // Ensure the command caller is included if they participated
+    if (ctx.from?.id) {
+      const callerInActive = activeUsers.some((u) => u.userId === ctx.from!.id);
+      if (!callerInActive) {
+        const callerRecord = allUsers.find((u) => u.userId === ctx.from!.id);
+        if (callerRecord) {
+          activeUsers.push(callerRecord);
+        } else {
+          activeUsers.push({
+            userId: ctx.from.id,
+            name: ctx.from.first_name || ctx.from.username || "Vibe Requester",
+            username: ctx.from.username,
+            quotes: ["(Triggered /vibe check)"],
+            count: 1,
+          });
+        }
+      }
+    }
+
+    let chatMessages = cleanHistory.map((h) => ({
       name: h.name,
       text: h.text,
       userId: h.userId,
@@ -661,19 +724,37 @@ export async function vibeHandler(ctx: Context) {
       ];
     }
 
-    const vibe = await generateVibeCheck(chatMessages, lang);
-    const formattedVibe = formatMentions(vibe);
+    const vibe = await generateVibeCheck(chatMessages, lang, {
+      groupTitle: ctx.chat.title || "This Group",
+      activeUsers: activeUsers.map((u) => ({
+        name: u.name,
+        userId: u.userId,
+        username: u.username,
+        messageCount: u.count,
+        quotes: u.quotes,
+      })),
+      requesterName: ctx.from?.first_name,
+    });
+
+    // Normalize any markdown leaked into HTML: **text** -> <b>text</b>
+    let sanitizedVibe = vibe
+      .replace(/\*\*(.*?)\*\*/g, "<b>$1</b>")
+      .replace(/(?<!\*)\*(?!\*)(.*?)(?<!\*)\*(?!\*)/g, "<i>$1</i>");
+
+    const formattedVibe = formatMentions(sanitizedVibe);
 
     await ctx.reply(formattedVibe, {
       parse_mode: "HTML",
       reply_to_message_id: replyToId,
-    }).catch(async () => {
+    }).catch(async (e) => {
+      console.warn("HTML vibe reply failed, falling back to plain text:", e.message);
       const plainVibe = formattedVibe.replace(/<[^>]+>/g, "");
       await ctx.reply(plainVibe, {
         reply_to_message_id: replyToId,
       });
     });
-    await ctx.api.deleteMessage(ctx.chat.id, statusMsg.message_id);
+
+    await ctx.api.deleteMessage(ctx.chat.id, statusMsg.message_id).catch(() => {});
   } catch (err) {
     console.error("Vibe error:", err);
     try {
