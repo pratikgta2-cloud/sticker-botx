@@ -1,5 +1,5 @@
 import { Context } from "grammy";
-import { setAfk, removeAfk, getAfk, getAllAfk, AfkRecord } from "../db/index.js";
+import { setAfk, removeAfk, getAfk, getAllAfk, incrementAfkMentions, AfkRecord } from "../db/index.js";
 import { getLangForContext } from "../utils/i18n.js";
 
 function escapeHtml(text: string): string {
@@ -11,6 +11,62 @@ function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
 }
+
+function formatTimeIST(date: Date | string): string {
+  try {
+    const d = new Date(date);
+    return d.toLocaleTimeString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    }) + " IST";
+  } catch {
+    const ist = new Date(new Date(date).getTime() + (5.5 * 60 * 60 * 1000));
+    const h = ist.getUTCHours().toString().padStart(2, "0");
+    const m = ist.getUTCMinutes().toString().padStart(2, "0");
+    return `${h}:${m} IST`;
+  }
+}
+
+export function formatDetailedTimer(date: Date | string): {
+  formattedTimer: string;
+  formattedText: string;
+  totalSeconds: number;
+} {
+  const startMs = new Date(date).getTime();
+  const diffMs = Math.max(0, Date.now() - startMs);
+  const totalSeconds = Math.floor(diffMs / 1000);
+
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  const pad = (n: number) => n.toString().padStart(2, "0");
+
+  let timerBoxes: string;
+  if (days > 0) {
+    timerBoxes = `<code>${pad(days)}d : ${pad(hours)}h : ${pad(minutes)}m : ${pad(seconds)}s</code>`;
+  } else {
+    timerBoxes = `<code>${pad(hours)}h : ${pad(minutes)}m : ${pad(seconds)}s</code>`;
+  }
+
+  const parts: string[] = [];
+  if (days > 0) parts.push(`${days}d`);
+  if (hours > 0 || days > 0) parts.push(`${hours}h`);
+  if (minutes > 0 || hours > 0 || days > 0) parts.push(`${minutes}m`);
+  parts.push(`${seconds}s`);
+
+  return {
+    formattedTimer: timerBoxes,
+    formattedText: parts.join(" "),
+    totalSeconds,
+  };
+}
+
+// In-memory anti-spam cooldown for AFK mention alerts (10s per user per chat)
+const afkAlertCooldown = new Map<string, number>();
 
 export async function afkHandler(ctx: Context) {
   const text = ctx.message?.text?.trim() || ctx.message?.caption?.trim();
@@ -52,16 +108,17 @@ export async function afkHandler(ctx: Context) {
   await setAfk(ctx.from.id, ctx.chat.id, reason, mediaFileId, mediaType, ctx.from.username, ctx.from.first_name);
 
   const name = ctx.from.first_name || "User";
-  const timeStr = formatTime(now);
+  const timeStr = formatTimeIST(now);
 
   const cardText =
-    `🚶‍♂️ <b>${escapeHtml(name)} is now AFK!</b>\n` +
+    `💤 <b>AFK Mode Activated</b>\n` +
     `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-    `┌─ <b>STATUS:</b> 🔴 <i>Away From Keyboard</i>\n` +
-    `├─ 📝 <b>Reason:</b> ${escapeHtml(reason)}\n` +
-    `├─ ⏰ <b>Since:</b> ${timeStr}\n` +
-    `└─ 🔕 <b>Mode:</b> Do Not Disturb Active\n\n` +
-    `<i>💡 Tag karoge toh bot notify karega!</i>`;
+    `👤 <b>Member:</b> <a href="tg://user?id=${ctx.from.id}">${escapeHtml(name)}</a>\n` +
+    `📝 <b>Reason:</b> <i>${escapeHtml(reason)}</i>\n` +
+    `⏰ <b>Started At:</b> <code>${timeStr}</code>\n` +
+    `🔕 <b>Status:</b> 🔴 <code>AWAY FROM KEYBOARD</code>\n` +
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+    `<i>💡 Tag karoge toh exact timer ke sath notification aayega!</i>`;
 
   const replyTargetId = ctx.message?.message_id;
 
@@ -99,13 +156,6 @@ export async function afkHandler(ctx: Context) {
   });
 }
 
-function formatTime(date: Date): string {
-  const ist = new Date(date.getTime() + (5.5 * 60 * 60 * 1000));
-  const h = ist.getUTCHours().toString().padStart(2, "0");
-  const m = ist.getUTCMinutes().toString().padStart(2, "0");
-  return `${h}:${m} IST`;
-}
-
 export async function handleAfkReturn(ctx: Context) {
   if (!ctx.from || !ctx.chat) return;
   const isGroup = ctx.chat.type === "group" || ctx.chat.type === "supergroup";
@@ -125,15 +175,18 @@ export async function handleAfkReturn(ctx: Context) {
   await removeAfk(ctx.from.id, ctx.chat.id);
 
   const name = ctx.from.first_name || "User";
-  const duration = formatDuration(new Date(existing.set_at));
+  const timer = formatDetailedTimer(existing.set_at);
+  const mentionsMissed = existing.mentions_count || 0;
 
   const returnCard =
-    `👋 <b>Welcome back, ${escapeHtml(name)}!</b>\n` +
+    `👋 <b>Welcome Back, ${escapeHtml(name)}!</b>\n` +
     `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-    `┌─ <b>STATUS:</b> 🟢 <i>Online & Active</i>\n` +
-    `├─ ⏱️ <b>AFK Duration:</b> ${duration}\n` +
-    `├─ 📝 <b>Reason Was:</b> ${escapeHtml(existing.reason)}\n` +
-    `└─ ✨ <i>AFK status removed automatically!</i>`;
+    `🟢 <b>Status:</b> <code>ONLINE &amp; ACTIVE</code>\n` +
+    `⏱️ <b>Total AFK Time:</b> ${timer.formattedTimer}\n` +
+    `📝 <b>Reason Was:</b> <i>${escapeHtml(existing.reason || "Busy")}</i>\n` +
+    `🔔 <b>Mentions Missed:</b> <code>${mentionsMissed} ${mentionsMissed === 1 ? "mention" : "mentions"} while away</code>\n` +
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+    `✨ <i>AFK status removed automatically!</i>`;
 
   await ctx.reply(returnCard, {
     parse_mode: "HTML",
@@ -166,11 +219,10 @@ export async function handleAfkMention(ctx: Context) {
   }
 
   // FAST PATH: nothing that could reference an AFK user → skip the DB entirely.
-  // This keeps the pool free on normal chat messages (no per-message query).
   const couldMention = replyToId != null || mentionUserIds.size > 0 || mentionUsernames.size > 0 || text.includes("@");
   if (!couldMention) return;
 
-  const allAfk = await getAllAfk(); // cached in db layer (10s TTL)
+  const allAfk = await getAllAfk();
   if (allAfk.length === 0) return;
 
   let mentionedAfkUser: AfkRecord | undefined;
@@ -198,7 +250,6 @@ export async function handleAfkMention(ctx: Context) {
         mentionedAfkUser = afk;
         break;
       }
-      // Fallback: client didn't send entities — scan raw text
       if (mentionUsernames.size === 0 && text.toLowerCase().includes(`@${afkUsername}`)) {
         mentionedAfkUser = afk;
         break;
@@ -208,18 +259,33 @@ export async function handleAfkMention(ctx: Context) {
 
   if (!mentionedAfkUser) return;
 
+  const afkId = Number(mentionedAfkUser.telegram_id);
+  const cooldownKey = `${ctx.chat.id}_${afkId}`;
+  const now = Date.now();
+  const lastAlert = afkAlertCooldown.get(cooldownKey) || 0;
+
+  // Always increment mention count in DB (even if rate limited)
+  const currentMentions = await incrementAfkMentions(afkId);
+
+  // Anti-spam cooldown: only send alert once per 10s per AFK user per chat
+  if (now - lastAlert < 10000) return;
+  afkAlertCooldown.set(cooldownKey, now);
+
   const displayName = mentionedAfkUser.first_name
     || (mentionedAfkUser.username ? `@${mentionedAfkUser.username}` : `User ${mentionedAfkUser.telegram_id}`);
-  const duration = formatDuration(new Date(mentionedAfkUser.set_at));
-  const timeStr = formatTime(new Date(mentionedAfkUser.set_at));
+  const timer = formatDetailedTimer(mentionedAfkUser.set_at);
+  const timeStr = formatTimeIST(mentionedAfkUser.set_at);
 
   const alertCard =
-    `⏳ <b>${escapeHtml(displayName)} is currently AFK!</b>\n` +
+    `⏳ <b>User is Currently AFK!</b>\n` +
     `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-    `┌─ <b>STATUS:</b> 🔴 <i>Away From Keyboard</i>\n` +
-    `├─ 📝 <b>Reason:</b> ${escapeHtml(mentionedAfkUser.reason)}\n` +
-    `├─ ⏱️ <b>Away Since:</b> ${duration} ago (${timeStr})\n` +
-    `└─ 🔕 <i>Please do not spam mentions!</i>`;
+    `👤 <b>Member:</b> <a href="tg://user?id=${afkId}">${escapeHtml(displayName)}</a>\n` +
+    `📝 <b>Reason:</b> <i>${escapeHtml(mentionedAfkUser.reason || "Stepped away")}</i>\n` +
+    `⏱️ <b>Away Since:</b> ${timer.formattedTimer} ago\n` +
+    `⏰ <b>Since:</b> <code>${timeStr}</code>\n` +
+    `🔔 <b>Mentions:</b> <code>${currentMentions} ${currentMentions === 1 ? "time" : "times"} while AFK</code>\n` +
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+    `<i>🔕 Please do not spam mentions!</i>`;
 
   const targetMsgId = ctx.message.message_id;
 
@@ -255,16 +321,4 @@ export async function handleAfkMention(ctx: Context) {
     parse_mode: "HTML",
     reply_parameters: { message_id: targetMsgId },
   });
-}
-
-function formatDuration(date: Date): string {
-  const diff = Date.now() - new Date(date).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins} min`;
-  const hours = Math.floor(mins / 60);
-  const remainMins = mins % 60;
-  if (hours < 24) return `${hours}h ${remainMins}m`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ${hours % 24}h`;
 }

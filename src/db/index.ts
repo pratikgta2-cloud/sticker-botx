@@ -97,6 +97,8 @@ export async function ensureColumns() {
         ) as exists
       `.catch(() => [{ exists: false }]);
 
+      if (colCheck?.exists) continue; // Skip expensive DDL if schema is up-to-date
+
       // Ensure performance indexes exist (fast if already exists)
       await db`CREATE INDEX IF NOT EXISTS idx_chat_messages_group_date ON chat_messages(group_id, created_at)`.catch(() => { });
       await db`CREATE INDEX IF NOT EXISTS idx_chat_messages_user_date ON chat_messages(user_id, created_at)`.catch(() => { });
@@ -341,6 +343,7 @@ export async function runFullMigrations(db: any = sql) {
   await db`ALTER TABLE afk_status ADD COLUMN IF NOT EXISTS media_type TEXT`.catch(() => {});
   await db`ALTER TABLE afk_status ADD COLUMN IF NOT EXISTS username TEXT`.catch(() => {});
   await db`ALTER TABLE afk_status ADD COLUMN IF NOT EXISTS first_name TEXT`.catch(() => {});
+  await db`ALTER TABLE afk_status ADD COLUMN IF NOT EXISTS mentions_count INTEGER DEFAULT 0`.catch(() => {});
 
   await db`
     CREATE TABLE IF NOT EXISTS bot_state (
@@ -1491,6 +1494,7 @@ export interface AfkRecord {
   media_type?: "sticker" | "photo" | "animation" | string | null;
   username?: string | null;
   first_name?: string | null;
+  mentions_count?: number | null;
 }
 
 export async function setAfk(
@@ -1504,16 +1508,32 @@ export async function setAfk(
 ) {
   invalidateAfkCache();
   await sql`
-    INSERT INTO afk_status (telegram_id, reason, set_at, media_file_id, media_type, username, first_name)
-    VALUES (${telegramId}, ${reason}, now(), ${mediaFileId || null}, ${mediaType || null}, ${username || null}, ${firstName || null})
+    INSERT INTO afk_status (telegram_id, reason, set_at, media_file_id, media_type, username, first_name, mentions_count)
+    VALUES (${telegramId}, ${reason}, now(), ${mediaFileId || null}, ${mediaType || null}, ${username || null}, ${firstName || null}, 0)
     ON CONFLICT (telegram_id) DO UPDATE SET
       reason = ${reason},
       set_at = now(),
       media_file_id = ${mediaFileId || null},
       media_type = ${mediaType || null},
       username = ${username || null},
-      first_name = ${firstName || null}
+      first_name = ${firstName || null},
+      mentions_count = 0
   `;
+}
+
+export async function incrementAfkMentions(telegramId: number): Promise<number> {
+  invalidateAfkCache();
+  try {
+    const [row] = await sql`
+      UPDATE afk_status
+      SET mentions_count = COALESCE(mentions_count, 0) + 1
+      WHERE telegram_id = ${telegramId}
+      RETURNING mentions_count
+    `;
+    return row?.mentions_count ? Number(row.mentions_count) : 1;
+  } catch {
+    return 1;
+  }
 }
 
 export async function removeAfk(telegramId: number, _chatId: number) {
@@ -1525,9 +1545,9 @@ export async function removeAfk(telegramId: number, _chatId: number) {
 
 export async function getAfk(telegramId: number, _chatId: number): Promise<AfkRecord | null> {
   const [row] = await sql`
-    SELECT a.telegram_id, a.reason, a.set_at, a.media_file_id, a.media_type,
+    SELECT a.telegram_id, a.reason, a.set_at, a.media_file_id, a.media_type, a.mentions_count,
            COALESCE(a.username, u.username) AS username,
-           u.first_name AS first_name
+           COALESCE(a.first_name, u.first_name) AS first_name
     FROM afk_status a
     LEFT JOIN users u ON u.telegram_id = a.telegram_id
     WHERE a.telegram_id = ${telegramId}
@@ -1548,7 +1568,7 @@ export async function getAllAfk(): Promise<AfkRecord[]> {
     return _afkCache.rows;
   }
   const rows = await sql`
-    SELECT a.telegram_id, a.reason, a.set_at, a.media_file_id, a.media_type,
+    SELECT a.telegram_id, a.reason, a.set_at, a.media_file_id, a.media_type, a.mentions_count,
            COALESCE(a.username, u.username) AS username,
            COALESCE(a.first_name, u.first_name) AS first_name
     FROM afk_status a
