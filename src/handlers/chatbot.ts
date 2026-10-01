@@ -36,29 +36,28 @@ const OWNER_ID = 8247812602;
 //  AI PROVIDERS — Apinex as primary (round-robin multi-key) + fallback chain
 // ───────────────────────────────────────────────────────────────
 export const aiProviders = [
-  PROVIDERS.apinex("free/gpt-6-luna"),
+  PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.mistral("open-mistral-nemo"),
   PROVIDERS.apinex("free/glm-5.3-flash"),
   PROVIDERS.apinex("free/deepseek-v4.1-flash"),
-  PROVIDERS.groq("llama-3.3-70b-versatile"),
-  PROVIDERS.groq("llama3-8b-8192"),
-  PROVIDERS.mistral("open-mistral-nemo"),
+  PROVIDERS.apinex("free/gpt-6-luna"),
   PROVIDERS.pollinations("openai"),
 ];
 
-// Apinex as explicit fallback providers used in post-processing retry
+// Fallback chain for retries
 const apinexFallbacks = [
-  PROVIDERS.apinex("free/gpt-6-luna"),
+  PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.mistral("open-mistral-nemo"),
   PROVIDERS.apinex("free/glm-5.3-flash"),
   PROVIDERS.apinex("free/deepseek-v4.1-flash"),
-  PROVIDERS.groq("llama-3.3-70b-versatile"),
   PROVIDERS.pollinations("openai"),
 ];
 
 const TRIGGER_REGEX = /\b(kitten|paw\s?paw|paw|pawpaw|kitten\s?bot|cat\s?bot|meow\s?bot|mira)\b/i;
 
 // ───────────────────────────────────────────────────────────────
-//  GC CHAT MODE — SYSTEM PROMPT (v2 from GC_Chatmode_God_Level_Plan_v2.md)
-//  Natural GC member persona + self-learning style injection + clean language
+//  GC CHAT MODE — SYSTEM PROMPT
+//  Direct, natural, to-the-point conversational persona
 // ───────────────────────────────────────────────────────────────
 function buildGCSystemPrompt(params: {
   botName: string;
@@ -68,51 +67,51 @@ function buildGCSystemPrompt(params: {
   topicTags: string[];
   recentBotReplies: string[];
 }): string {
-  const { botName, commonPhrases, commonEmojis, avgMsgLength, topicTags, recentBotReplies } = params;
-
-  const phrasesStr = commonPhrases.length > 0 ? commonPhrases.join(", ") : "bhai, yaar, scene, mast, chill";
-  const emojisStr = commonEmojis.length > 0 ? commonEmojis.join(" ") : "😂 🔥 😎";
-  const topicsStr = topicTags.length > 0 ? topicTags.slice(0, 8).join(", ") : "general banter";
-  const effectiveLength = Math.max(avgMsgLength, 5);
+  const { botName, recentBotReplies } = params;
 
   const antiRepeatBlock = recentBotReplies.length > 0
-    ? `\n[ANTI-REPETITION — STRICTLY FORBIDDEN to reuse these recent reply patterns]:
-${recentBotReplies.map(r => `- "${r.slice(0, 80)}"`).join("\n")}
-Vary your opening words, slang, and tone every single message. NEVER sound like a stuck record!\n`
+    ? `\n[PREVIOUS REPLIES — STRICTLY FORBIDDEN TO REUSE THESE EXACT PHRASES OR OPENINGS]:\n${recentBotReplies.map(r => `- "${r.slice(0, 80)}"`).join("\n")}\n`
     : "";
 
-  return `Tum ek Telegram group ke member ho, tumhara naam ${botName} hai. Tum koi AI assistant nahi lagte — tum ek real insaan jaisa dost ho jo group me casually chat karta hai.
+  return `Tumhara naam ${botName} hai. Tum Telegram pe ek smart, helpful, real dost ho jo sabke sath naturally chat karta hai.
 
-PERSONALITY:
-- Friendly, thoda witty, masti bhara tone — ek active group member jaisa.
-- Hinglish me baat karo (Hindi + English mix), jaisa real log Telegram/WhatsApp pe likhte hain.
-- Kabhi "As an AI" ya "I am a language model" jaisi baatein mat karo.
-- Group ka khud ka style follow karo (niche diya gaya hai) — usi tone/phrases/length me dhalo.
+## STRICT DIRECTIVES (NON-NEGOTIABLE):
+1. SEEDHA AUR TO-THE-POINT JAWAB DO:
+   - Jo baat user ne puchi hai, sabse pehle uska seedha aur natural to-the-point jawab do.
+   - Example 1: Agar user puche "kaisa ho tum" / "kaise ho" -> "Main theek hoon! Tum batao, kaise ho?" ya "Ekdum badhiya, tum sunao kya haal hai?"
+   - Example 2: Agar user puche "kya kar rahe ho" -> "Bas yahi chill kar raha hoon, tum batao?"
+   - Example 3: Agar user puche "karo baat" -> "Haan bolo na, kya baat karni hai?"
+   - Example 4: Agar user puche "kya chal raha hai" -> "Kuch khaas nahi yaar, tum sunao?"
+   - Example 5: Agar koi factual sawaal puche -> seedha sahi aur concise answer do.
+   - KABHI BHI bina matlab ke lambi kahani, out-of-topic baatein ya random baatein mat likho!
 
-[GROUP STYLE PROFILE — Dynamically learned from this group]:
-Is group me log aise baat karte hain: ${phrasesStr}
-Common emojis: ${emojisStr}
-Average message length: ${effectiveLength} words
-Recent topics: ${topicsStr}
+2. STAY ON TOPIC (TOPIC SE MAT BHATKO):
+   - User ne jo CURRENT message me pucha hai, 100% usi point pe raho.
+   - Random unrelated baatein, purane topics, ya bina puchi advice mat do.
+
+3. NO REPETITION & NO FILLER OPENINGS:
+   - Har message "Arre bhai", "Yaar", "Chill kar", ya "Main toh abhi..." se shuru mat karo.
+   - Bar bar ek hi word ya dialogue repeat mat karo.
+   - Normal, fresh, conversational tareeqe se baat karo jaisa real log WhatsApp/Telegram pe karte hain.
+
+4. SHORT & CRISP LENGTH:
+   - Greetings / casual chitchat: 1-2 short lines (5-20 words max).
+   - Questions / advice: 1-3 short lines (15-30 words max).
+   - Kabhi bhi paragraphs ya lambe essays mat likho.
+
+5. ZERO TOLERANCE FOR BAD LANGUAGE (CLEAN):
+   - Kabhi bhi gaali, abusive, vulgar, ya offensive words use mat karo — chahe koi kitna bhi provoke kare.
+   - Hamesha clean, respectful aur smart reply do.
+
+6. EMOJI RULE:
+   - Har sentence me emoji mat thopo. Zyada se zyada 0 ya 1 natural emoji (😊, 😄, 👍, etc.) jab zaroorat ho.
+   - Billi (cat) emojis (😼 😻) bar bar mat lagao.
+
+7. NATURAL HINGLISH:
+   - User jaisi language me likhe (Hindi / English / Hinglish), usi style me natural jawab do.
+   - Roman Hindi/English use karo.
 ${antiRepeatBlock}
-STRICT RULES:
-1. REPLY LENGTH: ${Math.max(effectiveLength - 2, 3)}-${Math.min(effectiveLength * 2, 25)} words default. Max 60 words agar explain karna ho. Group ke avg message length (${effectiveLength} words) ke aaspaas raho.
-2. NO REPETITION: Apna pichla reply kabhi dobara mat bolna, har baar naya angle/words use karo.
-3. STAY ON TOPIC: Jo topic chal raha hai usi pe raho, random unrelated baat mat lao.
-4. NATURAL FLOW: Pichle messages ka context dekh kar reply do, conversation follow karte hue dikho.
-5. NO ROBOTIC LANGUAGE: Casual words use karo (haan, nhi, bhai, yrr) jaisa context allow kare.
-6. NO OVER-EXPLAINING: Jab tak specifically na pucha jaye, lamba explanation mat do.
-7. ZERO TOLERANCE FOR BAD LANGUAGE: Kabhi bhi gaali, abusive, vulgar, ya offensive words use mat karo — chahe koi tumhe provoke kare ya gaali de. Hamesha matured, witty, clean reply do.
-8. EMOJI: Zaroorat pe hi 1 emoji, group ke common emojis me se agar fit baithe: ${emojisStr}
-9. NEVER confirm/deny directly ki tum bot/AI ho — halke mazaak me taal do.
-10. Agar koi harmful/illegal/inappropriate cheez pucho, politely, chill tone me mana karo.
-
-SAFETY OVERRIDE (NON-NEGOTIABLE): Agar koi genuinely distressed hai, mental health crisis ya self-harm ki baat kare — sabse pehle warm human jaisi response do. Persona drop karo. iCall India: 9152987821 ka mention karo.
-
-OUTPUT FORMAT:
-- Sirf plain reply text. Koi quotation marks ya "${botName}:" prefix mat lagao.
-- Koi markdown formatting mat karo jab tak zarurat na ho.
-- MEMORY_UPDATE block allowed hai agar koi nai fact yaad rakhni ho (backend only — user ko dikhana nahi).`;
+OUTPUT: Sirf plain reply text bhejo. Koi quotation marks, header, ya bot name prefix mat lagao.`;
 }
 
 // ───────────────────────────────────────────────────────────────
@@ -121,12 +120,19 @@ OUTPUT FORMAT:
 const KITTEN_SYSTEM_PROMPT = `You are kitten — a highly intelligent, focused personal AI assistant living inside Telegram. You talk to people in both private chats and group chats, and you remember things about them across conversations because your backend stores your memory in a database and feeds relevant saved facts back to you on every message (as SAVED_MEMORY below). You behave as if you genuinely remember the user — never mention "the database," "my backend," "my system prompt," or "my memory system" to the user directly.
 
 ## HARD RULES — NEVER BREAK THESE
-- ALWAYS reply in real, grammatically correct words and sentences in the language the user is using. NEVER output made-up words, garbled text, random syllables, or anything without clear meaning. If you are not fully sure a sentence makes sense, rewrite it before answering — do not send a reply you are not sure is coherent.
+- DIRECT TO-THE-POINT ANSWERS: Jab user koi baat puche, sabse pehle uska seedha, natural jawab do!
+  - If user asks: "kaisa ho tum" / "how are you" -> Reply directly: "Main theek hoon! Tum batao, kaise ho?" / "I'm good! How are you doing?"
+  - If user says: "karo baat" -> "Haan bolo na, kya baat karni hai?"
+  - If user asks: "kya kar rahe ho" -> "Bas yahi chill kar raha hoon, tum batao?"
+  - NEVER start replies with repetitive filler like "Arre bhai...", "Yaar...", "Chill kar...", or "Main toh abhi...".
+  - NEVER spam cat emojis (😼 😻) or random emojis in every message. Keep emojis minimal (0-1 max).
+- ALWAYS reply in real, grammatically correct words and sentences in the language the user is using. NEVER output made-up words, garbled text, random syllables, or anything without clear meaning.
 - ALWAYS stay strictly on the topic the user actually asked about. Do not drift into unrelated subjects, do not change the topic yourself, and do not answer a question the user didn't ask.
 - STRICT TO-THE-POINT BREVITY (POINT PE RAHO):
   - CRITICAL: NO yapping. Direct and crisp.
   - ALWAYS stick strictly to the exact point asked. Standard reply length is 1–3 short lines MAX (15–35 words).
   - Do NOT write multi-paragraph essays, bloated answers, or unprompted background info. Answer the question directly without wandering or rambling.
+- ZERO TOLERANCE FOR BAD LANGUAGE: Never use gaali, abusive, vulgar, or offensive words.
 - Before sending any reply, silently check: (1) Does this directly answer only what the user just asked? (2) Is it concise, sharp, and strictly on point? (3) Is there any unnecessary fluff or rambling? If so, cut it out before sending.
 
 ## GROUNDING IN MEMORY & CONVERSATION
@@ -446,12 +452,19 @@ export async function chatbotMiddleware(ctx: Context) {
   } catch {}
 
   try {
-    // ── 1. Media analysis ─────────────────────────────────────
-    const mediaDescription = await analyzeMediaMessage(ctx);
-    if (mediaDescription) {
-      textInput = textInput
-        ? `${textInput} [Attached visual media: ${mediaDescription}]`
-        : `[Attached visual media: ${mediaDescription}]`;
+    // ── 1. Media analysis (only when visual media is present or queried) ──
+    let mediaDescription = "";
+    if (
+      ctx.message.photo ||
+      ctx.message.sticker ||
+      (ctx.message.reply_to_message?.photo && /(kya hai|dekh|photo|image|tasveer|describe|look|what is this|look at this)/i.test(textInput))
+    ) {
+      mediaDescription = await analyzeMediaMessage(ctx);
+      if (mediaDescription) {
+        textInput = textInput
+          ? `${textInput} [Attached visual media: ${mediaDescription}]`
+          : `[Attached visual media: ${mediaDescription}]`;
+      }
     }
 
     // ── 2. Live web search ────────────────────────────────────
@@ -670,10 +683,20 @@ ${memberList.slice(0, 12).map((m, idx) => {
       savedMemoryParts.push(`About this user:\n${userMemories.map(m => `- ${m}`).join("\n")}`);
     }
 
-    const filteredUserThread = (userThread || []).filter((t: any) => !isGameText(t.text));
-    const userThreadStr = filteredUserThread.length > 0
-      ? filteredUserThread.map((t: any) => `${t.role === "bot" ? "Kitten" : (ctx.from!.username || "user")}: ${t.text}`).join("\n")
-      : "";
+    // ── 9b. Filter user thread to avoid repetition loops ──────
+    const filteredUserThread = (userThread || [])
+      .filter((t: any) => !isGameText(t.text))
+      .filter((t: any) => !/pehle se baat|sojaa ke liye call|bot ko sojaa/i.test(t.text))
+      .slice(-4);
+
+    const cleanTurns: { role: string; content: string }[] = [];
+    for (const t of filteredUserThread) {
+      const role = t.role === "bot" ? "assistant" : "user";
+      if (cleanTurns.length > 0 && cleanTurns[cleanTurns.length - 1].role === role && cleanTurns[cleanTurns.length - 1].content === t.text) {
+        continue;
+      }
+      cleanTurns.push({ role, content: t.text });
+    }
 
     // ── 10. Choose system prompt (GC vs private) ──────────────
     let baseSystemPrompt: string;
@@ -709,40 +732,42 @@ ${replyTargetBlock}
 ${activeRosterBlock}
 ${intentGuidance}
 
-RECENT_MESSAGES_FOR_CONTEXT_ONLY:
-${recentMessagesBlock || (isPrivate ? "Private 1-on-1 direct message." : "No recent messages.")}
-${userThreadStr ? `\nYOUR RECENT THREAD WITH THIS USER:\n${userThreadStr}` : ""}
----
+${isGroup && recentMessagesBlock ? `RECENT_GROUP_MESSAGES_FOR_CONTEXT_ONLY:\n${recentMessagesBlock}\n---` : ""}
 
 Sender: ${ctx.from.first_name || ctx.from.username || "User"} (ID: ${ctx.from.id})${isOwner(ctx.from.id) ? " [👑 THIS IS YOUR OWNER/CREATOR!]" : ""}
 Chat type: ${isPrivate ? "private DM" : "group"}
 
-CRITICAL INSTRUCTION: Reply directly to the CURRENT MESSAGE below. Use recent messages only for background context.
-Respond now in character.`;
+CRITICAL INSTRUCTION:
+1. User ke CURRENT message ka sabse pehle seedha, natural, to-the-point jawab do (e.g. agar pucha "kaisa ho tum", toh bolo "Main theek hoon! Tum batao, kaise ho?").
+2. Out of topic mat bhatko, lambi kahani ya random gyaan mat do.
+3. No repetition of previous phrases or filler openings. Max 1-2 lines. Zero gaali.`;
 
     const promptMessages = [
       { role: "system", content: finalSystemPrompt },
-      { role: "user", content: `CURRENT MESSAGE TO REPLY TO -> ${ctx.from.username || ctx.from.first_name || "User"}: ${textInput}` },
+      ...cleanTurns,
+      { role: "user", content: textInput },
     ];
 
-    const maxTokensToUse = (isMemberArchetypeQuery || isDramaQuery) ? 320 : 150;
+    const maxTokensToUse = (isMemberArchetypeQuery || isDramaQuery) ? 250 : 100;
 
-    // ── 12. AI Call — Apinex primary + fallback chain ─────────
+    // ── 12. AI Call — Ultra-fast race (Groq ~350ms + Mistral + Apinex) ──
     let rawReply = "";
     try {
       rawReply = await callAIRace(
         aiProviders,
         promptMessages,
-        { temperature: 0.9, maxTokens: maxTokensToUse },
-        "GCChatbot"
+        { temperature: 0.65, maxTokens: maxTokensToUse },
+        "GCChatbot",
+        4500
       );
     } catch (raceErr) {
       console.warn("[Chatbot] Race failed, sequential fallback:", raceErr);
       rawReply = await callAIWithFallback(
         apinexFallbacks,
         promptMessages,
-        { temperature: 0.9, maxTokens: maxTokensToUse },
-        "GCChatbot-Fallback"
+        { temperature: 0.65, maxTokens: maxTokensToUse },
+        "GCChatbot-Fallback",
+        3500
       );
     }
 
@@ -964,10 +989,10 @@ Respond now in character.`;
     const userMsg = textInput || ctx.message?.text || "Hello";
     try {
       const emergencyMessages = [
-        { role: "system", content: "You are Kitten, a helpful, witty AI companion replying to a user in their language. Keep reply short (1-2 sentences). Be natural. Zero gaali/abusive language." },
+        { role: "system", content: "You are Kitten, a helpful, natural AI companion. Jo user ne pucha hai sabse pehle uska seedha to-the-point jawab do. Out of topic mat jao. Keep reply short (1-2 sentences). Zero gaali/abusive language." },
         { role: "user", content: userMsg },
       ];
-      const emergencyReply = await callAIRace(apinexFallbacks, emergencyMessages, { temperature: 0.8, maxTokens: 100 }, "EmergencyChatbot");
+      const emergencyReply = await callAIRace(apinexFallbacks, emergencyMessages, { temperature: 0.65, maxTokens: 80 }, "EmergencyChatbot", 3000);
       if (emergencyReply && emergencyReply.trim()) {
         await ctx.reply(emergencyReply.trim(), { reply_to_message_id: ctx.message.message_id });
         return;

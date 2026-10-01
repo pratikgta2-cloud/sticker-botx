@@ -374,7 +374,10 @@ export async function callAIRace(
   }
 
   const hasSlowProvider = validProviders.some((p) => p.name === "Apinex" || p.name === "OmniRoute");
-  const effectiveTimeout = hasSlowProvider ? Math.max(timeoutMs, 18000) : timeoutMs;
+  // Respect explicit caller timeout; only inflate if default timeout was passed, up to 7000ms max to stay under webhook threshold
+  const effectiveTimeout = timeoutMs !== REQUEST_TIMEOUT_MS
+    ? timeoutMs
+    : (hasSlowProvider ? 7000 : timeoutMs);
 
   const controllers = validProviders.map(() => new AbortController());
   const timeouts = controllers.map((ctrl) =>
