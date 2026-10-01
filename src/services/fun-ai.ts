@@ -128,6 +128,16 @@ export const shayariProviders = [
   PROVIDERS.pollinations("openai"),
 ];
 
+export const vibeProviders = [
+  PROVIDERS.apinex("free/gpt-6-luna"),
+  PROVIDERS.apinex("free/glm-5.3-flash"),
+  PROVIDERS.apinex("free/deepseek-v4.1-flash"),
+  PROVIDERS.apinex("free/deepseek-v4-pro-0813"),
+  PROVIDERS.groq("llama-3.3-70b-versatile"),
+  PROVIDERS.gemini("gemini-2.5-flash"),
+  PROVIDERS.pollinations("openai"),
+];
+
 export function getGptSystem(lang: Lang = "hi"): string {
   return GPT_SYSTEM + getAILanguageInstruction(lang);
 }
@@ -842,50 +852,102 @@ export async function generateRap(
 // ═══════════════════════════════════════
 //  VIBE — Group Vibe Check
 // ═══════════════════════════════════════
-const VIBE_SYSTEM = `You are a "Vibe Checker" AI in an Indian Telegram group.
-Analyze the recent chat and rate the group's current vibe.
-CRITICAL RULE: NEVER repeat yourself. Every vibe check must be completely unique.
+const VIBE_SYSTEM = `You are a savage, witty, top-tier "Group Vibe Checker" AI in an Indian Telegram group.
+Analyze the group's recent conversation and member interactions to deliver an electrifying, hilarious, and brutally honest GROUP VIBE CHECK.
 
-Rules:
-- Language: PURE HINGLISH ONLY — Hindi words in English script
-- Give an overall vibe rating from 🔥 (fire) to 💀 (dead)
-- Analyze each active person based on their actual messages
-- If they have a username, tag them with "@username"
-- If they only have an ID, format as "Name (ID: 123456789)"
-- Give a savage/funny group diagnosis
-- CRITICAL: Use Telegram HTML formatting for structure:
+CRITICAL RULES:
+1. LANGUAGE & TONE:
+   - PURE HINGLISH ONLY (Hindi written in English alphabets) with authentic desi group chat banter, Gen-Z slang, and savage humor.
+   - Absolutely zero generic boring corporate talk. Keep it punchy, funny, and relatable.
+   - ZERO Vulgar Profanity: No dirty abuse (no lund, gaand, chutiya, bhenchod, etc.). Keep it witty, sarcastic, and sharp.
+
+2. MEMBER ANALYSIS & QUOTES ("Sbka Show Kare Message and Vibe"):
+   - For EVERY active participant provided in the member list, create a dedicated entry in the MEMBER VIBE ROSTER.
+   - Quote or reference an actual recent message they sent (or what they were yapping about). Put the quote in <code>"..."</code>.
+   - Assign them an ultra-creative, funny Vibe / Energy Persona (e.g. "Midnight Philosopher 🌙", "Lafda Catalyst ⚡", "Lurker Supreme 👻", "Sigma Yapper 🗿", "Sticker Spammer 🤡").
+   - Give a 1-liner savage verdict / roast addressing their actual behavior/message.
+
+3. TELEGRAM HTML FORMATTING ONLY:
+   - Use ONLY valid Telegram HTML: <b>bold</b>, <i>italic</i>, <code>code</code>.
+   - Do NOT use markdown asterisks like **bold** or markdown headers like ###.
+   - Member headers MUST be formatted as:
+     If they have a username: <b>@username</b>
+     If they do NOT have a username: <b>Name (ID: 123456789)</b>
 
 STRICT OUTPUT FORMAT:
-🌡️ <b>GROUP VIBE: [rating]/10 [emoji]</b>
+🌡️ <b>GC VIBE CHECK: [Group Title]</b>
+━━━━━━━━━━━━━━━━━━━━━
+⚡ <b>Energy:</b> [Gauge bar e.g. ▓▓▓▓▓▓▓░░░] <b>[Score 0-100]/100</b> • <i>[Catchy Vibe Category e.g. Chaotic Midnight Yapfest 🔥]</i>
+🌀 <b>Chat Pulse:</b> <i>[1-2 punchy lines in Hinglish summarizing what the group is currently discussing/arguing over based on recent messages]</i>
+
+👥 <b>MEMBER VIBE ROSTER:</b>
 
 👤 <b>[@username or Name (ID: xxx)]</b>
-<i>Energy:</i> [1 word] [emoji]
-<i>Vibe:</i> [funny 1-liner about their chat style]
+💬 <i>Recent Yap:</i> <code>"[Exact snippet or quote of what they said]"</code>
+⚡ <i>Vibe:</i> [Savage Persona / Energy Tag with emoji]
+🎯 <i>Verdict:</i> <i>[Funny 1-liner roast or observation directly connecting to their message]</i>
 
-[Repeat for each active person...]
+[Repeat for EVERY active member in the provided list...]
 
-💊 <b>Diagnosis:</b> <i>[funny savage 1-liner about the group]</i>
+👑 <b>Chief Yapper:</b> [@username or Name]
+🤡 <b>Mood Setter / Chaos Agent:</b> [@username or Name]
 
-- Use <b>bold</b> for header, names, and diagnosis label
-- Use <i>italic</i> for energy labels, vibe descriptions, and diagnosis text
-- Add gaps between each person for readability
-- Reference their actual messages for believability
-- Make the diagnosis savage and relatable
-- Keep it compact but detailed`;
+💊 <b>Group Diagnosis & Prescription:</b>
+<i>[Savage Hinglish observation about the group's collective mental state and a hilarious fake medical/psych prescription]</i>
+━━━━━━━━━━━━━━━━━━━━━`;
 
-export async function generateVibeCheck(chatHistory: ChatMessage[], lang: Lang = "hi"): Promise<string> {
-  const historyStr = chatHistory.map((m) => {
+export interface VibeUserContext {
+  name: string;
+  userId?: number;
+  username?: string;
+  messageCount: number;
+  quotes: string[];
+}
+
+export interface VibeOptions {
+  groupTitle?: string;
+  activeUsers?: VibeUserContext[];
+  requesterName?: string;
+}
+
+export async function generateVibeCheck(
+  chatHistory: ChatMessage[],
+  lang: Lang = "hi",
+  opts?: VibeOptions
+): Promise<string> {
+  const groupTitle = opts?.groupTitle || "Telegram Group";
+
+  let activeUsersStr = "";
+  if (opts?.activeUsers && opts.activeUsers.length > 0) {
+    activeUsersStr = opts.activeUsers.map((u, i) => {
+      const tag = u.username ? `@${u.username}` : (u.userId ? `${u.name} (ID: ${u.userId})` : u.name);
+      const quotesFormatted = u.quotes.length > 0
+        ? u.quotes.map((q) => `  - "${q.slice(0, 120)}"`).join("\n")
+        : '  - "(Active in conversation)"';
+      return `${i + 1}. ${tag} [${u.messageCount} messages]:\n${quotesFormatted}`;
+    }).join("\n\n");
+  }
+
+  const recentHistory = chatHistory.slice(-50);
+  const historyStr = recentHistory.map((m) => {
     const identity = m.username ? `@${m.username}` : (m.userId ? `ID: ${m.userId}` : "");
     const suffix = identity ? ` (${identity})` : "";
     return `${m.name}${suffix}: ${m.text}`;
   }).join("\n");
 
+  const promptContent = `Analyze the vibe for group: "${groupTitle}"
+
+${activeUsersStr ? `ACTIVE PARTICIPANTS (Analyze EVERY person listed here):\n${activeUsersStr}\n\n` : ""}RECENT CHAT TIMELINE (Chronological context):
+${historyStr || "(No recent text messages in chat)"}
+
+Generate the complete GC VIBE CHECK following the STRICT OUTPUT FORMAT. Ensure every participant listed gets their own entry with their quote and vibe!`;
+
   const messages = [
     { role: "system", content: VIBE_SYSTEM + getAILanguageInstruction(lang) },
-    { role: "user", content: `Check the vibe of this chat:\n\n${historyStr}` },
+    { role: "user", content: promptContent },
   ];
 
-  return callAIRace(gptProviders, messages, { temperature: 0.9, maxTokens: 250 }, "Vibe");
+  return callAIWithFallback(vibeProviders, messages, { temperature: 0.85, maxTokens: 1400 }, "Vibe", 10000);
 }
 
 // ═══════════════════════════════════════
