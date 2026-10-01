@@ -745,8 +745,10 @@ export async function vibeHandler(ctx: Context) {
       if (!callerInActive) {
         const callerRecord = allUsers.find((u) => u.userId === ctx.from!.id);
         if (callerRecord) {
+          if (activeUsers.length >= 8) activeUsers.pop();
           activeUsers.push(callerRecord);
         } else {
+          if (activeUsers.length >= 8) activeUsers.pop();
           activeUsers.push({
             userId: ctx.from.id,
             name: ctx.from.first_name || ctx.from.username || "Vibe Requester",
@@ -756,6 +758,10 @@ export async function vibeHandler(ctx: Context) {
           });
         }
       }
+    }
+
+    if (activeUsers.length > 8) {
+      activeUsers = activeUsers.slice(0, 8);
     }
 
     let chatMessages = cleanHistory.map((h) => ({
@@ -789,8 +795,9 @@ export async function vibeHandler(ctx: Context) {
       requesterName: ctx.from?.first_name,
     });
 
-    // Normalize any markdown leaked into HTML: **text** -> <b>text</b>
+    // Normalize any markdown leaked into HTML: **text** -> <b>text</b>, ### Header -> <b>Header</b>
     let sanitizedVibe = vibe
+      .replace(/^###?\s*(.*)$/gm, "<b>$1</b>")
       .replace(/\*\*(.*?)\*\*/g, "<b>$1</b>")
       .replace(/(?<!\*)\*(?!\*)(.*?)(?<!\*)\*(?!\*)/g, "<i>$1</i>");
 

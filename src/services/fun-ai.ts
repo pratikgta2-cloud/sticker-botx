@@ -853,48 +853,47 @@ export async function generateRap(
 //  VIBE — Group Vibe Check
 // ═══════════════════════════════════════
 const VIBE_SYSTEM = `You are a savage, witty, top-tier "Group Vibe Checker" AI in an Indian Telegram group.
-Analyze the group's recent conversation and member interactions to deliver an electrifying, hilarious, and brutally honest GROUP VIBE CHECK.
+Analyze the group's recent conversation and member interactions to deliver a sleek, compact, hilarious, and brutally honest GROUP VIBE CHECK.
 
 CRITICAL RULES:
-1. LANGUAGE & TONE:
+1. BREVITY & COMPACTNESS (MANDATORY - NO ESSAYS):
+   - KEEP IT ULTRA-COMPACT & READABLE. Never output huge paragraphs or multi-line essays.
+   - For every member, use EXACTLY 2 COMPACT LINES:
+     Line 1: 👤 <b>@username</b> • <i>[Catchy Persona Tag ⚡]</i>
+     Line 2: 💬 <code>"[Short Quote / Yap]"</code> ➔ <i>[Short punchy 1-line roast / verdict]</i>
+   - Keep the quote short (max 5-8 words).
+   - Keep the roast punchy, funny, and strictly 1 line (max 10-15 words).
+
+2. LANGUAGE & TONE:
    - PURE HINGLISH ONLY (Hindi written in English alphabets) with authentic desi group chat banter, Gen-Z slang, and savage humor.
-   - Absolutely zero generic boring corporate talk. Keep it punchy, funny, and relatable.
+   - Absolutely zero corporate or robotic phrasing.
    - ZERO Vulgar Profanity: No dirty abuse (no lund, gaand, chutiya, bhenchod, etc.). Keep it witty, sarcastic, and sharp.
 
-2. MEMBER ANALYSIS & QUOTES ("Sbka Show Kare Message and Vibe"):
-   - MANDATORY: You MUST include AT LEAST 5 to 8 members in the MEMBER VIBE ROSTER (or all members provided in the participant list below).
-   - NEVER output only 2 or 3 members! Every single member provided in the participant list MUST have their own complete entry.
-   - Quote or reference an actual recent message they sent (or what they were yapping about). Put the quote in <code>"..."</code>.
-   - Assign them an ultra-creative, funny Vibe / Energy Persona (e.g. "Midnight Philosopher 🌙", "Lafda Catalyst ⚡", "Lurker Supreme 👻", "Sigma Yapper 🗿", "Sticker Spammer 🤡").
-   - Give a 1-liner savage verdict / roast addressing their actual behavior/message.
+3. MEMBER COVERAGE ("Sbka Show Kare Message and Vibe"):
+   - MANDATORY: You MUST include ALL members provided in the participant list below (at least 5 to 8 members).
+   - If they have a username: <b>@username</b>
+   - If they do NOT have a username: <b>Name (ID: 123456789)</b>
 
-3. TELEGRAM HTML FORMATTING ONLY:
+4. TELEGRAM HTML FORMATTING ONLY:
    - Use ONLY valid Telegram HTML: <b>bold</b>, <i>italic</i>, <code>code</code>.
    - Do NOT use markdown asterisks like **bold** or markdown headers like ###.
-   - Member headers MUST be formatted as:
-     If they have a username: <b>@username</b>
-     If they do NOT have a username: <b>Name (ID: 123456789)</b>
 
 STRICT OUTPUT FORMAT:
 🌡️ <b>GC VIBE CHECK: [Group Title]</b>
 ━━━━━━━━━━━━━━━━━━━━━
-⚡ <b>Energy:</b> [Gauge bar e.g. ▓▓▓▓▓▓▓░░░] <b>[Score 0-100]/100</b> • <i>[Catchy Vibe Category e.g. Chaotic Midnight Yapfest 🔥]</i>
-🌀 <b>Chat Pulse:</b> <i>[1-2 punchy lines in Hinglish summarizing what the group is currently discussing/arguing over based on recent messages]</i>
+⚡ <b>Energy:</b> <code>[▓▓▓▓▓▓▓░░░]</code> <b>[Score 0-100]%</b> • <i>[Catchy Vibe Category e.g. Chaotic Midnight Yapfest 🔥]</i>
+🌀 <b>Pulse:</b> <i>[1 punchy Hinglish line on what the chat is currently discussing/arguing over]</i>
+━━━━━━━━━━━━━━━━━━━━━
+👥 <b>MEMBER VIBES:</b>
 
-👥 <b>MEMBER VIBE ROSTER (All Active Members):</b>
+👤 <b>[@username or Name (ID: xxx)]</b> • <i>[Persona Tag ⚡]</i>
+💬 <code>"[Short Quote]"</code> ➔ <i>[Punchy 1-line roast]</i>
 
-👤 <b>[@username or Name (ID: xxx)]</b>
-💬 <i>Recent Yap:</i> <code>"[Exact snippet or quote of what they said]"</code>
-⚡ <i>Vibe:</i> [Savage Persona / Energy Tag with emoji]
-🎯 <i>Verdict:</i> <i>[Funny 1-liner roast or observation directly connecting to their message]</i>
-
-[Repeat for EVERY active member in the provided list — at least 5-8 members...]
-
+[Repeat for 5-8 active members from the list — strictly 2 lines per person, 1 blank line between members]
+━━━━━━━━━━━━━━━━━━━━━
 👑 <b>Chief Yapper:</b> [@username or Name]
-🤡 <b>Mood Setter / Chaos Agent:</b> [@username or Name]
-
-💊 <b>Group Diagnosis & Prescription:</b>
-<i>[Savage Hinglish observation about the group's collective mental state and a hilarious fake medical/psych prescription]</i>
+🤡 <b>Chaos Agent:</b> [@username or Name]
+💊 <b>Rx:</b> <i>[1-line savage prescription or diagnosis for the group]</i>
 ━━━━━━━━━━━━━━━━━━━━━`;
 
 export interface VibeUserContext {
@@ -919,21 +918,22 @@ function generateDeterministicVibe(opts?: VibeOptions): string {
   const gauge = "▓".repeat(bars) + "░".repeat(10 - bars);
 
   const vibePersonas = [
-    { title: "Midnight Philosopher 🌙", roast: "Raat ko 3 baje aisi baatein karega jaise zindagi ka matlab decode kar raha ho." },
-    { title: "Lafda Catalyst ⚡", roast: "Chhoti si baat pe aag laga ke popcorn leke baithne wala." },
-    { title: "Silent Reactor 🍿", roast: "Message tabhi karega jab sab log lad rahe hon, full entertainment mode." },
-    { title: "Chief Yapper 👑", roast: "Typing speed 120 WPM par substance 2 percent, nonstop chatterbox." },
-    { title: "Chai Addict ☕", roast: "Har problem ka ek hi solution — 'chal chai peete hain'." },
-    { title: "Ghost Mode Resurrected 👻", roast: "Ek hafte baad aake 'kya chal raha hai' bol ke gayab hone wala." },
-    { title: "Keyboard Warrior ⚔️", roast: "Group me sher hai par real life me restaurant waiter se extra napkin nahi maang sakta." },
-    { title: "Meme Dealer 🤡", roast: "Serious topic pe bhi sticker bhej ke poore mood ka kachra karne ka talent." },
+    { title: "Midnight Philosopher 🌙", roast: "Raat ko 3 baje cosmos decode karne nikalta hai." },
+    { title: "Lafda Catalyst ⚡", roast: "Chhoti si baat pe aag laga ke side me popcorn khane wala." },
+    { title: "Silent Reactor 🍿", roast: "Lafde ke time popcorn emoji bhej ke full maje lene wala." },
+    { title: "Chief Yapper 👑", roast: "Typing speed 120 WPM par substance 2 percent, nonstop radio." },
+    { title: "Chai Addict ☕", roast: "Har lafde ka ek hi solution — chal pehle chai peete hain." },
+    { title: "Ghost Mode 👻", roast: "Hafte me ek baar aake 'kya chal raha hai' bol ke gayab." },
+    { title: "Keyboard Warrior ⚔️", roast: "Chat me sher hai par waiter se tissue maangne me sharmaye." },
+    { title: "Meme Dealer 🤡", roast: "Serious topic pe sticker drop karke poore mood ka kachra kare." },
   ];
 
   const userRosters = users.map((u, i) => {
     const persona = vibePersonas[i % vibePersonas.length];
-    const quote = u.quotes.length > 0 ? u.quotes[0] : "Active in conversation";
+    const rawQuote = u.quotes.length > 0 ? u.quotes[0] : "Active in conversation";
+    const quote = rawQuote.length > 35 ? rawQuote.slice(0, 32) + "..." : rawQuote;
     const tag = u.username ? `@${u.username}` : (u.userId ? `${u.name} (ID: ${u.userId})` : u.name);
-    return `👤 <b>${tag}</b>\n💬 <i>Recent Yap:</i> <code>"${quote.slice(0, 80)}"</code>\n⚡ <i>Vibe:</i> ${persona.title}\n🎯 <i>Verdict:</i> <i>${persona.roast}</i>`;
+    return `👤 <b>${tag}</b> • <i>${persona.title}</i>\n💬 <code>"${quote}"</code> ➔ <i>${persona.roast}</i>`;
   }).join("\n\n");
 
   const chief = users[0]?.username ? `@${users[0].username}` : (users[0]?.name || "Sabse Bada Yapper");
@@ -941,18 +941,16 @@ function generateDeterministicVibe(opts?: VibeOptions): string {
 
   return `🌡️ <b>GC VIBE CHECK: ${groupTitle}</b>
 ━━━━━━━━━━━━━━━━━━━━━
-⚡ <b>Energy:</b> <code>${gauge}</code> <b>${score}/100</b> • <i>Non-Stop Desi Yapfest 🔥</i>
-🌀 <b>Chat Pulse:</b> <i>Group me full backchodi aur timepass chal raha hai, koi kaam dhandha nahi kar raha!</i>
+⚡ <b>Energy:</b> <code>[${gauge}]</code> <b>${score}%</b> • <i>Non-Stop Desi Yapfest 🔥</i>
+🌀 <b>Pulse:</b> <i>Group me full backchodi aur timepass chal raha hai, koi kaam dhandha nahi!</i>
+━━━━━━━━━━━━━━━━━━━━━
+👥 <b>MEMBER VIBES:</b>
 
-👥 <b>MEMBER VIBE ROSTER (All Active Members):</b>
-
-${userRosters || "👤 <b>Group Members</b>\n💬 <i>Recent Yap:</i> <code>Non-stop energy</code>\n⚡ <i>Vibe:</i> Active Squad 🔥\n🎯 <i>Verdict:</i> <i>Sab ek se badhkar ek hain!</i>"}
-
+${userRosters || `👤 <b>Group Squad</b> • <i>High Voltage 🔥</i>\n💬 <code>"Non-stop energy"</code> ➔ <i>Sab ke sab backchodi me PhD hain!</i>`}
+━━━━━━━━━━━━━━━━━━━━━
 👑 <b>Chief Yapper:</b> ${chief}
-🤡 <b>Mood Setter / Chaos Agent:</b> ${clown}
-
-💊 <b>Group Diagnosis & Prescription:</b>
-<i>Group ka mental state: Chronic Over-Yapping with Zero Productivity Syndrome 🧠. Prescription: Sab log phone side me rakh ke 10 minute shanti se baitho, par pata hai koi nahi baithega!</i>
+🤡 <b>Chaos Agent:</b> ${clown}
+💊 <b>Rx:</b> <i>Chronic Over-Yapping Syndrome 🧠. 10 minute phone side me rakho (par pata hai koi nahi rakhega)!</i>
 ━━━━━━━━━━━━━━━━━━━━━`;
 }
 
@@ -968,10 +966,10 @@ export async function generateVibeCheck(
     activeUsersStr = opts.activeUsers.map((u, i) => {
       const tag = u.username ? `@${u.username}` : (u.userId ? `${u.name} (ID: ${u.userId})` : u.name);
       const quotesFormatted = u.quotes.length > 0
-        ? u.quotes.map((q) => `  - "${q.slice(0, 120)}"`).join("\n")
-        : '  - "(Active in conversation)"';
-      return `${i + 1}. ${tag} [${u.messageCount} messages]:\n${quotesFormatted}`;
-    }).join("\n\n");
+        ? u.quotes.slice(0, 2).map((q) => `  - "${q.slice(0, 80)}"`).join("\n")
+        : '  - "(Active in chat)"';
+      return `${i + 1}. ${tag} [${u.messageCount} msgs]:\n${quotesFormatted}`;
+    }).join("\n");
   }
 
   const recentHistory = chatHistory.slice(-50);
@@ -983,10 +981,14 @@ export async function generateVibeCheck(
 
   const promptContent = `Analyze the vibe for group: "${groupTitle}"
 
-${activeUsersStr ? `ACTIVE PARTICIPANTS (MANDATORY: You MUST include each and every one of these ${opts?.activeUsers?.length || 0} participants in the MEMBER VIBE ROSTER, do not skip anyone):\n${activeUsersStr}\n\n` : ""}RECENT CHAT TIMELINE (Chronological context):
+${activeUsersStr ? `ACTIVE PARTICIPANTS (MANDATORY: Include ALL ${opts?.activeUsers?.length || 0} participants in the MEMBER VIBES list below, exactly 2 lines each):\n${activeUsersStr}\n\n` : ""}RECENT CHAT TIMELINE:
 ${historyStr || "(No recent text messages in chat)"}
 
-Generate the complete GC VIBE CHECK following the STRICT OUTPUT FORMAT. Ensure all active participants get their own dedicated entry with their quote and vibe!`;
+Generate the GC VIBE CHECK now. STRICT REQUIREMENTS:
+- KEEP IT SHORT AND COMPACT. Follow the exact 2-line format for each of the ${opts?.activeUsers?.length || 5} members.
+- Line 1: 👤 <b>@username</b> • <i>[Persona]</i>
+- Line 2: 💬 <code>"[Quote]"</code> ➔ <i>[Short punchy 1-line roast]</i>
+- Do NOT write multi-line paragraphs or big stories. Keep each roast strictly under 15 words.`;
 
   const messages = [
     { role: "system", content: VIBE_SYSTEM + getAILanguageInstruction(lang) },
@@ -1008,7 +1010,7 @@ Generate the complete GC VIBE CHECK following the STRICT OUTPUT FORMAT. Ensure a
     const t = setTimeout(() => controller.abort(), timeout);
     try {
       console.log(`[Vibe-RoundRobin] Trying ${label} (${timeout}ms)...`);
-      const result = await callAI(p, messages, { temperature: 0.85, maxTokens: 1500 }, controller.signal);
+      const result = await callAI(p, messages, { temperature: 0.85, maxTokens: 1000 }, controller.signal);
       if (result && result.trim().length > 100) {
         console.log(`[Vibe-RoundRobin] ✅ ${label} succeeded (${result.length} chars)`);
         return result.trim();
