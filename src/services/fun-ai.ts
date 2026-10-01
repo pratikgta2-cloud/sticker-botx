@@ -1,4 +1,4 @@
-import { callAIRace, callAIWithFallback, callAIPrioritized, PROVIDERS } from "./ai-client.js";
+import { callAI, callAIRace, callAIWithFallback, callAIPrioritized, PROVIDERS } from "./ai-client.js";
 import { generateAntiRepeatResponse } from "./anti-repeat.js";
 import { sanitizeBotReply } from "../utils/text-sanitizer.js";
 import { getAILanguageInstruction, type Lang } from "../utils/i18n.js";
@@ -911,6 +911,51 @@ export interface VibeOptions {
   requesterName?: string;
 }
 
+function generateDeterministicVibe(opts?: VibeOptions): string {
+  const groupTitle = opts?.groupTitle || "This Group";
+  const users = opts?.activeUsers || [];
+  const score = Math.floor(Math.random() * 20) + 75; // 75-95
+  const bars = Math.round(score / 10);
+  const gauge = "▓".repeat(bars) + "░".repeat(10 - bars);
+
+  const vibePersonas = [
+    { title: "Midnight Philosopher 🌙", roast: "Raat ko 3 baje aisi baatein karega jaise zindagi ka matlab decode kar raha ho." },
+    { title: "Lafda Catalyst ⚡", roast: "Chhoti si baat pe aag laga ke popcorn leke baithne wala." },
+    { title: "Silent Reactor 🍿", roast: "Message tabhi karega jab sab log lad rahe hon, full entertainment mode." },
+    { title: "Chief Yapper 👑", roast: "Typing speed 120 WPM par substance 2 percent, nonstop chatterbox." },
+    { title: "Chai Addict ☕", roast: "Har problem ka ek hi solution — 'chal chai peete hain'." },
+    { title: "Ghost Mode Resurrected 👻", roast: "Ek hafte baad aake 'kya chal raha hai' bol ke gayab hone wala." },
+    { title: "Keyboard Warrior ⚔️", roast: "Group me sher hai par real life me restaurant waiter se extra napkin nahi maang sakta." },
+    { title: "Meme Dealer 🤡", roast: "Serious topic pe bhi sticker bhej ke poore mood ka kachra karne ka talent." },
+  ];
+
+  const userRosters = users.map((u, i) => {
+    const persona = vibePersonas[i % vibePersonas.length];
+    const quote = u.quotes.length > 0 ? u.quotes[0] : "Active in conversation";
+    const tag = u.username ? `@${u.username}` : (u.userId ? `${u.name} (ID: ${u.userId})` : u.name);
+    return `👤 <b>${tag}</b>\n💬 <i>Recent Yap:</i> <code>"${quote.slice(0, 80)}"</code>\n⚡ <i>Vibe:</i> ${persona.title}\n🎯 <i>Verdict:</i> <i>${persona.roast}</i>`;
+  }).join("\n\n");
+
+  const chief = users[0]?.username ? `@${users[0].username}` : (users[0]?.name || "Sabse Bada Yapper");
+  const clown = users[1]?.username ? `@${users[1].username}` : (users[users.length - 1]?.name || "Chaos Agent");
+
+  return `🌡️ <b>GC VIBE CHECK: ${groupTitle}</b>
+━━━━━━━━━━━━━━━━━━━━━
+⚡ <b>Energy:</b> <code>${gauge}</code> <b>${score}/100</b> • <i>Non-Stop Desi Yapfest 🔥</i>
+🌀 <b>Chat Pulse:</b> <i>Group me full backchodi aur timepass chal raha hai, koi kaam dhandha nahi kar raha!</i>
+
+👥 <b>MEMBER VIBE ROSTER (All Active Members):</b>
+
+${userRosters || "👤 <b>Group Members</b>\n💬 <i>Recent Yap:</i> <code>Non-stop energy</code>\n⚡ <i>Vibe:</i> Active Squad 🔥\n🎯 <i>Verdict:</i> <i>Sab ek se badhkar ek hain!</i>"}
+
+👑 <b>Chief Yapper:</b> ${chief}
+🤡 <b>Mood Setter / Chaos Agent:</b> ${clown}
+
+💊 <b>Group Diagnosis & Prescription:</b>
+<i>Group ka mental state: Chronic Over-Yapping with Zero Productivity Syndrome 🧠. Prescription: Sab log phone side me rakh ke 10 minute shanti se baitho, par pata hai koi nahi baithega!</i>
+━━━━━━━━━━━━━━━━━━━━━`;
+}
+
 export async function generateVibeCheck(
   chatHistory: ChatMessage[],
   lang: Lang = "hi",
@@ -948,7 +993,36 @@ Generate the complete GC VIBE CHECK following the STRICT OUTPUT FORMAT. Ensure a
     { role: "user", content: promptContent },
   ];
 
-  return callAIWithFallback(vibeProviders, messages, { temperature: 0.85, maxTokens: 1600 }, "Vibe", 9000);
+  // Fast round-robin chain: Luna (priority) -> GLM -> DeepSeek -> Groq Qwen -> Groq 70B -> Mistral
+  const providerChain = [
+    { p: PROVIDERS.apinex("free/gpt-6-luna"), timeout: 8500, label: "GPT Luna" },
+    { p: PROVIDERS.apinex("free/glm-5.3-flash"), timeout: 6500, label: "GLM 5.3 Flash" },
+    { p: PROVIDERS.apinex("free/deepseek-v4.1-flash"), timeout: 6500, label: "DeepSeek v4.1" },
+    { p: PROVIDERS.groq("qwen/qwen3.8-27b"), timeout: 4500, label: "Groq Qwen 3.8" },
+    { p: PROVIDERS.groq("llama3-70b-8192"), timeout: 4500, label: "Groq LLaMA 3 70B" },
+    { p: PROVIDERS.mistral("open-mistral-nemo"), timeout: 4000, label: "Mistral Nemo" },
+  ];
+
+  for (const { p, timeout, label } of providerChain) {
+    const controller = new AbortController();
+    const t = setTimeout(() => controller.abort(), timeout);
+    try {
+      console.log(`[Vibe-RoundRobin] Trying ${label} (${timeout}ms)...`);
+      const result = await callAI(p, messages, { temperature: 0.85, maxTokens: 1500 }, controller.signal);
+      if (result && result.trim().length > 100) {
+        console.log(`[Vibe-RoundRobin] ✅ ${label} succeeded (${result.length} chars)`);
+        return result.trim();
+      }
+    } catch (err: any) {
+      console.warn(`[Vibe-RoundRobin] ⚠️ ${label} failed: ${err.message}. Switching to next round-robin model immediately!`);
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
+  // If all online AI providers are unavailable, gracefully fall back to local dynamic vibe generator
+  console.warn("[Vibe-RoundRobin] All online providers exhausted, generating rich deterministic vibe fallback.");
+  return generateDeterministicVibe(opts);
 }
 
 // ═══════════════════════════════════════

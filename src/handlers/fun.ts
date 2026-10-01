@@ -794,18 +794,48 @@ export async function vibeHandler(ctx: Context) {
       .replace(/\*\*(.*?)\*\*/g, "<b>$1</b>")
       .replace(/(?<!\*)\*(?!\*)(.*?)(?<!\*)\*(?!\*)/g, "<i>$1</i>");
 
+    // Ensure text does not exceed Telegram 4000 characters
+    if (sanitizedVibe.length > 3900) {
+      sanitizedVibe = sanitizedVibe.slice(0, 3900) + "\n━━━━━━━━━━━━━━━━━━━━━";
+    }
+
     const formattedVibe = formatMentions(sanitizedVibe);
 
-    await ctx.reply(formattedVibe, {
-      parse_mode: "HTML",
-      reply_to_message_id: replyToId,
-    }).catch(async (e) => {
-      console.warn("HTML vibe reply failed, falling back to plain text:", e.message);
-      const plainVibe = formattedVibe.replace(/<[^>]+>/g, "");
-      await ctx.reply(plainVibe, {
+    let sent = false;
+    // Attempt 1: HTML with reply_to
+    try {
+      await ctx.reply(formattedVibe, {
+        parse_mode: "HTML",
         reply_to_message_id: replyToId,
       });
-    });
+      sent = true;
+    } catch (e1: any) {
+      console.warn("[vibeHandler] Attempt 1 (HTML with reply_to) failed:", e1.message);
+    }
+
+    // Attempt 2: HTML without reply_to (in case reply message was deleted)
+    if (!sent) {
+      try {
+        await ctx.reply(formattedVibe, { parse_mode: "HTML" });
+        sent = true;
+      } catch (e2: any) {
+        console.warn("[vibeHandler] Attempt 2 (HTML without reply_to) failed:", e2.message);
+      }
+    }
+
+    // Attempt 3: Plain text without HTML tags
+    if (!sent) {
+      const plainVibe = formattedVibe.replace(/<[^>]+>/g, "");
+      try {
+        await ctx.reply(plainVibe, { reply_to_message_id: replyToId });
+        sent = true;
+      } catch (e3: any) {
+        console.warn("[vibeHandler] Attempt 3 (Plain text with reply_to) failed:", e3.message);
+        await ctx.reply(plainVibe).catch((e4: any) => {
+          console.error("[vibeHandler] Attempt 4 (Final plain text) failed:", e4.message);
+        });
+      }
+    }
 
     await ctx.api.deleteMessage(chatId, statusMsg.message_id).catch(() => {});
   } catch (err) {
