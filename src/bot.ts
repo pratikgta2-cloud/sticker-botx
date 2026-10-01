@@ -27,7 +27,7 @@ import { roastHandler } from "./handlers/roast.js";
 import { clearHandler } from "./handlers/clear.js";
 import { txtHandler, txtsHandler } from "./handlers/txt.js";
 
-import { aniHandler, aniStylesHandler } from "./handlers/ani.js";
+import { aniHandler, aniStylesHandler, aniHelpCallbackHandler } from "./handlers/ani.js";
 import { emojiHandler, emojiCallbackHandler } from "./handlers/emoji.js";
 import { dubuHandler } from "./handlers/dudu-bubu.js";
 import { waifuHandler, reactionHandler, waifuCallbackHandler } from "./handlers/waifu.js";
@@ -63,7 +63,7 @@ import {
 } from "./handlers/fun.js";
 import { voiceHandler, voicesHandler } from "./handlers/voice.js";
 import { transcribeHandler } from "./handlers/transcribe.js";
-import { afkHandler, handleAfkReturn, handleAfkMention } from "./handlers/afk.js";
+import { afkHandler, handleAfkReturn, handleAfkMention, afkRefreshCallbackHandler } from "./handlers/afk.js";
 import { sendHandler } from "./handlers/send.js";
 import { ffloodHandler } from "./handlers/fflood.js";
 import { isUserFloodThrottled } from "./services/flood-control.js";
@@ -1603,6 +1603,12 @@ bot.command("on", async (ctx) => {
 bot.on("callback_query:data", async (ctx) => {
   const data = ctx.callbackQuery.data;
 
+  // ── Ani 2.0 Help Menu callback router ──
+  if (data.startsWith("ani_help:")) {
+    await aniHelpCallbackHandler(ctx);
+    return;
+  }
+
   // ── Edit Image callback router ──
   if (data.startsWith("edit_") || data.startsWith("editcat_")) {
     await editCallbackHandler(ctx);
@@ -1660,6 +1666,12 @@ bot.on("callback_query:data", async (ctx) => {
   // ── Menu, Category & Toggle (handled by menuHandler) ──
   if (data.startsWith("menu:") || data.startsWith("cat:") || data.startsWith("toggle:") || data.startsWith("toggle_") || data.startsWith("upd:")) {
     await menuHandler(ctx);
+    return;
+  }
+
+  // ── AFK Refresh Live Timer callback router ──
+  if (data.startsWith("afk_rf:")) {
+    await afkRefreshCallbackHandler(ctx);
     return;
   }
 
