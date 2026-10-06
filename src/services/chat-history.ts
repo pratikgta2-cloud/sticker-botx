@@ -149,3 +149,75 @@ export function getLatestMessageIdForUser(chatId: number, userId: number): numbe
   }
   return undefined;
 }
+
+export interface ActiveGroupMember {
+  userId: number;
+  name: string;
+  username?: string;
+  recentQuotes: string[];
+  messageCount: number;
+}
+
+/**
+ * Retrieves the most active members in a group with real message quotes,
+ * usernames, and activity counts. Used by GPT and Chatbot for group review/roast.
+ */
+export async function getActiveGroupMembers(chatId: number, limit = 10): Promise<ActiveGroupMember[]> {
+  const history = await getChatHistoryAsync(chatId, 300);
+  const userMap = new Map<number, ActiveGroupMember>();
+
+  for (const m of history) {
+    if (!m.userId || m.text.startsWith("/")) continue;
+    let entry = userMap.get(m.userId);
+    if (!entry) {
+      entry = {
+        userId: m.userId,
+        name: m.name || "Member",
+        username: m.username,
+        recentQuotes: [],
+        messageCount: 0,
+      };
+      userMap.set(m.userId, entry);
+    }
+    entry.messageCount++;
+    if (m.username && !entry.username) entry.username = m.username;
+    if (entry.recentQuotes.length < 3 && m.text.length > 2 && m.text.length < 120) {
+      if (!entry.recentQuotes.includes(m.text)) {
+        entry.recentQuotes.push(m.text);
+      }
+    }
+  }
+
+  // If fewer than limit members found in memory, query database
+  if (userMap.size < limit) {
+    try {
+      const dbMsgs = await fetchChatHistoryFromDb(chatId, 200);
+      for (const m of dbMsgs) {
+        if (!m.userId || m.text.startsWith("/")) continue;
+        let entry = userMap.get(m.userId);
+        if (!entry) {
+          entry = {
+            userId: m.userId,
+            name: m.name || "Member",
+            username: m.username,
+            recentQuotes: [],
+            messageCount: 1,
+          };
+          userMap.set(m.userId, entry);
+        } else {
+          entry.messageCount++;
+        }
+        if (m.username && !entry.username) entry.username = m.username;
+        if (entry.recentQuotes.length < 3 && m.text.length > 2 && m.text.length < 120) {
+          if (!entry.recentQuotes.includes(m.text)) {
+            entry.recentQuotes.push(m.text);
+          }
+        }
+      }
+    } catch {}
+  }
+
+  return Array.from(userMap.values())
+    .sort((a, b) => b.messageCount - a.messageCount)
+    .slice(0, limit);
+}

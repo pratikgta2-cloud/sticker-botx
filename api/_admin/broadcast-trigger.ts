@@ -25,11 +25,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const key = req.query.key;
-  if (key !== "Pratik8901" && key !== "cyraxzod") {
+  if (key !== "Pratik8901" && key !== "Pratik6252") {
     return res.status(401).json({ error: "Unauthorized" });
   }
 
-  const { message, target, mediaType = "text", mediaUrl, mediaUrls, buttonText, buttonUrl, pinMessage } = req.body;
+  const { message, target, mediaType = "text", mediaUrl, mediaUrls, buttonText, buttonUrl, pinMessage, silent, protect } = req.body;
 
   // Normalize media URLs list
   let rawUrls: string[] = [];
@@ -173,12 +173,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 caption: idx === 0 && message ? message : undefined,
                 parse_mode: idx === 0 && message && parseMode ? parseMode : undefined,
               }));
-              const sentGroup = await bot.api.sendMediaGroup(targetId, mediaGroup);
+              const mgExtra: any = {};
+              if (silent) mgExtra.disable_notification = true;
+              if (protect) mgExtra.protect_content = true;
+              const sentGroup = await bot.api.sendMediaGroup(targetId, mediaGroup, mgExtra);
               return sentGroup.map((m) => m.message_id);
             }
 
             const extra: any = { reply_markup: replyMarkup };
             if (parseMode) extra.parse_mode = parseMode;
+            if (silent) extra.disable_notification = true;
+            if (protect) extra.protect_content = true;
 
             if ((mediaType === "photo" || mediaType === "album") && singleMedia) {
               if (message) extra.caption = message;

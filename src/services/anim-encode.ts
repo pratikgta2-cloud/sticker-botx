@@ -37,21 +37,43 @@ function runFfmpeg(bin: string, args: string[]): Promise<void> {
   });
 }
 
+import type { QualityTier } from "./anim-ir.js";
+
 interface Attempt {
   crf: number;
   fps?: number;
   maxDuration?: number;
+  cpuUsed?: number;
 }
 
 /** Progressively cheaper encodes — first one under the size limit wins. */
-const ATTEMPTS: Attempt[] = [
-  { crf: 34 },
-  { crf: 44 },
-  { crf: 52, fps: 12 },
-  { crf: 60, fps: 10, maxDuration: 1.6 },
-];
+const QUALITY_ATTEMPTS: Record<QualityTier, Attempt[]> = {
+  normal: [
+    { crf: 34 },
+    { crf: 44 },
+    { crf: 52, fps: 12 },
+    { crf: 60, fps: 10, maxDuration: 1.6 },
+  ],
+  fast: [
+    { crf: 44 },
+    { crf: 52, fps: 10 },
+    { crf: 60, fps: 8, maxDuration: 1.5 },
+  ],
+  hd: [
+    { crf: 28, cpuUsed: 4 },
+    { crf: 34 },
+    { crf: 44 },
+    { crf: 52, fps: 14 },
+  ],
+  ultra: [
+    { crf: 22, cpuUsed: 3 },
+    { crf: 28, cpuUsed: 4 },
+    { crf: 34 },
+    { crf: 44 },
+  ],
+};
 
-export async function encodeStickerWebm(frames: Buffer[], fps: number): Promise<Buffer> {
+export async function encodeStickerWebm(frames: Buffer[], fps: number, quality: QualityTier = "normal"): Promise<Buffer> {
   if (frames.length === 0) throw new Error("NO_FRAMES");
 
   const bin = resolveFfmpegPath();
@@ -64,8 +86,9 @@ export async function encodeStickerWebm(frames: Buffer[], fps: number): Promise<
     });
 
     let smallest: Buffer | null = null;
+    const attempts = QUALITY_ATTEMPTS[quality] ?? QUALITY_ATTEMPTS.normal;
 
-    for (const attempt of ATTEMPTS) {
+    for (const attempt of attempts) {
       const outPath = join(dir, `out_${attempt.crf}.webm`);
       const args = [
         "-y",
@@ -79,7 +102,7 @@ export async function encodeStickerWebm(frames: Buffer[], fps: number): Promise<
         "-auto-alt-ref", "0",
         "-lag-in-frames", "0",
         "-deadline", "realtime",
-        "-cpu-used", "5",
+        "-cpu-used", String(attempt.cpuUsed ?? 5),
         "-t", String(attempt.maxDuration ?? 3),
       ];
       if (attempt.fps && attempt.fps < fps) args.push("-r", String(attempt.fps));

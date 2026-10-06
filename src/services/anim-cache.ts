@@ -39,6 +39,14 @@ function ensureTables(): Promise<void> {
           PRIMARY KEY (user_id, day)
         )
       `;
+      await sql`
+        CREATE TABLE IF NOT EXISTS ani_spec_cache (
+          file_id   TEXT PRIMARY KEY,
+          spec_json JSONB NOT NULL,
+          source_id TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ DEFAULT now()
+        )
+      `;
     })().catch((err) => {
       console.warn("[AniCache] table setup failed:", err?.message || err);
       tablesReady = null;
@@ -97,6 +105,53 @@ export async function dropCached(key: string): Promise<void> {
     await ensureTables();
     await sql`DELETE FROM ani_cache WHERE key = ${key}`;
   } catch {}
+}
+
+// ═══════════════════════════════════════
+//  Spec cache (for remix)
+// ═══════════════════════════════════════
+
+// AnimSpec is already imported at the top of this file.
+
+const SPEC_MEM_CACHE = new Map<string, AnimSpec>();
+const SPEC_MEM_MAX = 100;
+
+/** Store an AnimSpec keyed by file_id so remix can retrieve it later. */
+export async function setSpecCached(fileId: string, spec: AnimSpec, sourceId = ""): Promise<void> {
+  if (SPEC_MEM_CACHE.size >= SPEC_MEM_MAX) {
+    const first = SPEC_MEM_CACHE.keys().next().value;
+    if (first) SPEC_MEM_CACHE.delete(first);
+  }
+  SPEC_MEM_CACHE.set(fileId, spec);
+  try {
+    await ensureTables();
+    await sql`
+      INSERT INTO ani_spec_cache (file_id, spec_json, source_id)
+      VALUES (${fileId}, ${JSON.stringify(spec)}::jsonb, ${sourceId})
+      ON CONFLICT (file_id) DO UPDATE SET spec_json = ${JSON.stringify(spec)}::jsonb
+    `;
+  } catch (err: any) {
+    console.warn("[AniCache] setSpecCached failed:", err?.message || err);
+  }
+}
+
+/** Retrieve an AnimSpec by file_id (for remix). Returns null if not found. */
+export async function getSpecCached(fileId: string): Promise<AnimSpec | null> {
+  const mem = SPEC_MEM_CACHE.get(fileId);
+  if (mem) return mem;
+  try {
+    await ensureTables();
+    const rows = await sql<{ spec_json: AnimSpec }[]>`
+      SELECT spec_json FROM ani_spec_cache WHERE file_id = ${fileId} LIMIT 1
+    `;
+    if (rows.length > 0) {
+      SPEC_MEM_CACHE.set(fileId, rows[0].spec_json);
+      return rows[0].spec_json;
+    }
+  } catch (err: any) {
+    console.warn("[AniCache] getSpecCached failed:", err?.message || err);
+  }
+  return null;
 }
 
 // ═══════════════════════════════════════

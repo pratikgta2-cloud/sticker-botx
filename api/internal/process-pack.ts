@@ -185,7 +185,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         `🎉 **Emoji Pack Cloned Successfully!**\n\n` +
         `📦 **Pack:** [${job.new_pack_title}](${packUrl})\n` +
         `✨ **Total Stickers:** ${newProcessed} emojis\n` +
-        `👑 **Created by:** @${job.bot_username} (by @cyraxzod)\n\n` +
+        `👑 **Created by:** @${job.bot_username} (by @Pratik6252)\n\n` +
         `📥 [Tap Here to Add Sticker Pack](${packUrl})`,
         Number(job.reply_to_id)
       );

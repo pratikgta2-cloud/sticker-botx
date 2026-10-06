@@ -5,6 +5,7 @@ import {
   OMNIROUTE_API_KEY, OMNIROUTE_BASE_URL,
   APINEX_API_KEY, APINEX_BASE_URL, APINEX_API_KEYS,
 } from "../config.js";
+import { stripToolCallsAndReasoning } from "../utils/text-sanitizer.js";
 
 export interface AIProvider {
   name: string;
@@ -76,6 +77,29 @@ export const PROVIDERS = {
   }),
 };
 
+/**
+ * Creates an Apinex-only multi-key provider array with automatic key shuffling and model fallback.
+ * Distributes quota evenly across all Apinex accounts so no single key gets exhausted!
+ */
+export function getApinexProviders(
+  models: string[] = ["free/gpt-6-luna", "free/glm-5.3-flash", "free/deepseek-v4.1-flash"]
+): AIProvider[] {
+  const rawKeys = (APINEX_API_KEYS && APINEX_API_KEYS.length > 0)
+    ? APINEX_API_KEYS
+    : [APINEX_API_KEY || "sk-apx89b1fc6a9089850e6a17fea635abc7cff558eb49e9ef0ea"];
+
+  // Shuffle keys so every invocation spreads load randomly across all keys
+  const shuffledKeys = [...rawKeys].sort(() => Math.random() - 0.5);
+
+  const providers: AIProvider[] = [];
+  for (const model of models) {
+    for (const key of shuffledKeys) {
+      providers.push(PROVIDERS.apinex(model, key));
+    }
+  }
+  return providers;
+}
+
 export const VISION_PROVIDERS: AIProvider[] = [
   PROVIDERS.mistral("pixtral-12b-2409"),
   PROVIDERS.groq("llama-3.2-11b-vision-preview"),
@@ -85,7 +109,7 @@ export const VISION_PROVIDERS: AIProvider[] = [
 
 export type ChatMessage = { role: string; content: string | any[] };
 
-const REQUEST_TIMEOUT_MS = 5000;
+const REQUEST_TIMEOUT_MS = 25000;
 
 export function isAIRefusal(text: string): boolean {
   if (!text) return true;
@@ -155,7 +179,8 @@ async function callGemini(
   const data = await res.json();
   const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!text) throw new Error("Gemini returned empty response");
-  const trimmed = text.trim();
+  const trimmed = stripToolCallsAndReasoning(text.trim());
+  if (!trimmed) throw new Error("Gemini returned empty response after stripping tool calls");
   if (isAIRefusal(trimmed)) {
     throw new Error(`Gemini returned safety refusal: "${trimmed}"`);
   }
@@ -195,7 +220,8 @@ async function callOpenAICompatible(
   const data = await res.json();
   const content = data.choices?.[0]?.message?.content;
   if (!content) throw new Error(`${provider.name} returned empty response`);
-  const trimmed = content.trim();
+  const trimmed = stripToolCallsAndReasoning(content.trim());
+  if (!trimmed) throw new Error(`${provider.name} returned empty response after stripping tool calls`);
   if (isAIRefusal(trimmed)) {
     throw new Error(`${provider.name} returned safety refusal: "${trimmed}"`);
   }
@@ -218,15 +244,17 @@ export async function callAI(
   }
 
   if (provider.name === "Apinex") {
-    const apinexKeys = (APINEX_API_KEYS && APINEX_API_KEYS.length > 0)
-      ? APINEX_API_KEYS
-      : [provider.key || APINEX_API_KEY].filter(Boolean);
+    const apinexKeys = (provider.key && provider.key.trim())
+      ? [provider.key, ...((APINEX_API_KEYS || []).filter(k => k !== provider.key))]
+      : (APINEX_API_KEYS && APINEX_API_KEYS.length > 0)
+        ? APINEX_API_KEYS
+        : [APINEX_API_KEY].filter(Boolean);
 
     if (apinexKeys.length === 0) {
       throw new Error("No Apinex keys configured.");
     }
 
-    const startIndex = apinexKeyRoundRobinIndex % apinexKeys.length;
+    const startIndex = provider.key ? 0 : (apinexKeyRoundRobinIndex % apinexKeys.length);
     apinexKeyRoundRobinIndex = (apinexKeyRoundRobinIndex + 1) % apinexKeys.length;
 
     for (let attempt = 0; attempt < apinexKeys.length; attempt++) {
@@ -253,11 +281,13 @@ export async function callAI(
           const data = await res.json();
           const content = data.choices?.[0]?.message?.content;
           if (content) {
-            const trimmed = content.trim();
-            if (isAIRefusal(trimmed)) {
-              throw new Error(`Apinex returned safety refusal: "${trimmed}"`);
+            const trimmed = stripToolCallsAndReasoning(content.trim());
+            if (trimmed) {
+              if (isAIRefusal(trimmed)) {
+                throw new Error(`Apinex returned safety refusal: "${trimmed}"`);
+              }
+              return trimmed;
             }
-            return trimmed;
           }
         } else {
           const errData = await res.json().catch(() => ({}));
@@ -302,11 +332,13 @@ export async function callAI(
             const data = await res.json();
             const content = data.choices?.[0]?.message?.content;
             if (content) {
-              const trimmed = content.trim();
-              if (isAIRefusal(trimmed)) {
-                throw new Error(`Groq returned safety refusal: "${trimmed}"`);
+              const trimmed = stripToolCallsAndReasoning(content.trim());
+              if (trimmed) {
+                if (isAIRefusal(trimmed)) {
+                  throw new Error(`Groq returned safety refusal: "${trimmed}"`);
+                }
+                return trimmed;
               }
-              return trimmed;
             }
           } else {
             const errData = await res.json().catch(() => ({}));

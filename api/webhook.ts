@@ -12,7 +12,10 @@ import { BOT_TOKEN } from "../src/config.js";
 const coldStartTime = Date.now();
 
 async function initialize() {
-  await initDB();
+  await Promise.allSettled([
+    initDB(),
+    bot.init().catch(() => {}),
+  ]);
   // Non-blocking cleanup of old processed updates (fire-and-forget, never blocks cold start)
   sql`DELETE FROM processed_updates WHERE created_at < now() - INTERVAL '1 day'`.catch(() => {});
 }

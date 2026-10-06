@@ -127,31 +127,49 @@ async function run() {
 
   console.log(`\n🎉 Production Deployment Ready: ${prodUrl}`);
 
-  console.log("\n6. Assigning domain aliases...");
-  const publicDomain = "https://sticker-bot-nu.vercel.app";
-  for (const domain of ["sticker-bot-nu.vercel.app", "sticker-bot-kappa.vercel.app"]) {
-    try {
-      const aliasRes = await fetch(`https://api.vercel.com/v2/deployments/${project.id}/aliases?teamId=${teamId || ''}`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${TOKEN}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ alias: domain })
-      });
-      console.log(`  ✅ Aliased ${domain}`);
-    } catch (e) {
-      console.warn(`  ⚠️ Failed to alias ${domain}:`, e.message);
+  console.log("\n6. Disabling SSO Protection (Vercel Authentication)...");
+  try {
+    const patchRes = await fetch(`https://api.vercel.com/v9/projects/${project.id}${teamQuery}`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${TOKEN}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ ssoProtection: null })
+    });
+    if (patchRes.ok) {
+      console.log(`  ✅ SSO Protection Disabled`);
     }
+  } catch (e) {
+    console.warn(`  ⚠️ Failed to disable SSO Protection:`, e.message);
   }
 
-  console.log("\n7. Setting Telegram Webhook to public domain...");
+  // Get project details to find the default production domain
+  console.log("\n7. Fetching production domain...");
+  let publicDomain = prodUrl;
+  try {
+    const getProjRes2 = await fetch(`https://api.vercel.com/v9/projects/${project.id}${teamQuery}`, {
+      headers: { Authorization: `Bearer ${TOKEN}` },
+    });
+    if (getProjRes2.ok) {
+      const p = await getProjRes2.json();
+      const alias = p.targets?.production?.alias;
+      if (alias && alias.length > 0) {
+        publicDomain = `https://${alias[0]}`;
+        console.log(`  ✅ Found primary domain: ${publicDomain}`);
+      }
+    }
+  } catch (e) {
+    console.log("  ⚠️ Could not fetch alias, falling back to deployment URL");
+  }
+
+  console.log("\n8. Setting Telegram Webhook to public domain...");
   const webhookCmd = `npm run set-webhook ${publicDomain}`;
   console.log(`Running: ${webhookCmd}`);
   const webhookOutput = execSync(webhookCmd, { encoding: "utf-8", stdio: "pipe" });
   console.log(webhookOutput);
 
-  console.log("\n8. Verifying Webhook health...");
+  console.log("\n9. Verifying Webhook health...");
   const verifyRes = await fetch(`${publicDomain}/api/webhook`);
   const verifyData = await verifyRes.json();
   console.log("Webhook verification status:", verifyData);

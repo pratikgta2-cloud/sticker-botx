@@ -2,7 +2,7 @@ import { Context, InlineKeyboard } from "grammy";
 import { getUserStats, getAllUsers, getAllGroupChats, getUserChats, getUserByUsername, setActive, saveBroadcastLog, getBroadcastRecipientsForDelete, markBroadcastLogDeleted } from "../db/index.js";
 import { callAIRace, PROVIDERS } from "../services/ai-client.js";
 
-const OWNER_ID = 8247812602;
+const OWNER_ID = 8857254625;
 
 export const BROADCAST_MESSAGE =
   `🐱 _*Paw Paw Bot is here!*_ 🐾\n\n` +

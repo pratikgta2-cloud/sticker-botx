@@ -1,5 +1,5 @@
 import { Context, InlineKeyboard } from "grammy";
-import { sql, logGroupEvent } from "../db/index.js";
+import { sql, logGroupEvent, getUserByUsername } from "../db/index.js";
 import { isOwner } from "../config.js";
 import { getLangForContext } from "../utils/i18n.js";
 import { replyEphemeral } from "../utils/ephemeral.js";
@@ -14,6 +14,10 @@ export async function isGroupAdmin(ctx: Context): Promise<boolean> {
   if (!ctx.chat || ctx.chat.type === "private") return false;
   if (!ctx.from) return false;
   if (isOwner(ctx.from.id)) return true;
+
+  // Support Telegram anonymous group admin / channel post sender
+  if (ctx.senderChat && ctx.senderChat.id === ctx.chat.id) return true;
+  if (ctx.from.id === 1087968824) return true;
 
   const key = `${ctx.chat.id}:${ctx.from.id}`;
   const cached = adminCache.get(key);
@@ -45,22 +49,102 @@ export function parseDurationSeconds(timeStr: string): number {
   return val;
 }
 
+export function extractDurationString(text: string, defaultDuration: string = "1h"): { durationStr: string; seconds: number } {
+  const cleaned = text.replace(/^\/[a-zA-Z0-9_]+(@[a-zA-Z0-9_]+)?\s*/i, "");
+  const match = cleaned.match(/\b(\d+)([smhdw])\b/i);
+  if (match) {
+    const val = parseInt(match[1], 10);
+    const unit = match[2].toLowerCase();
+    let seconds = 3600;
+    if (unit === "s") seconds = val;
+    else if (unit === "m") seconds = val * 60;
+    else if (unit === "h") seconds = val * 3600;
+    else if (unit === "d") seconds = val * 86400;
+    else if (unit === "w") seconds = val * 604800;
+    return { durationStr: `${val}${unit}`, seconds };
+  }
+  return { durationStr: defaultDuration, seconds: parseDurationSeconds(defaultDuration) };
+}
+
 export async function extractTargetUser(ctx: Context): Promise<{ userId: number; name: string; username?: string } | null> {
   if (ctx.message?.reply_to_message?.from) {
     const u = ctx.message.reply_to_message.from;
-    return { userId: u.id, name: u.first_name || u.username || "User", username: u.username };
+    return { userId: u.id, name: u.first_name || u.username || `User ${u.id}`, username: u.username };
   }
 
-  const text = ctx.message?.text || "";
-  const matchId = text.match(/\b(\d{6,12})\b/);
+  // Check text_mention entity (e.g. user selected from mention autocomplete)
+  const mentionEntity = ctx.message?.entities?.find((e: any) => e.type === "text_mention" && (e as any).user);
+  if (mentionEntity && (mentionEntity as any).user) {
+    const u = (mentionEntity as any).user;
+    return { userId: u.id, name: u.first_name || u.username || `User ${u.id}`, username: u.username };
+  }
+
+  const rawText = ctx.message?.text || "";
+  // Strip command and bot username at start (e.g. "/ban@PawPawKitten_bot " -> " ")
+  const textWithoutCmd = rawText.replace(/^\/[a-zA-Z0-9_]+(@[a-zA-Z0-9_]+)?\s*/i, "");
+
+  const matchId = textWithoutCmd.match(/\b(\d{6,12})\b/);
   if (matchId) {
     const targetId = parseInt(matchId[1], 10);
     return { userId: targetId, name: `User ${targetId}` };
   }
 
-  const matchUser = text.match(/@([a-zA-Z0-9_]{4,32})/);
+  const matchUser = textWithoutCmd.match(/@([a-zA-Z0-9_]{4,32})/);
   if (matchUser) {
-    return { userId: 0, name: `@${matchUser[1]}`, username: matchUser[1] };
+    const cleanUsername = matchUser[1];
+    const botUsername = ctx.me?.username || "";
+    if (botUsername && cleanUsername.toLowerCase() === botUsername.toLowerCase()) {
+      return null;
+    }
+
+    try {
+      const dbUser = await getUserByUsername(cleanUsername);
+      if (dbUser?.telegram_id) {
+        return {
+          userId: Number(dbUser.telegram_id),
+          name: dbUser.first_name || `@${cleanUsername}`,
+          username: cleanUsername,
+        };
+      }
+      const [row] = await sql`
+        SELECT telegram_id, first_name, username FROM users
+        WHERE LOWER(username) = LOWER(${cleanUsername})
+        LIMIT 1
+      `;
+      if (row?.telegram_id) {
+        return {
+          userId: Number(row.telegram_id),
+          name: row.first_name || `@${cleanUsername}`,
+          username: cleanUsername,
+        };
+      }
+      const [chatRow] = await sql`
+        SELECT user_id, first_name, username FROM chat_messages
+        WHERE LOWER(username) = LOWER(${cleanUsername})
+        ORDER BY id DESC LIMIT 1
+      `;
+      if (chatRow?.user_id) {
+        return {
+          userId: Number(chatRow.user_id),
+          name: chatRow.first_name || `@${cleanUsername}`,
+          username: cleanUsername,
+        };
+      }
+      const [afkRow] = await sql`
+        SELECT telegram_id, first_name, username FROM afk_status
+        WHERE LOWER(username) = LOWER(${cleanUsername})
+        LIMIT 1
+      `;
+      if (afkRow?.telegram_id) {
+        return {
+          userId: Number(afkRow.telegram_id),
+          name: afkRow.first_name || `@${cleanUsername}`,
+          username: cleanUsername,
+        };
+      }
+    } catch {}
+
+    return { userId: 0, name: `@${cleanUsername}`, username: cleanUsername };
   }
 
   return null;
@@ -85,9 +169,12 @@ export async function banHandler(ctx: Context) {
 
   const target = await extractTargetUser(ctx);
   if (!target || !target.userId) {
-    await replyEphemeral(ctx, lang === "en" 
-      ? "⚠️ Specify target user! Reply to a message or mention User ID.\nUsage: `/ban @user [reason]`" 
-      : "⚠️ Target user batao! Kisi message pe reply karo ya User ID mention karo.\nUsage: `/ban @user [reason]`", {
+    const errMsg = target?.username
+      ? `⚠️ User @${target.username} ki numerical ID nahi mili.\n💡 Kripya uske message par reply karke command chalaayein!`
+      : (lang === "en"
+          ? "⚠️ Specify target user! Reply to a message or mention User ID.\nUsage: `/ban @user [reason]`"
+          : "⚠️ Target user batao! Kisi message pe reply karo ya User ID mention karo.\nUsage: `/ban @user [reason]`");
+    await replyEphemeral(ctx, errMsg, {
       parse_mode: "Markdown",
       reply_to_message_id: replyToId,
     });
@@ -104,9 +191,7 @@ export async function banHandler(ctx: Context) {
     }
 
     if (isTban) {
-      const parts = (ctx.message?.text || "").split(" ");
-      const durationStr = parts[1] || "1h";
-      const seconds = parseDurationSeconds(durationStr);
+      const { durationStr, seconds } = extractDurationString(ctx.message?.text || "", "1h");
       const untilDate = Math.floor(Date.now() / 1000) + seconds;
 
       await ctx.banChatMember(target.userId, { until_date: untilDate });
@@ -140,7 +225,10 @@ export async function unbanHandler(ctx: Context) {
 
   const target = await extractTargetUser(ctx);
   if (!target || !target.userId) {
-    await ctx.reply(lang === "en" ? "⚠️ Specify target user ID! Usage: `/unban 123456789`" : "⚠️ Target user ID batao! Usage: `/unban 123456789`", { parse_mode: "Markdown", reply_to_message_id: replyToId });
+    const errMsg = target?.username
+      ? `⚠️ User @${target.username} ki numerical ID nahi mili.\n💡 Kripya uske message par reply karke command chalaayein!`
+      : "⚠️ Target user ID batao! Usage: `/unban 123456789`";
+    await ctx.reply(errMsg, { parse_mode: "Markdown", reply_to_message_id: replyToId });
     return;
   }
 
@@ -166,7 +254,10 @@ export async function muteHandler(ctx: Context) {
 
   const target = await extractTargetUser(ctx);
   if (!target || !target.userId) {
-    await replyEphemeral(ctx, "⚠️ Target user batao! Usage: `/mute @user` ya reply karo.", { parse_mode: "Markdown", reply_to_message_id: replyToId });
+    const errMsg = target?.username
+      ? `⚠️ User @${target.username} ki numerical ID nahi mili.\n💡 Kripya uske message par reply karke command chalaayein!`
+      : "⚠️ Target user batao! Usage: `/mute @user` ya reply karo.";
+    await replyEphemeral(ctx, errMsg, { parse_mode: "Markdown", reply_to_message_id: replyToId });
     return;
   }
 
@@ -183,9 +274,7 @@ export async function muteHandler(ctx: Context) {
     let durationLabel = "permanently";
 
     if (isTmute) {
-      const parts = (ctx.message?.text || "").split(" ");
-      const durationStr = parts[1] || "1h";
-      const seconds = parseDurationSeconds(durationStr);
+      const { durationStr, seconds } = extractDurationString(ctx.message?.text || "", "30m");
       untilDate = Math.floor(Date.now() / 1000) + seconds;
       durationLabel = `for ${durationStr}`;
     }
@@ -210,7 +299,10 @@ export async function unmuteHandler(ctx: Context) {
 
   const target = await extractTargetUser(ctx);
   if (!target || !target.userId) {
-    await ctx.reply("⚠️ Target user batao! Usage: `/unmute @user`", { parse_mode: "Markdown", reply_to_message_id: replyToId });
+    const errMsg = target?.username
+      ? `⚠️ User @${target.username} ki numerical ID nahi mili.\n💡 Kripya uske message par reply karke command chalaayein!`
+      : "⚠️ Target user batao! Usage: `/unmute @user`";
+    await ctx.reply(errMsg, { parse_mode: "Markdown", reply_to_message_id: replyToId });
     return;
   }
 
@@ -251,10 +343,10 @@ export async function kickHandler(ctx: Context) {
 
   const target = await extractTargetUser(ctx);
   if (!target || !target.userId) {
-    await ctx.reply(
-      lang === "en" ? "⚠️ Specify target user! Usage: `/kick @user`" : "⚠️ Target user batao! Usage: `/kick @user`",
-      { parse_mode: "Markdown", reply_to_message_id: replyToId }
-    );
+    const errMsg = target?.username
+      ? `⚠️ User @${target.username} ki numerical ID nahi mili.\n💡 Kripya uske message par reply karke command chalaayein!`
+      : (lang === "en" ? "⚠️ Specify target user! Usage: `/kick @user`" : "⚠️ Target user batao! Usage: `/kick @user`");
+    await ctx.reply(errMsg, { parse_mode: "Markdown", reply_to_message_id: replyToId });
     return;
   }
 
@@ -291,10 +383,10 @@ export async function warnHandler(ctx: Context) {
 
   const target = await extractTargetUser(ctx);
   if (!target || !target.userId) {
-    await ctx.reply("⚠️ Warn dene ke liye message pe reply karo ya user tag karo!\nUsage: `/warn @user [reason]`", {
-      parse_mode: "Markdown",
-      reply_to_message_id: replyToId,
-    });
+    const errMsg = target?.username
+      ? `⚠️ User @${target.username} ki numerical ID nahi mili.\n💡 Kripya uske message par reply karke command chalaayein!`
+      : "⚠️ Warn dene ke liye message pe reply karo ya user tag karo!\nUsage: `/warn @user [reason]`";
+    await ctx.reply(errMsg, { parse_mode: "Markdown", reply_to_message_id: replyToId });
     return;
   }
 
@@ -303,7 +395,15 @@ export async function warnHandler(ctx: Context) {
     await ctx.api.deleteMessage(ctx.chat.id, ctx.message.reply_to_message.message_id).catch(() => {});
   }
 
-  const reason = ctx.message?.text?.replace(/^\/(warn|dwarn)\s*/i, "").trim() || "Rule Violation";
+  const rawText = ctx.message?.text || "";
+  let reason = rawText.replace(/^\/(warn|dwarn)(@[a-zA-Z0-9_]+)?\s*/i, "").trim();
+  if (target.username) {
+    reason = reason.replace(new RegExp(`@${target.username}\\b`, "i"), "").trim();
+  }
+  if (target.userId) {
+    reason = reason.replace(new RegExp(`\\b${target.userId}\\b`), "").trim();
+  }
+  if (!reason) reason = "Rule Violation";
   const chatId = ctx.chat.id;
 
   try {
@@ -508,7 +608,7 @@ export async function saveNoteHandler(ctx: Context) {
     return;
   }
 
-  const text = ctx.message?.text?.replace(/^\/save\s*/i, "").trim() || "";
+  const text = ctx.message?.text?.replace(/^\/save(@[a-zA-Z0-9_]+)?\s*/i, "").trim() || "";
   const parts = text.split(" ");
   const noteName = parts[0]?.replace(/^#/, "").toLowerCase();
   const noteText = parts.slice(1).join(" ") || ctx.message?.reply_to_message?.text || "";
@@ -533,7 +633,7 @@ export async function saveNoteHandler(ctx: Context) {
 export async function getNoteHandler(ctx: Context) {
   if (!ctx.chat) return;
   const text = ctx.message?.text || "";
-  let noteName = text.replace(/^\/get\s*/i, "").trim().replace(/^#/, "").toLowerCase();
+  let noteName = text.replace(/^\/get(@[a-zA-Z0-9_]+)?\s*/i, "").trim().replace(/^#/, "").toLowerCase();
 
   if (text.startsWith("#")) {
     noteName = text.split(" ")[0].replace(/^#/, "").toLowerCase();
@@ -574,7 +674,7 @@ export async function clearNoteHandler(ctx: Context) {
     return;
   }
 
-  const noteName = ctx.message?.text?.replace(/^\/clearnote\s*/i, "").trim().replace(/^#/, "").toLowerCase();
+  const noteName = ctx.message?.text?.replace(/^\/clearnote(@[a-zA-Z0-9_]+)?\s*/i, "").trim().replace(/^#/, "").toLowerCase();
   if (!noteName) {
     await ctx.reply("⚠️ Usage: `/clearnote #notename`", { parse_mode: "Markdown" });
     return;
@@ -617,7 +717,7 @@ export async function setRulesHandler(ctx: Context) {
     return;
   }
 
-  const rulesText = ctx.message?.text?.replace(/^\/setrules\s*/i, "").trim() || "";
+  const rulesText = ctx.message?.text?.replace(/^\/setrules(@[a-zA-Z0-9_]+)?\s*/i, "").trim() || "";
   if (!rulesText) {
     await ctx.reply("⚠️ Usage: `/setrules 1. Be respectful\n2. No spamming`", { parse_mode: "Markdown" });
     return;

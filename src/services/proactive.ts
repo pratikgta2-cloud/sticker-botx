@@ -2,8 +2,7 @@ import { Bot } from "grammy";
 import { sql, getAllReadDbs } from "../db/index.js";
 import { generateGptResponse } from "./fun-ai.js";
 import { getChatHistoryAsync } from "./chat-history.js";
-import { aiProviders } from "../handlers/chatbot.js";
-import { callAIPrioritized } from "./ai-client.js";
+import { callAIWithFallback, getApinexProviders } from "./ai-client.js";
 
 const PROACTIVE_INTERVAL_HOURS = 12;
 
@@ -53,11 +52,10 @@ Keep it casual. Use pure Hinglish. DO NOT say "hello everyone". Say something li
             { role: "user", content: prompt }
           ];
 
-          const replyText = await callAIPrioritized(
-            aiProviders[0],
-            aiProviders.slice(1),
+          const replyText = await callAIWithFallback(
+            getApinexProviders(),
             messages,
-            { temperature: 0.9, maxTokens: 100 },
+            { temperature: 0.9, maxTokens: 150 },
             "Proactive",
             15000
           );
@@ -83,11 +81,10 @@ Keep it casual. Use pure Hinglish. DO NOT say "hello everyone". Say something li
               { role: "user", content: tensionPrompt }
             ];
             
-            const replyText = await callAIPrioritized(
-              aiProviders[0],
-              aiProviders.slice(1),
+            const replyText = await callAIWithFallback(
+              getApinexProviders(),
               messages,
-              { temperature: 0.8, maxTokens: 120 },
+              { temperature: 0.8, maxTokens: 150 },
               "TensionMonitor",
               15000
             );

@@ -1,5 +1,12 @@
 import { Context, InputFile } from "grammy";
-import { generateTextSticker, generateTextStickerPack, getFontCount } from "../services/text-sticker.js";
+import {
+  generateTextSticker,
+  generateTextStickerPack,
+  getFontCount,
+  pickStyle,
+  STYLE_LABELS,
+  StyleType,
+} from "../services/text-sticker.js";
 import { getLangForContext } from "../utils/i18n.js";
 import { replyEphemeral } from "../utils/ephemeral.js";
 
@@ -7,6 +14,7 @@ const MAX_TEXT_LENGTH = 150;
 
 // Style Alias Map for easy commands like /txt:neon or /txt neon
 export const STYLE_ALIASES: Record<string, string> = {
+  // Classic & Cyber
   neon: "neon_glow",
   glitch: "cyberpunk_glitch",
   glitch2: "chromatic_glitch",
@@ -59,6 +67,60 @@ export const STYLE_ALIASES: Record<string, string> = {
   bubble: "kawaii_pastel",
   pack: "pack",
   "4": "pack",
+
+  // ─── TXT 2.0 GOD-TIER STYLES ───
+  hologram: "hologram",
+  holo: "hologram",
+  chrome2: "liquid_chrome_v2",
+  liquidchrome: "liquid_chrome_v2",
+  embroidery: "embroidery",
+  stitch: "embroidery",
+  spray: "graffiti_spray",
+  graffiti2: "graffiti_spray",
+  newspaper: "newspaper_clip",
+  typewriter: "typewriter",
+  stamp: "stamp",
+  ransom: "ransom_note",
+  ransomnote: "ransom_note",
+  chalkboard: "chalk_board",
+  board: "chalk_board",
+  wood: "woodburn",
+  woodburn: "woodburn",
+  neonsign: "neon_sign_v2",
+  terminal: "terminal",
+  cmd: "terminal",
+  code: "terminal",
+  blueprint: "blueprint",
+  manga: "manga_scream",
+  anime: "manga_scream",
+  bollywood: "bollywood_poster",
+  desi: "bollywood_poster",
+  truck: "desi_truck",
+  horn: "desi_truck",
+  mosaic: "mosaic",
+  smoke: "smoke_text",
+  diamond: "diamond_plate",
+  glass3: "stained_glass",
+  stainedglass: "stained_glass",
+  aurora: "aurora",
+  northern: "aurora",
+  sand: "sand_writing",
+  beach: "sand_writing",
+  drip: "ice_cream_drip",
+  icecream: "ice_cream_drip",
+  pixel: "pixel_retro",
+  "8bit": "pixel_retro",
+  circuit: "circuit_board",
+  pcb: "circuit_board",
+  vapor2: "vaporwave_v2",
+  vaporwave2: "vaporwave_v2",
+  foil: "gold_foil_v2",
+  goldfoil: "gold_foil_v2",
+  neon3d: "neon_3d",
+  sakura: "sakura_text",
+  cherry: "sakura_text",
+  lava2: "lava_glow",
+  lavaglow: "lava_glow",
 };
 
 export async function txtHandler(ctx: Context) {
@@ -67,21 +129,39 @@ export async function txtHandler(ctx: Context) {
 
   let text = fullText.replace(/^\/txt(?::\w+)?\s*/i, "").trim();
 
-  // Check if command format is /txt:<style> or first word is a style alias
+  // Check if command format is /txt:<style> or first word is a style alias / keyword
   let forcedStyle: string | undefined = undefined;
 
   const colonMatch = fullText.match(/^\/txt:(\w+)/i);
   if (colonMatch) {
     const tag = colonMatch[1].toLowerCase();
-    forcedStyle = STYLE_ALIASES[tag] || tag;
+    if (tag === "random") {
+      forcedStyle = pickStyle();
+    } else {
+      forcedStyle = STYLE_ALIASES[tag] || (STYLE_LABELS.includes(tag as StyleType) ? tag : undefined);
+    }
   } else {
-    // Check first word for style alias e.g. /txt neon Hello World
-    const firstWordMatch = text.match(/^(\w+):\s*(.+)/i);
-    if (firstWordMatch) {
-      const tag = firstWordMatch[1].toLowerCase();
-      if (STYLE_ALIASES[tag]) {
-        forcedStyle = STYLE_ALIASES[tag];
-        text = firstWordMatch[2].trim();
+    // Check for "style:<name>" e.g. /txt style:hologram Hello
+    const stylePrefixMatch = text.match(/^style:(\w+)\s*(.*)/is);
+    if (stylePrefixMatch) {
+      const tag = stylePrefixMatch[1].toLowerCase();
+      forcedStyle = STYLE_ALIASES[tag] || (STYLE_LABELS.includes(tag as StyleType) ? tag : undefined);
+      text = stylePrefixMatch[2].trim();
+    } else {
+      // Check first word for style alias e.g. /txt neon Hello World or /txt random Hello
+      const firstWordMatch = text.match(/^(\w+)(?::|\s+)\s*(.+)/is);
+      if (firstWordMatch) {
+        const tag = firstWordMatch[1].toLowerCase();
+        if (tag === "random") {
+          forcedStyle = pickStyle();
+          text = firstWordMatch[2].trim();
+        } else if (STYLE_ALIASES[tag]) {
+          forcedStyle = STYLE_ALIASES[tag];
+          text = firstWordMatch[2].trim();
+        } else if (STYLE_LABELS.includes(tag as StyleType)) {
+          forcedStyle = tag;
+          text = firstWordMatch[2].trim();
+        }
       }
     }
   }
@@ -93,7 +173,8 @@ export async function txtHandler(ctx: Context) {
     text = (rMsg.text || rMsg.caption || "").trim();
   }
 
-  if (!text) {
+  // Check if user requested catalog via text command
+  if (!text || text.toLowerCase() === "list" || text.toLowerCase() === "styles" || text.toLowerCase() === "help") {
     await txtsHandler(ctx);
     return;
   }
@@ -141,36 +222,56 @@ export async function txtHandler(ctx: Context) {
 export async function txtsHandler(ctx: Context) {
   const replyToId = ctx.message?.reply_to_message?.message_id;
 
-  const catalogMsg = 
-    `🎨 *TEXT STICKER 2.0 — STYLES & SHORTCUTS* 🌟\n` +
+  const catalogMsg =
+    `🎨 *TEXT STICKER 2.0 — GOD-LEVEL STYLES & SHORTCUTS* 🌟\n` +
     `━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
     `⚡ *God-Tier 2.0 Features:*\n` +
     `• *Reply Mode:* Kisi bhi message ko reply karke \`/txt\` likho — instant sticker ban jayega!\n` +
     `• *Pack Mode:* \`/txt:pack <text>\` (4 alag-alag top designs ek saath!)\n` +
-    `• *Hindi/Devanagari:* Automatic stylized Indian fonts (Modak, Kalam, Baloo2)!\n\n` +
-    `👑 *Quick Style Shortcuts:* \`/txt:<style> <text>\`\n\n` +
-    `🌟 *1. NEON & CYBERPUNK:*\n` +
-    `• \`/txt:neon Hello\` (Electric Pink & Cyan Glow)\n` +
-    `• \`/txt:glitch2 Matrix\` (RGB Chromatic Split Glitch 🔥)\n` +
-    `• \`/txt:matrix Hacker\` (Green Code Stream)\n` +
-    `• \`/txt:retro Arcade\` (80s Synthwave Wave)\n\n` +
-    `🏆 *2. LUXURY & 3D:*\n` +
-    `• \`/txt:gold2 Royal\` (24K Liquid Gold Metallic Sheen 🔥)\n` +
-    `• \`/txt:3d2 Extrude\` (Deep Isometric Bevel Shadow 🔥)\n` +
-    `• \`/txt:chrome Steel\` (High-Contrast Chrome Metal)\n` +
-    `• \`/txt:glass2 Frosted\` (Glassmorphism Frosted Acrylic 🔥)\n\n` +
-    `🔥 *3. ELEMENTAL & POP:*\n` +
-    `• \`/txt:fire2 Inferno\` (Molten Fire with Embers 🔥)\n` +
-    `• \`/txt:sticker Badge\` (Die-Cut White Sticker Border 🔥)\n` +
-    `• \`/txt:ice Frost\` (Frozen Blue Ice Crystals)\n` +
-    `• \`/txt:kawaii Cute\` (Pastel Pink Hearts & Clouds)\n` +
-    `• \`/txt:blood Vampire\` (Dripping Blood Dark Aura)\n\n` +
+    `• *Random Mode:* \`/txt:random <text>\` (Har baar ek naya surprise style!)\n` +
+    `• *Style Force:* \`/txt style:<name> <text>\` ya \`/txt:<name> <text>\`\n` +
+    `• *Hindi/Devanagari:* Automatic stylized Indian fonts (Modak, Kalam, Baloo2, Mogra)!\n\n` +
+    `👑 *TOP 2.0 STYLES BY CATEGORY:*\n\n` +
+    `🚀 *1. SCI-FI & CYBER:* \n` +
+    `• \`/txt:hologram SciFi\` (Cyan Laser Grid Scanlines 🔥)\n` +
+    `• \`/txt:circuit Matrix\` (Green PCB Traces & Nodes 🔥)\n` +
+    `• \`/txt:neon3d Tokyo\` (3D Cyan-Magenta Isometric Neon 🔥)\n` +
+    `• \`/txt:terminal Linux\` (Green Phosphor Cursor CRT)\n` +
+    `• \`/txt:blueprint CAD\` (Architectural Blue Grid)\n\n` +
+    `🇮🇳 *2. DESI & INDIAN CULTURE:*\n` +
+    `• \`/txt:bollywood Sholay\` (Retro 70s Hand-Painted Poster 🔥)\n` +
+    `• \`/txt:truck Horn Ok\` (Kitsch Desi Highway Truck Art 🔥)\n` +
+    `• \`/txt:stitch Kurti\` (Gold Thread Cross-Stitch Embroidery 🔥)\n\n` +
+    `🏆 *3. LUXURY, METALLIC & 3D:*\n` +
+    `• \`/txt:foil 24K\` (Crinkled Gold Foil Sheen 🔥)\n` +
+    `• \`/txt:chrome2 Mercury\` (Liquid Mirror Molten Chrome 🔥)\n` +
+    `• \`/txt:diamond Armor\` (Tread Steel Diamond Plate 🔥)\n` +
+    `• \`/txt:gold2 Royal\` (Liquid Gold Sheen)\n` +
+    `• \`/txt:3d2 Extrude\` (Deep Isometric Bevel Shadow)\n\n` +
+    `📜 *4. VINTAGE, DETECTIVE & CRAFT:*\n` +
+    `• \`/txt:typewriter Secret\` (Old Mechanical Ink Splatter 🔥)\n` +
+    `• \`/txt:stamp Top Secret\` (Red Ink Rubber Stamp 🔥)\n` +
+    `• \`/txt:ransom Wanted\` (Cutout Collage Lettering 🔥)\n` +
+    `• \`/txt:newspaper Press\` (Halftone Newsprint Paper)\n` +
+    `• \`/txt:wood Fire\` (Charred Laser-Etched Timber)\n` +
+    `• \`/txt:chalkboard Math\` (Dusty White Chalk)\n\n` +
+    `🌸 *5. AESTHETIC & NATURE:*\n` +
+    `• \`/txt:aurora Polar\` (Glowing Northern Lights Gradient 🔥)\n` +
+    `• \`/txt:glass3 Church\` (Lead Stained Glass Mosaic 🔥)\n` +
+    `• \`/txt:sakura Blossom\` (Delicate Pink Petals)\n` +
+    `• \`/txt:drip Sundae\` (Melting Ice Cream Drips 🔥)\n` +
+    `• \`/txt:smoke Ghost\` (Soft Wisp Ethereal Smoke)\n` +
+    `• \`/txt:sand Beach\` (Carved Wet Sand Texture)\n\n` +
+    `⚡ *6. MANGA & RETRO GAMING:*\n` +
+    `• \`/txt:manga Nani\` (Japanese Action Screentone 🔥)\n` +
+    `• \`/txt:pixel Retro\` (Crisp 8-Bit Arcade Pixels 🔥)\n` +
+    `• \`/txt:vapor2 Chill\` (80s Pastel Glitch Synthwave)\n\n` +
     `━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-    `🔥 *${getFontCount()} Custom TTF Fonts Loaded!* (Powered by Groq ~250ms AI)\n` +
-    `💡 *Tip:* Kisi ke bhi message ko reply karke \`/txt\` ya \`/txt:fire\` likho!`;
+    `🔥 *${getFontCount()} Custom TTF Fonts + ${STYLE_LABELS.length}+ Styles Loaded!*\n` +
+    `💡 *Tip:* \`/txt:pack Mast Text\` try karo!`;
 
   await replyEphemeral(ctx, catalogMsg, {
     parse_mode: "Markdown",
-    reply_to_message_id: replyToId
+    reply_to_message_id: replyToId,
   });
 }

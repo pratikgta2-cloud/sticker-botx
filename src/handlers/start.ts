@@ -27,6 +27,7 @@ import {
 import { getLangForContext, getWelcomeMessage, getCategoryMessages, getFeatureInfo, getHelpText, t, type Lang } from "../utils/i18n.js";
 
 import { isOwner, OWNER_IDS } from "../config.js";
+import { getAniMainMenu, getAniStylesMenu } from "./ani.js";
 
 const BOT_USERNAME = "PawPawKitten_bot";
 
@@ -1205,6 +1206,32 @@ export async function startHandler(ctx: Context) {
       lang = await getLangForContext(ctx);
     } catch {
       lang = "hi";
+    }
+
+    // ── Deep-link redirects (e.g., from group /ani to DM interactive studio) ──
+    const rawPayload = (typeof (ctx as any).match === "string" && (ctx as any).match.trim())
+      ? (ctx as any).match.trim()
+      : (ctx.message?.text?.split(" ")[1]?.trim() || "");
+
+    if (rawPayload) {
+      if (rawPayload === "ani_help" || rawPayload === "ani") {
+        const menuData = getAniMainMenu(user.id);
+        await ctx.reply(menuData.text, {
+          parse_mode: "Markdown",
+          reply_markup: menuData.keyboard,
+        });
+        console.log("[START] Delivered Ani 2.0 interactive menu via deep-link!");
+        return;
+      }
+      if (rawPayload === "ani_styles" || rawPayload === "anistyles") {
+        const menuData = getAniStylesMenu(user.id);
+        await ctx.reply(menuData.text, {
+          parse_mode: "Markdown",
+          reply_markup: menuData.keyboard,
+        });
+        console.log("[START] Delivered Ani 2.0 styles menu via deep-link!");
+        return;
+      }
     }
 
     await ctx.reply(getWelcomeMessage(user.first_name || "User", lang), {

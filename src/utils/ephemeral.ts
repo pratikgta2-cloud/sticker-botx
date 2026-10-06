@@ -29,6 +29,8 @@ export async function replyEphemeral(
         receiver_user_id: ctx.from.id,
       },
       disable_web_page_preview: options.disable_web_page_preview ?? true,
+      reply_markup: options.reply_markup,
+      reply_parameters: options.reply_to_message_id ? { message_id: options.reply_to_message_id } : undefined,
     });
   } catch (err) {
     // Graceful fallback to normal reply if ephemeral parameter is rejected by Telegram

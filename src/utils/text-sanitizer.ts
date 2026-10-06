@@ -54,13 +54,55 @@ export function filterProfanityAndToxicity(input: string): string {
   return text;
 }
 
+/**
+ * Strips any leaked tool calls, function calls, reasoning blocks,
+ * and stray tokens like ,tool_call>, <tool_call>, </tool_call>, [TOOL_CALLS], etc.
+ */
+export function stripToolCallsAndReasoning(input: string): string {
+  if (!input || typeof input !== "string") return "";
+  let text = input;
+
+  // 1. Reasoning / Thought blocks
+  text = text.replace(/<think>[\s\S]*?<\/think>/gi, "");
+  text = text.replace(/<thought>[\s\S]*?<\/thought>/gi, "");
+  text = text.replace(/<\|thought\|>[\s\S]*?<\|\/thought\|>/gi, "");
+
+  // 2. Paired tool / function blocks
+  text = text.replace(/<tool_calls?[\s>][\s\S]*?<\/tool_calls?>/gi, "");
+  text = text.replace(/<function_calls?[\s>][\s\S]*?<\/function_calls?>/gi, "");
+  text = text.replace(/\[TOOL_CALLS?\][\s\S]*?\[\/TOOL_CALLS?\]/gi, "");
+  text = text.replace(/<\|tool_calls?\|>[\s\S]*?<\|\/tool_calls?\|>/gi, "");
+  text = text.replace(/<\|im_start\|>[\s\S]*?<\|im_end\|>/gi, "");
+
+  // 3. Tool / function calls with JSON payloads (e.g. ,tool_call> {...} or <tool_call> {...} or tool_call: {...})
+  text = text.replace(/(?:,\s*|<?\/?)tool_calls?>?\s*\{[\s\S]*?\}/gi, "");
+  text = text.replace(/(?:,\s*|<?\/?)function_calls?>?\s*\{[\s\S]*?\}/gi, "");
+
+  // 4. Standalone JSON function/tool call objects (e.g. {"name": "...", "arguments": {...}})
+  text = text.replace(/\{[\s\n]*["'](?:name|function|tool_name|action)["']\s*:\s*["'][^"']+["']\s*,\s*["'](?:arguments|parameters)["']\s*:[\s\S]*?\}/gi, "");
+
+  // 5. Stray tags or tokens anywhere
+  // e.g. ,tool_call> | <tool_call> | </tool_call> | tool_call> | ,tool_calls> | <tool_calls> | </tool_calls>
+  text = text.replace(/(?:,\s*|<?\/?)\btool_calls?\s*>/gi, "");
+  text = text.replace(/(?:,\s*|<?\/?)\bfunction_calls?\s*>/gi, "");
+  text = text.replace(/(?:^|\n)\s*,\s*tool_calls?\b[>:]?\s*/gim, "\n");
+  text = text.replace(/\[\/?TOOL_CALLS?\]/gi, "");
+  text = text.replace(/<\|[a-z0-9_-]+\|>/gi, "");
+
+  // 6. Unclosed trailing tool blocks or unclosed tool JSON cut off by token limit
+  text = text.replace(/(?:<think>|<thought>|<tool_calls?|<function_calls?|,\s*tool_calls?>)[\s\S]*$/gi, "");
+  text = text.replace(/\{[\s\n]*["'](?:name|function|tool_name|action|arguments|parameters)["'][\s\S]*$/gi, "");
+
+  // 7. Strip leftover leading orphan punctuation (like commas, colons, hyphens)
+  text = text.replace(/^[,\s;:\-]+/, "").trim();
+  return text;
+}
+
 export function sanitizeBotReply(raw: string): string {
   if (!raw || typeof raw !== "string") return "";
 
-  let text = raw;
-
-  // 0. Remove reasoning / chain-of-thought blocks like <think>...</think>
-  text = text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  // 0. Strip reasoning and hallucinated tool calls / tokens
+  let text = stripToolCallsAndReasoning(raw);
 
   // 1. Remove [MOOD: xxx] tag if present
   text = text.replace(/\[MOOD:\s*\w+\]/gi, "");

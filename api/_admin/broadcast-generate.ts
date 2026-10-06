@@ -7,7 +7,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const key = req.query.key;
-  if (key !== "Pratik8901" && key !== "cyraxzod") {
+  if (key !== "Pratik8901" && key !== "Pratik6252") {
     return res.status(401).json({ error: "Unauthorized" });
   }
 

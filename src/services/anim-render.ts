@@ -6,7 +6,7 @@ import {
 } from "./anim-ir.js";
 import { drawDeformed, deformMargin } from "./anim-deform.js";
 import { drawBackground, drawOverlay, screenShakeOffset, motionBlurAmount } from "./anim-scene.js";
-import { drawParticles } from "./anim-particles.js";
+import { drawParticles, ensureEmojiParticleLoaded } from "./anim-particles.js";
 import { drawText } from "./anim-text.js";
 import { DecodedSource, sourceIndexFor } from "./anim-source.js";
 import { buildSubjectTrack } from "./anim-presets.js";
@@ -386,6 +386,8 @@ export async function renderAnimation(source: DecodedSource, timeline: Timeline)
 
   const blur = motionBlurAmount(timeline.effects);
   const frames: Buffer[] = [];
+
+  await ensureEmojiParticleLoaded(timeline.particles.type);
 
   for (let i = 0; i < frameCount; i++) {
     const t = i / frameCount;

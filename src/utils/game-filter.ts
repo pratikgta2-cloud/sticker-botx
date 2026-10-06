@@ -1,4 +1,5 @@
 import { Context } from "grammy";
+import { BOT_ID } from "../config.js";
 
 /**
  * Known Telegram Game Bot Usernames (case-insensitive)
@@ -155,7 +156,7 @@ export function isGameMessage(ctx: Context, text?: string | null): boolean {
   if (!msg) return false;
 
   // 1. Sent by another Telegram bot (other than ourselves)
-  if (msg.from?.is_bot && msg.from.id !== 8758582365) {
+  if (msg.from?.is_bot && msg.from.id !== BOT_ID) {
     const fromUsername = (msg.from.username || "").toLowerCase();
     if (
       KNOWN_GAME_BOTS.has(fromUsername) ||
@@ -211,7 +212,7 @@ export function isGameMessage(ctx: Context, text?: string | null): boolean {
   }
 
   // 5. Reply to a message sent by a game bot
-  if (msg.reply_to_message?.from?.is_bot && msg.reply_to_message.from.id !== 8758582365) {
+  if (msg.reply_to_message?.from?.is_bot && msg.reply_to_message.from.id !== BOT_ID) {
     const replyBotUsername = (msg.reply_to_message.from.username || "").toLowerCase();
     if (
       KNOWN_GAME_BOTS.has(replyBotUsername) ||
