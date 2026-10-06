@@ -82,26 +82,12 @@ export async function upscaleHandler(ctx: Context) {
 
   const startTime = Date.now();
   const statusMsg = await ctx.reply(
-    statusLine(mode, scale, 0),
+    `✨ *Upscaling your image... Please wait...*`,
     {
       parse_mode: "Markdown",
       reply_to_message_id: replyToId,
     }
   );
-
-  const timer = setInterval(() => {
-    const sec = Math.floor((Date.now() - startTime) / 1000);
-    ctx.api
-      .editMessageText(
-        ctx.chat!.id,
-        statusMsg.message_id,
-        statusLine(mode, scale, sec),
-        { parse_mode: "Markdown" }
-      )
-      .catch(() => {});
-  }, 1000);
-
-  const stopTimer = () => clearInterval(timer);
 
   try {
     const result = await upscaleImage(mediaBuffer, scale, mode);
@@ -154,14 +140,11 @@ export async function upscaleHandler(ctx: Context) {
         }
       );
     }
-
-    stopTimer();
     try {
       await ctx.api.deleteMessage(ctx.chat!.id, statusMsg.message_id);
     } catch {}
   } catch (err: any) {
     console.error("[UPSCALE] Error:", err);
-    stopTimer();
     try {
       await ctx.api.editMessageText(
         ctx.chat!.id,

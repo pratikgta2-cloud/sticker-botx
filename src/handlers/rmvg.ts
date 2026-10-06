@@ -29,37 +29,14 @@ export async function rmvgHandler(ctx: Context) {
 
   const startTime = Date.now();
 
-  // Live timer status message: 1s, 2s, 3s...
-  const statusMsg = await ctx.reply(`🎬 *Removing video background...* \`0s\``, {
+  const statusMsg = await ctx.reply(`🎬 *Removing video background... Please wait...*`, {
     parse_mode: "Markdown",
     reply_to_message_id: replyToId,
   });
 
-  const timer = setInterval(() => {
-    const sec = Math.floor((Date.now() - startTime) / 1000);
-    ctx.api
-      .editMessageText(
-        ctx.chat!.id,
-        statusMsg.message_id,
-        `🎬 *Removing video background...* \`${sec}s\``,
-        { parse_mode: "Markdown" }
-      )
-      .catch(() => {});
-  }, 1000);
-
-  const stopTimer = () => clearInterval(timer);
-
   try {
     const result = await removeVideoBackground(mediaBuffer, (progressText) => {
-      const sec = Math.floor((Date.now() - startTime) / 1000);
-      ctx.api
-        .editMessageText(
-          ctx.chat!.id,
-          statusMsg.message_id,
-          `🎬 *Removing video background...* \`${sec}s\`\n⏳ \`${progressText}\``,
-          { parse_mode: "Markdown" }
-        )
-        .catch(() => {});
+      // Do nothing to avoid Telegram API rate limit errors on Vercel Serverless
     });
 
     // Reply with transparent Video sticker (WebM)
@@ -67,13 +44,11 @@ export async function rmvgHandler(ctx: Context) {
       reply_to_message_id: replyToId,
     });
 
-    stopTimer();
     try {
       await ctx.api.deleteMessage(ctx.chat!.id, statusMsg.message_id);
     } catch {}
   } catch (err: any) {
     console.error("[RMVG] Video Background removal error:", err);
-    stopTimer();
     try {
       await ctx.api.editMessageText(
         ctx.chat!.id,

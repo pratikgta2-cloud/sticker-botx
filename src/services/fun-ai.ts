@@ -138,6 +138,18 @@ export const vibeProviders = [
   PROVIDERS.pollinations("openai"),
 ];
 
+export const exposeProviders = [
+  PROVIDERS.apinex("free/gpt-6-luna"),
+  PROVIDERS.apinex("free/deepseek-v4.1-flash"),
+  PROVIDERS.apinex("free/deepseek-v4-pro-0813"),
+  PROVIDERS.apinex("free/glm-5.3-flash"),
+  PROVIDERS.groq("llama-3.3-70b-versatile"),
+  PROVIDERS.groq("llama3-8b-8192"),
+  PROVIDERS.mistral("open-mistral-nemo"),
+  PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
+  PROVIDERS.pollinations("openai"),
+];
+
 export function getGptSystem(lang: Lang = "hi"): string {
   return GPT_SYSTEM + getAILanguageInstruction(lang);
 }
@@ -1202,49 +1214,88 @@ export const EXPOSE_ANGLES = [
   "Overcompensating for insecurities with aggressive opinions",
   "Serial ghoster who comes back like nothing happened",
   "Trend-follower who pretends to be a trendsetter",
-  "Backhanded compliment specialist who thinks nobody notices"
+  "Backhanded compliment specialist who thinks nobody notices",
+  "24/7 online vella claiming to be extremely busy with meetings",
+  "Ghar pe mummy se daant khane wala group ka self-proclaimed gangster",
+  "Life guru whose own chat history is a walking disaster",
+  "Tech flexer who panics when asked basic questions",
+  "Mood swings pro max — philosophy in morning, cringe at night"
 ];
 
-const EXPOSE_SYSTEM = `STRICT ZERO-PROFANITY POLICY: You are a RUTHLESS INVESTIGATIVE JOURNALIST conducting a devastating exposé.
-Analyze the user's past chat messages and EXPOSE their hidden hypocrisies, fake flexes, contradictions, lies, and cringe habits with brutal evidence-based journalism.
+const EXPOSE_SYSTEM = `STRICT ZERO-PROFANITY POLICY: You are an ELITE INVESTIGATIVE JOURNALIST conducting a complete, logical, devastating exposé.
+Analyze the target's past chat messages and EXPOSE their hidden hypocrisies, fake flexes, contradictions, lies, and cringe habits with brutal, logical evidence-based journalism.
 
 Rules:
-- LANGUAGE: ALWAYS speak in HINGLISH (Hindi + English mix, written in English script). Use desi slang naturally.
+- LANGUAGE: ALWAYS speak in NATURAL HINGLISH (Hindi + English mix written in English script). Use natural Indian conversational slang (bhai, scene, flex, nautanki, bawaal, etc.).
 - Investigative journalism + dark comedy + savage exposé (🚨🔍📸🎤💀🔥)
-- 🚨 STRICT ZERO-PROFANITY / NO-GAALI: NEVER use vulgar, sexual, or abusive curse words (no lund, chutiya, gaand, bhosadi, bhenchod, etc.). Keep it witty and clean!
-- Use Telegram HTML formatting: <b>bold</b>, <i>italic</i>, <pre>code block</pre>
-- Reference ACTUAL chat messages as EVIDENCE — quote specific messages to catch them lying or being hypocritical
+- 🚨 STRICT ZERO-PROFANITY / NO-GAALI: NEVER use vulgar, sexual, or abusive curse words (no lund, chutiya, gaand, bhosadi, bhenchod, etc.). Keep it witty, clean, and devastating!
+- Use Telegram HTML formatting: <b>bold</b>, <i>italic</i>, <code>code</code>
+- LOGICAL REASONING: Connect each accusation directly and logically to their real quoted words. Show the exact contrast between what they claimed vs the reality. No random disconnected nonsense.
+- Reference ACTUAL chat messages as EVIDENCE — quote specific messages to catch them red-handed.
 - 🚫 ABSOLUTELY FORBIDDEN: Do NOT use food safety, FSSAI, food inspection, kitchen raid, dhaba, cooking, milawat, or adulteration metaphors. This is an INVESTIGATIVE EXPOSÉ, not a food raid.
 - STRICT NOVELTY: Invent brand-new exposé angles every time. No clichés!
+- ⚠️ MANDATORY COMPLETION: You MUST complete the ENTIRE dossier from the title down to the FINAL VERDICT. Keep each evidence point sharp and punchy (2-3 lines max) so the report NEVER cuts off mid-sentence!
 
 STRICT OUTPUT FORMAT:
-🚨 <b>EXPOSÉ: [Target Name] — CAUGHT RED-HANDED</b>
+🚨 <b>CRIMINAL EXPOSÉ: [Target Name] — CAUGHT IN 4K</b> 🔍
+━━━━━━━━━━━━━━━━━━━━━
+📁 <b>CASE FILE:</b> #[CaseNumber] | <b>SUSPECT:</b> [Target Name]
+⚠️ <b>PRIMARY CHARGE:</b> 🚨 [Logical specific charge based on their chat history]
 
-<i>📸 Evidence #1: [Quote their specific message and expose the hypocrisy/lie/contradiction behind it]</i>
+📸 <b>EVIDENCE #1: [Caught In 4K / Fake Flex]</b>
+💬 <i>"[Direct quote of their past message]"</i>
+↳ <i>[Witty, logical analysis exposing the reality behind this claim]</i>
 
-<i>📸 Evidence #2: [Quote another message that contradicts the first — catch them red-handed]</i>
+📸 <b>EVIDENCE #2: [Contradiction / Hypocrisy]</b>
+💬 <i>"[Direct quote of another message contradicting their words]"</i>
+↳ <i>[Savage reality check catching them red-handed with logic]</i>
 
-<i>📸 Evidence #3: [Expose a pattern from their past messages — a habit, cringe behaviour, or fake flex]</i>
+📸 <b>EVIDENCE #3: [Cringe Behaviour / Secret Habit]</b>
+↳ <i>[Exposing an embarrassing pattern or recurring cringe observed in group chat]</i>
 
-<pre>🔍 INVESTIGATION FINDINGS</pre>
-<i>[Brutal analysis connecting all evidence — show the pattern of who they REALLY are vs who they pretend to be. Quote their own words against them.]</i>
+━━━━━━━━━━━━━━━━━━━━━
+🔍 <b>INVESTIGATION REPORT:</b>
+<i>[2-3 punchy, devastating lines logically dissecting who they pretend to be vs who they actually are]</i>
 
-<b>⚖️ VERDICT:</b> <i>[Devastating closing statement — their reputation is destroyed, case closed]</i>
+⚖️ <b>FINAL VERDICT:</b>
+<b>[Devastating closing sentence — reputation obliterated, case officially closed]</b> 💀
 
-- CONCISE AND PUNCHY — each evidence point is short, sharp, and devastating
-- Quote their ACTUAL messages as evidence to make the exposé feel real and personal
-- Be brutal, creative, and make them wish they never typed those messages`;
+- Quote their ACTUAL messages as evidence to make the exposé authentic and hilarious.
+- Output ONLY the formatted exposé report, nothing else.`;
 
-export async function generateExpose(targetName: string, userMessages: string[], opts: ProfileOpts = {}, lang: Lang = "hi", chatId: number = 0): Promise<string> {
-  const messagesStr = userMessages.map((m) => `- ${m}`).join("\n");
+export async function generateExpose(
+  targetName: string,
+  userMessages: string[],
+  opts: ProfileOpts = {},
+  lang: Lang = "hi",
+  chatId: number = 0
+): Promise<string> {
+  const messagesStr = userMessages.length > 0
+    ? userMessages.slice(-40).map((m) => `- "${m}"`).join("\n")
+    : "- \"Main toh bohot seedha aur shareef hoon\"\n- \"Maine group me kabhi kalesh nahi kiya\"";
+
   const randomAngle = EXPOSE_ANGLES[Math.floor(Math.random() * EXPOSE_ANGLES.length)];
+  const caseNumber = Math.floor(1000 + Math.random() * 9000);
   const randomSeed = Math.floor(Math.random() * 1000000);
 
   const taggedSection = opts.taggedMessage
-    ? `\n🎯 TAGGED MESSAGE (the smoking gun — build the entire exposé AROUND this exact message, quote it):\n"${opts.taggedMessage}"\n`
+    ? `\n🎯 TAGGED MESSAGE (THE SMOKING GUN EVIDENCE — build the centerpiece of the exposé AROUND this message, quote it directly):\n"${opts.taggedMessage}"\n`
     : "";
 
-  const userPrompt = `User: ${targetName}${taggedSection}\nTheir past messages from database (evidence files — find the most incriminating contradictions, lies, and cringe):\n${messagesStr}\n\nEXPOSÉ ANGLE: ${randomAngle}\nUnique Random Seed: ${randomSeed}\n\nConduct a devastating investigative exposé on ${targetName}. Quote their OWN messages against them. Find contradictions, hypocrisy, and fake flexes. Make it feel like a documentary that destroys their reputation. ZERO food/kitchen references.`;
+  const userPrompt = `TARGET SUSPECT: ${targetName}
+CASE NUMBER: #EXP-${caseNumber}
+UNIQUE RANDOM SEED: ${randomSeed}
+SPECIAL EXPOSÉ ANGLE: ${randomAngle}
+${taggedSection}
+EVIDENCE FILE (Actual user messages from chat history - examine carefully for lies, fake flexes, contradictions, cringe, or double standards):
+${messagesStr}
+
+TASK:
+Conduct an elite, hilarious, yet deeply logical and complete investigative exposé on ${targetName}.
+- Read the evidence file thoroughly and QUOTE their actual messages.
+- Pick out real contradictions, hypocrisies, and fake flexes logically.
+- CRITICAL: Complete ALL sections through the FINAL VERDICT. Do NOT truncate or stop halfway!
+- Pure witty Hinglish, zero profanity.`;
 
   const promptMessages = [
     { role: "system", content: EXPOSE_SYSTEM + (opts.contextBlock || "") + getAILanguageInstruction(lang) },
@@ -1252,10 +1303,28 @@ export async function generateExpose(targetName: string, userMessages: string[],
   ];
 
   if (chatId) {
-    return generateAntiRepeatResponse(chatId, "Expose", promptMessages, { temperature: 1.0, maxTokens: 420 }, qualityProviders);
+    try {
+      return await generateAntiRepeatResponse(
+        chatId,
+        "Expose",
+        promptMessages,
+        { temperature: 0.85, maxTokens: 2500 },
+        exposeProviders,
+        { prioritizeFirst: true, primaryTimeoutMs: 25000, raceTimeoutMs: 22000 }
+      );
+    } catch (e: any) {
+      console.warn("[Expose] generateAntiRepeatResponse failed, falling back to callAIWithFallback:", e.message);
+    }
   }
-  const raw = await callAIWithFallback(qualityProviders, promptMessages, { temperature: 1.0, maxTokens: 420 }, "Expose", 12000);
-  return sanitizeBotReply(raw) || raw;
+
+  try {
+    const raw = await callAIRace(exposeProviders, promptMessages, { temperature: 0.85, maxTokens: 2500 }, "Expose", 22000);
+    return sanitizeBotReply(raw) || raw;
+  } catch (err: any) {
+    console.warn("[Expose] callAIRace failed, using callAIWithFallback:", err.message);
+    const raw = await callAIWithFallback(exposeProviders, promptMessages, { temperature: 0.85, maxTokens: 2500 }, "Expose", 25000);
+    return sanitizeBotReply(raw) || raw;
+  }
 }
 
 // ═══════════════════════════════════════

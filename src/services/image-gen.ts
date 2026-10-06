@@ -7,7 +7,7 @@ import { POLLINATIONS_IMAGE } from "../config.js";
 export function generateImage(prompt: string, disableEnhance = false, model = "turbo"): string {
   const encoded = encodeURIComponent(prompt);
   const seed = Date.now() % 2147483647;
-  return `${POLLINATIONS_IMAGE}/${encoded}?model=${model}&width=512&height=512&nologo=true&seed=${seed}&enhance=false`;
+  return `${POLLINATIONS_IMAGE}/${encoded}?model=${model}&width=512&height=512&nologo=true&seed=${seed}&enhance=false&safe=true`;
 }
 
 const TURBO_TIMEOUT_MS = 12000;  // fast path: single turbo request (~4s when not queued)
@@ -108,4 +108,37 @@ export async function downloadImage(url: string, prompt?: string, disableEnhance
   }
 
   throw new Error("Image generation failed after all attempts. Try again!");
+}
+
+import { callAIWithFallback, VISION_PROVIDERS } from "./ai-client.js";
+
+/**
+ * Checks if a generated image buffer contains NSFW content using Vision AI.
+ * Returns true if the image is detected as NSFW.
+ */
+export async function checkImageNSFW(buffer: Buffer): Promise<boolean> {
+  try {
+    const base64 = buffer.toString("base64");
+    
+    const messages = [
+      { 
+        role: "system", 
+        content: "You are a strict NSFW detector. Analyze the image and reply with ONLY 'YES' if the image contains nudity, explicit sexual content, gore, or highly inappropriate material. Reply with ONLY 'NO' if it is safe. Do not include any other text." 
+      },
+      { 
+        role: "user", 
+        content: [
+          { type: "text", text: "Is this image NSFW?" },
+          { type: "image_url", image_url: { url: `data:image/jpeg;base64,${base64}` } }
+        ]
+      }
+    ];
+
+    const result = await callAIWithFallback(VISION_PROVIDERS, messages, { temperature: 0.1, maxTokens: 10 }, "NSFW-Check", 12000);
+    const text = result.trim().toUpperCase();
+    return text.includes("YES") || text.startsWith("YES");
+  } catch (err) {
+    console.error("[NSFW-Check] Failed to check image:", err);
+    return false; // Fail open to not block users if AI APIs are down
+  }
 }

@@ -31,7 +31,7 @@ export const UPDATE_SUMMARY = `🌟 <b>STICKER BOT MAJOR SYSTEM UPDATE RELEASE</
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const key = req.query.key;
-  if (key !== "Pratik8901" && key !== "cyraxzod") {
+  if (key !== "Pratik8901" && key !== "Pratik6252") {
     return res.status(401).json({ error: "Unauthorized" });
   }
 

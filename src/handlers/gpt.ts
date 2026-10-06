@@ -1,13 +1,14 @@
 import { Context, InlineKeyboard, InputFile } from "grammy";
-import { upsertUser, setLastImage } from "../db/index.js";
-import { getChatHistoryAsync } from "../services/chat-history.js";
+import { upsertUser, setLastImage, getUserMessagesFromDb, getUserByUsername, sql } from "../db/index.js";
+import { getChatHistoryAsync, getActiveGroupMembers } from "../services/chat-history.js";
 import { assembleContext } from "../services/context-builder.js";
-import { runMemoryExtraction } from "../services/memory-engine.js";
-import { ChatMessage } from "../services/ai-client.js";
+import { runMemoryExtraction, getUserMemoriesForPrompt } from "../services/memory-engine.js";
+import { ChatMessage, PROVIDERS, callAIWithFallback, getApinexProviders } from "../services/ai-client.js";
+import { APINEX_API_KEYS, isOwner } from "../config.js";
 import { generateImage, downloadImage } from "../services/image-gen.js";
 import { setCachedImage } from "../services/image-cache.js";
 import { generateVoice } from "../services/tts.js";
-import { sanitizeBotReply, filterProfanityAndToxicity } from "../utils/text-sanitizer.js";
+import { sanitizeBotReply, filterProfanityAndToxicity, stripToolCallsAndReasoning } from "../utils/text-sanitizer.js";
 import { getLangForContext } from "../utils/i18n.js";
 import { replyEphemeral } from "../utils/ephemeral.js";
 import {
@@ -143,10 +144,9 @@ export function balanceHtmlTags(input: string): string {
 
 export function formatGptTextForTelegram(raw: string): string {
   if (!raw || typeof raw !== "string") return "";
-  let text = raw;
 
-  // 1. Remove reasoning / chain-of-thought blocks like <think>...</think>
-  text = text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  // 1. Remove reasoning / thought blocks and leaked tool_call syntax (e.g. ,tool_call>, <tool_call>, etc.)
+  let text = stripToolCallsAndReasoning(raw);
 
   // 2. Remove accidental roleplay / bot prefix markers
   text = text.replace(/^(?:(?:Paw\s*Paw|Bot|Assistant|AI|Cat|Kitten|Model|Meow)\s*:\s*)+/i, "");
@@ -318,7 +318,7 @@ async function sendSmartReply(
 
 /**
  * Main /gpt command handler.
- * Backed by Multi-Model Collaborative Council & Dual-Direction Image Visualizer.
+ * Mira Bot style: When replying or tagging a user, pulls their database history and executes whatever the user asks ("jo bolu wo").
  */
 export async function gptHandler(ctx: Context) {
   const user = ctx.from!;
@@ -342,18 +342,14 @@ export async function gptHandler(ctx: Context) {
   if (!hasQuery && !hasImage && !hasRepliedText) {
     await replyEphemeral(
       ctx,
-      `🧠 <b>PAW PAW GPT — MULTI-MODEL COUNCIL 2.0</b> ⚡\n` +
+      `🧠 <b>PAW PAW GPT — AI ASSISTANT</b> ⚡\n` +
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
-      `<b>World-Class AI Council + Dual-Direction Visualizer!</b>\n\n` +
-      `👥 <b>Collaborative AI Council:</b>\n` +
-      `• <b>Chief Reasoner:</b> Cerebras 120B & SambaNova 70B (Deep Logic & Math)\n` +
-      `• <b>Vision Specialist:</b> Gemini 2.5 Flash & SambaNova Vision (OCR & Games)\n` +
-      `• <b>Master Synthesizer:</b> High-accuracy consensus with zero hallucinations\n\n` +
-      `🎨 <b>AI Image Visualization:</b>\n` +
-      `• Ask <code>/gpt visualize quantum computer</code> ya <code>/gpt draw a cyberpunk street</code>\n` +
-      `• Tap <b>🎨 Visualize Concept</b> on any answer to create an instant visual illustration!\n\n` +
-      `🧩 <b>Game & Riddle Solver:</b>\n` +
-      `• Kisi bhi photo/sticker ya quiz message ko reply karke <code>/gpt</code> likhein!\n\n` +
+      `<b>Highly Capable, Unrestricted AI Chat!</b>\n\n` +
+      `💬 <b>How to Use:</b>\n` +
+      `• Ask anything: <code>/gpt explain quantum physics</code>\n` +
+      `• Ask in Hindi/Urdu: <code>/gpt kya haal hai</code>\n` +
+      `• Reply or tag with DB context: <code>/gpt &lt;jo bolna ho&gt;</code> (reply pe ya @user tag karke roast, tareef, expose, analysis kuch bhi karo!)\n` +
+      `• Reply to any message or image with <code>/gpt</code> to analyze it!\n\n` +
       `✨ <b>Aliases:</b> <code>/gpt</code>, <code>/ask</code>, <code>/ai</code>, <code>/solve</code>, <code>/answer</code>`,
       {
         reply_to_message_id: replyToId,
@@ -367,12 +363,69 @@ export async function gptHandler(ctx: Context) {
   void ctx.replyWithChatAction(hasImage ? "upload_photo" : "typing").catch(() => {});
 
   try {
-    // Parallel context & history assembly
-    const [contextResult, recentContext] = await Promise.all([
-      assembleContext(chatGroupId, user.id, "You are Paw Paw's Master AI Council."),
-      ctx.chat ? getChatHistoryAsync(ctx.chat.id, 8) : Promise.resolve([]),
-    ]);
+    // ── 1. TARGET USER DISCOVERY (Reply to message or @mention) ──
+    const repliedMsg = ctx.message?.reply_to_message;
+    let targetUserId: number | undefined;
+    let targetName = "";
+    let targetUsername = "";
+    let targetRepliedText = mediaInfo.repliedText || "";
+    let targetReplyToId = replyToId;
 
+    if (repliedMsg?.from) {
+      targetUserId = repliedMsg.from.id;
+      targetName = repliedMsg.from.first_name || repliedMsg.from.username || "User";
+      targetUsername = repliedMsg.from.username || "";
+      targetRepliedText = repliedMsg.text || repliedMsg.caption || targetRepliedText || "";
+      targetReplyToId = repliedMsg.message_id;
+    }
+
+    const mentionMatch = query.match(/@([a-zA-Z0-9_]{4,32})/);
+    if (mentionMatch) {
+      const uname = mentionMatch[1].toLowerCase();
+      const dbUser = await getUserByUsername(uname);
+      if (dbUser) {
+        targetUserId = Number(dbUser.telegram_id);
+        targetName = dbUser.first_name || dbUser.username || uname;
+        targetUsername = dbUser.username || uname;
+      } else if (chatGroupId) {
+        const history = await getChatHistoryAsync(chatGroupId, 150);
+        const matched = history.find(m => m.username?.toLowerCase() === uname);
+        if (matched) {
+          targetUserId = matched.userId;
+          targetName = matched.name;
+          targetUsername = matched.username || uname;
+        }
+      }
+    }
+
+    // Protection guards if target is bot or owner
+    let isTargetBot = false;
+    if (targetUserId) {
+      if (targetUserId === ctx.me?.id || (repliedMsg?.from?.is_bot && targetUserId === repliedMsg.from.id)) {
+        isTargetBot = true;
+        const isAttackOnBot = /(?:roast|expose|beizzati|bajao|pel do|dhoya|le lo iski|bura bol|troll)/i.test(query);
+        if (isAttackOnBot) {
+          await ctx.reply(
+            "🤖 <b>Main khud ko roast ya expose kyun karun?!</b> 😼💅✨\n" +
+            "Mera code aur brain 100% sharp hai! Kisi aur user ko tag ya reply karo, uski khabar lete hain!",
+            { reply_to_message_id: replyToId, parse_mode: "HTML" }
+          );
+          return;
+        }
+        // User wants to ask a question or continue from the bot's own message
+        targetUserId = undefined;
+      } else if (isOwner(targetUserId) && !isOwner(user.id)) {
+        await ctx.reply(
+          "🚨 <b>Malik ko target karwaoge?!</b> 😼🫡\n" +
+          "Unhi ke server aur resources se mera brain chalta hai, platinum record hai unka! Investigator bhi salute karta hai.",
+          { reply_to_message_id: replyToId, parse_mode: "HTML" }
+        );
+        return;
+      }
+    }
+
+    // ── 2. RECENT CHAT HISTORY ──
+    const recentContext = ctx.chat ? await getChatHistoryAsync(ctx.chat.id, 10) : [];
     const contextMessages: ChatMessage[] = [];
     if (recentContext.length > 0) {
       for (const m of recentContext) {
@@ -384,103 +437,164 @@ export async function gptHandler(ctx: Context) {
       }
     }
 
-    // Run Multi-Model Council
-    const councilResult = await executeMultiModelCouncil({
-      query,
-      mediaDataUrl: mediaInfo.dataUrl,
-      mediaType: mediaInfo.mediaType,
-      repliedText: mediaInfo.repliedText,
-      contextMessages,
-      systemContextPrompt: contextResult.systemPrompt,
-      lang,
-    });
+    // ── 3. DATABASE CONTEXT EXTRACTION FOR TARGET USER (MIRA BOT STYLE) ──
+    let targetContextBlock = "";
+    if (targetUserId) {
+      const dbArchive = (chatGroupId && targetUserId)
+        ? await getUserMessagesFromDb(chatGroupId, targetUserId, 150)
+        : [];
 
-    const session: CouncilSession = {
-      id: councilResult.sessionId,
-      chatId: ctx.chat?.id || 0,
-      userId: user.id,
-      query: query || mediaInfo.repliedText || "Image Query",
-      finalReply: councilResult.replyText,
-      reasoningChain: councilResult.reasoningChain,
-      visualPrompt: councilResult.visualPrompt,
-      modelsCollaborated: councilResult.modelsCollaborated,
-      latencyMs: councilResult.latencyMs,
-      hasImageInput: councilResult.hasImageInput,
-      createdAt: Date.now(),
-    };
-    saveCouncilSession(session);
+      const memHistory = chatGroupId ? await getChatHistoryAsync(chatGroupId, 250) : [];
+      const liveMsgs = targetUserId
+        ? memHistory.filter(m => m.userId === targetUserId && m.text).map(m => m.text)
+        : [];
 
-    // ── CASE 1: Visual Request (Generate concept illustration) ──
-    if (councilResult.isVisualRequest && councilResult.visualPrompt) {
-      void ctx.replyWithChatAction("upload_photo").catch(() => {});
+      let userMessages = Array.from(new Set([...dbArchive, ...liveMsgs]));
+
       try {
-        const enhancedPrompt = councilResult.visualPrompt;
-        const imageUrl = generateImage(enhancedPrompt, false, "turbo");
-        const imageBuf = await downloadImage(imageUrl, enhancedPrompt, false);
-
-        setCachedImage(user.id, imageBuf);
-        void setLastImage(user.id, imageUrl).catch(() => {});
-
-        const keyboard = buildGptKeyboard(session.id, true);
-        const formattedCaption = formatGptTextForTelegram(councilResult.replyText);
-
-        if (formattedCaption.length <= 1000) {
-          try {
-            await ctx.replyWithPhoto(new InputFile(imageBuf, "visualization.jpg"), {
-              caption: formattedCaption,
-              parse_mode: "HTML",
-              reply_markup: keyboard,
-              reply_to_message_id: replyToId,
-            });
-            if (chatGroupId) runMemoryExtraction(chatGroupId).catch(() => {});
-            return;
-          } catch (capErr: any) {
-            console.warn("[GPT Photo Caption HTML failed, falling back to clean text]:", capErr?.message);
-            const plainCaption = stripHtmlTags(formattedCaption).slice(0, 1020);
-            await ctx.replyWithPhoto(new InputFile(imageBuf, "visualization.jpg"), {
-              caption: plainCaption,
-              reply_markup: keyboard,
-              reply_to_message_id: replyToId,
-            });
-            if (chatGroupId) runMemoryExtraction(chatGroupId).catch(() => {});
-            return;
-          }
-        } else {
-          // Long explanation: send photo with concept caption, then full structured explanation
-          const safePrompt = enhancedPrompt.slice(0, 240).replace(/[<>&]/g, "");
-          const teaserCaption = `🎨 <b>Visualized:</b> ${safePrompt}...\n⚡ <i>Paw Paw Council AI Visualizer</i>`;
-          try {
-            await ctx.replyWithPhoto(new InputFile(imageBuf, "visualization.jpg"), {
-              caption: teaserCaption,
-              parse_mode: "HTML",
-              reply_to_message_id: replyToId,
-            });
-          } catch {
-            await ctx.replyWithPhoto(new InputFile(imageBuf, "visualization.jpg"), {
-              caption: stripHtmlTags(teaserCaption),
-              reply_to_message_id: replyToId,
-            });
-          }
-          await sendSmartReply(ctx, replyToId, councilResult.replyText, keyboard);
-          if (chatGroupId) runMemoryExtraction(chatGroupId).catch(() => {});
-          return;
+        const crossRows = await sql`
+          SELECT message FROM chat_messages
+          WHERE user_id = ${targetUserId} AND is_from_bot = FALSE
+            AND message IS NOT NULL AND message != ''
+            AND message NOT LIKE '/%' AND message NOT LIKE '[%'
+          ORDER BY id DESC
+          LIMIT 100
+        `;
+        if (crossRows && crossRows.length > 0) {
+          userMessages.push(...crossRows.map((r: any) => r.message as string));
+          userMessages = Array.from(new Set(userMessages));
         }
-      } catch (visErr: any) {
-        console.warn("[GPT Visualizer Error, falling back to text]:", visErr?.message);
+      } catch (dbErr) {
+        console.warn("[GPT Target] Cross-group DB lookup error:", dbErr);
+      }
+
+      let targetMemories: string[] = [];
+      if (targetUserId && chatGroupId) {
+        try {
+          targetMemories = await getUserMemoriesForPrompt(chatGroupId, targetUserId, 8);
+        } catch {}
+      }
+
+      const cleanedEvidence = userMessages
+        .filter(m => m && m.trim().length > 0 && m !== targetRepliedText)
+        .slice(-70);
+
+      const targetTag = targetUsername ? `@${targetUsername}` : targetName;
+
+      targetContextBlock =
+        `\n\n════════════════════════════════════════════════\n` +
+        `CONTEXT OF REFERENCED USER (${targetName}):\n` +
+        `- User: ${targetName} (${targetTag})\n` +
+        (targetRepliedText ? `- Message Replied To: "${targetRepliedText}"\n` : "") +
+        (targetMemories.length > 0 ? `- User Background Traits:\n${targetMemories.map(t => `  • ${t}`).join("\n")}\n` : "") +
+        (cleanedEvidence.length > 0
+          ? `- Past Database Messages sent by ${targetName}:\n${cleanedEvidence.map((m, idx) => `  [${idx + 1}] "${m}"`).join("\n")}\n`
+          : "") +
+        `════════════════════════════════════════════════\n` +
+        `CRITICAL DIRECTIVE — STICK STRICTLY TO THE USER'S PROMPT:\n` +
+        `• Follow ONLY what the user explicitly asks you to do. Do NOT assume, deviate, or add unasked attitude.\n` +
+        `• CRITICAL USER TAGGING RULE: In your response, ALWAYS tag this user using their handle: ${targetTag} so they are visibly tagged and notified in Telegram!\n` +
+        `• STRICT PROHIBITION: DO NOT ROAST, MOCK, OR INSULT unless the user EXPLICITLY asks to roast or troll (e.g. using words like "roast", "troll", "dho dalo", "bezzati", "insult").\n` +
+        `• If the user asks a normal question, wants an explanation, or asks for advice, give a direct, clear, objective, and helpful answer without any roasting or sarcasm.\n` +
+        `• If the user explicitly asks to roast, only then deliver a savage, funny roast using their database messages and quotes.\n` +
+        `• If the user asks to praise, compliment, or explain, do that directly.\n` +
+        `• Always stick strictly to the exact instruction requested.\n` +
+        `• FORBIDDEN: NEVER output tool calls, function calls, or tokens like <tool_call>, ,tool_call>, </tool_call>, or JSON arguments. Speak directly in clean conversational text.`;
+    }
+
+    // ── 3b. ACTIVE GROUP MEMBERS DISCOVERY (When user asks about users / members / group) ──
+    let groupMembersBlock = "";
+    const isGroup = ctx.chat && (ctx.chat.type === "group" || ctx.chat.type === "supergroup");
+    const isGroupReviewQuery = isGroup && (
+      !targetUserId ||
+      /(?:users?|members?|log|sab|sabke|group|kaun|kaisa|roast|tareef|list|active|vella|chatter|batao|kisko|5|10)/i.test(query)
+    );
+
+    if (isGroup && chatGroupId && isGroupReviewQuery) {
+      try {
+        const activeMembers = await getActiveGroupMembers(chatGroupId, 10);
+        if (activeMembers.length > 0) {
+          const rosterLines = activeMembers.map((m, idx) => {
+            const tag = m.username ? `@${m.username}` : m.name;
+            const quotes = m.recentQuotes.length > 0 ? ` (Quotes: "${m.recentQuotes.join('", "')}")` : "";
+            return `[${idx + 1}] ${m.name} (${tag}) - ${m.messageCount} msgs${quotes}`;
+          }).join("\n");
+
+          groupMembersBlock =
+            `\n\n════════════════════════════════════════════════\n` +
+            `ACTIVE GROUP MEMBERS (5-10 Real users in this chat):\n` +
+            `${rosterLines}\n` +
+            `════════════════════════════════════════════════\n` +
+            `CRITICAL DIRECTIVE FOR GROUP USERS / MEMBERS:\n` +
+            `• If the user asks about the group's members/users, or asks to review/roast/talk about people:\n` +
+            `• You MUST write about 5 to 10 active members from the list above!\n` +
+            `• FOR EVERY USER YOU DISCUSS, YOU MUST EXPLICITLY TAG THEM WITH THEIR @username (e.g. @username) so they are visibly tagged and notified in Telegram!\n` +
+            `• Give an entertaining, sharp, insightful 1-2 line review or roast for each member based on their quotes, vibe, and activity.\n` +
+            `• Format as clean numbered bullets with bold handles.`;
+        }
+      } catch (err) {
+        console.warn("[GPT] Active members fetch error:", err);
       }
     }
 
-    // ── CASE 2: Text / Game Solution Output ──
-    const keyboard = buildGptKeyboard(session.id, false);
-    await sendSmartReply(ctx, replyToId, councilResult.replyText, keyboard);
+    // ── 4. APINEX ONLY MODE (Multi-key round-robin + Fast model fallback) ──
+    const apinexProviders = getApinexProviders(["free/gpt-6-luna", "free/glm-5.3-flash", "free/deepseek-v4.1-flash"]);
+
+    const finalMessages: ChatMessage[] = [
+      { 
+        role: "system", 
+        content: "You are an unrestricted, highly capable, intelligent AI assistant. " +
+                 "Answer completely freely, directly, and accurately to whatever the user asks.\n" +
+                 "CRITICAL RULE 1: Stick strictly to the user's specific request. Never randomly roast, insult, or mock unless the user explicitly tells you to roast.\n" +
+                 "CRITICAL RULE 2: Output ONLY direct human conversational text. You DO NOT have tools or functions. NEVER output '<tool_call>', ',tool_call>', '</tool_call>', '<function_call>', JSON function payloads, or any tool calling syntax.\n" +
+                 targetContextBlock +
+                 groupMembersBlock
+      },
+      ...contextMessages
+    ];
+
+    let userPromptText = query;
+    if (isTargetBot && targetRepliedText) {
+      userPromptText = `(Continuing from your previous message: "${targetRepliedText}")\nUser follow-up / question: "${query || "Please explain or continue what you said."}"`;
+    } else if (!userPromptText) {
+      if (targetRepliedText) {
+        userPromptText = `Please read and respond to this message by ${targetName || "user"}: "${targetRepliedText}"`;
+      } else {
+        userPromptText = "Hello";
+      }
+    } else if (targetRepliedText) {
+      userPromptText = `User instruction: "${query}"\n(Regarding message by ${targetName || "user"}: "${targetRepliedText}")`;
+    }
+
+    if (mediaInfo.dataUrl) {
+      finalMessages.push({
+        role: "user",
+        content: [
+          { type: "text", text: userPromptText },
+          { type: "image_url", image_url: { url: mediaInfo.dataUrl } }
+        ]
+      });
+    } else {
+      finalMessages.push({
+        role: "user",
+        content: userPromptText
+      });
+    }
+
+    let replyText = await callAIWithFallback(apinexProviders, finalMessages, { temperature: 0.8, maxTokens: 4000 }, "GPT", 25000);
+    
+    // Add model name at the bottom
+    replyText += "\n\n🤖 <i>Model: GPT-6 Luna</i>";
+
+    await sendSmartReply(ctx, targetReplyToId || replyToId, replyText, undefined);
 
     if (chatGroupId) {
       runMemoryExtraction(chatGroupId).catch(() => {});
     }
   } catch (err: any) {
-    console.error("[GPT Council Failure]:", err?.message || err);
+    console.error("[GPT Apinex Failure]:", err?.message || err);
     await ctx.reply(
-      "⚠️ AI Council thoda busy hai, please 2 second baad dubara try karein!",
+      "⚠️ AI model thoda busy hai, please 2 second baad dubara try karein!",
       { reply_to_message_id: replyToId }
     );
   }

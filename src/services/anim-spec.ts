@@ -1,12 +1,13 @@
 import { callAIRace, PROVIDERS } from "./ai-client.js";
 import {
   AnimSpec, MotionLayer, MotionType, DeformType, ColorType, BackgroundType, EffectType,
-  ParticleType, ParticleBehavior, TextAnim, TextStyleName, Direction, LoopMode,
+  ParticleType, ParticleBehavior, TextAnim, TextStyleName, Direction, LoopMode, QualityTier,
   MOTION_TYPES, DEFORM_TYPES, COLOR_TYPES, BACKGROUND_TYPES, EFFECT_TYPES,
   PARTICLE_TYPES, PARTICLE_BEHAVIORS, TEXT_ANIMS, TEXT_STYLE_NAMES, DIRECTIONS,
 } from "./anim-ir.js";
 import { STYLES, findStyle, styleByName } from "./anim-presets.js";
 import { PARTICLE_DEFAULT_COLOR } from "./anim-particles.js";
+import { isEmoji } from "./emoji-atlas.js";
 
 /**
  * Compiles free-form user text into an AnimSpec.
@@ -23,7 +24,7 @@ import { PARTICLE_DEFAULT_COLOR } from "./anim-particles.js";
 // Re-exported so existing importers and the test suite keep working.
 export type {
   MotionType, DeformType, ColorType, BackgroundType, EffectType,
-  ParticleType, ParticleBehavior, TextAnim, TextStyleName, Direction, LoopMode,
+  ParticleType, ParticleBehavior, TextAnim, TextStyleName, Direction, LoopMode, QualityTier,
   MotionLayer, AnimSpec,
 };
 export {
@@ -62,6 +63,7 @@ export function defaultSpec(): AnimSpec {
     effects: [],
     particles: { type: "none", count: 0, behavior: "rise", hex: "#ffffff", trail: false, glow: false, front: false },
     text: null,
+    quality: "normal",
     note: "",
   };
 }
@@ -126,7 +128,10 @@ export function validateSpec(raw: any): AnimSpec {
     .slice(0, 3);
 
   const colorType = pick<ColorType>(raw.color?.type, COLOR_TYPES, "none");
-  const particleType = pick<ParticleType>(raw.particles?.type, PARTICLE_TYPES, "none");
+  const rawParticle = typeof raw.particles?.type === "string" ? raw.particles.type.trim() : "";
+  const particleType = isEmoji(rawParticle)
+    ? rawParticle
+    : pick<ParticleType>(rawParticle, PARTICLE_TYPES, "none");
   const deformType = pick<DeformType>(raw.deform?.type, DEFORM_TYPES, "none");
 
   const effectsIn = Array.isArray(raw.effects) ? raw.effects : [];
@@ -170,7 +175,7 @@ export function validateSpec(raw: any): AnimSpec {
       type: particleType,
       count: particleType === "none" ? 0 : Math.round(num(raw.particles?.count, 3, 16, 10)),
       behavior: pick<ParticleBehavior>(raw.particles?.behavior, PARTICLE_BEHAVIORS, "rise"),
-      hex: hex(raw.particles?.hex, PARTICLE_DEFAULT_COLOR[particleType]),
+      hex: hex(raw.particles?.hex, (PARTICLE_DEFAULT_COLOR as Record<string, string>)[particleType] ?? "#ffffff"),
       trail: bool(raw.particles?.trail, false),
       glow: bool(raw.particles?.glow, false),
       front: bool(raw.particles?.front, false),
@@ -178,7 +183,7 @@ export function validateSpec(raw: any): AnimSpec {
     text: textValue
       ? {
           value: textValue,
-          position: pick(raw.text?.position, ["top", "bottom", "center"] as const, "bottom"),
+          position: pick(raw.text?.position, ["top", "bottom", "center", "top_banner", "bottom_badge"] as const, "bottom"),
           anim: pick<TextAnim>(raw.text?.anim, TEXT_ANIMS, "static"),
           style: pick<TextStyleName>(raw.text?.style, TEXT_STYLE_NAMES, "sticker"),
           hex: hex(raw.text?.hex, "#ffffff"),
@@ -186,8 +191,10 @@ export function validateSpec(raw: any): AnimSpec {
           font: raw.text?.font && TEXT_FONTS.some((f) => f.toLowerCase() === String(raw.text.font).toLowerCase())
             ? pick(raw.text.font, TEXT_FONTS, "Anton")
             : getRandomAniFont(),
+          yOffset: typeof raw.text?.yOffset === "number" ? raw.text.yOffset : undefined,
         }
       : null,
+    quality: (["normal", "fast", "hd", "ultra"] as QualityTier[]).includes(raw.quality) ? raw.quality : "normal",
     note: typeof raw.note === "string" ? raw.note.slice(0, 160) : "",
   };
 }
@@ -330,14 +337,185 @@ const TINT_WORDS: Array<[string, RegExp]> = [
 ];
 
 const TEXT_ANIM_WORDS: Array<[TextAnim, RegExp]> = [
-  ["typewriter",   /\b(typewriter|typing|type out)\b/i],
-  ["blink",        /\b(blink|blinking|flashing text)\b/i],
-  ["slide",        /\b(slide in|sliding text)\b/i],
-  ["popletters",   /\b(pop ?letters|letters pop|bounce letters)\b/i],
-  ["waveletters",  /\b(wave ?letters|wavy text)\b/i],
-  ["dropletters",  /\b(drop ?letters|letters drop|falling text)\b/i],
-  ["shakeletters", /\b(shake ?letters|shaky text)\b/i],
+  ["slow_typewriter", /\b(slow(ly)? (likh(a|o)?|type|reveal|aana|aaye)|dheere (likh(a|o)?|type|aana|aaye)|slow typewriter|slow type)\b/i],
+  ["fast_typewriter", /\b(fast typewriter|fast type|jaldi type|tezi se likh)\b/i],
+  ["typewriter",      /\b(typewriter|typing|type out|likha hua aaye|likhte hue|likha aaye)\b/i],
+  ["slotmachine",     /\b(slot ?machine|casino|rolling letters)\b/i],
+  ["unfold",          /\b(unfold|unfolding|khulte hue)\b/i],
+  ["fade_cascade",    /\b(fade cascade|cascade|halka halka)\b/i],
+  ["springbounce",    /\b(spring bounce|spring|uchhal)\b/i],
+  ["elasticpop",      /\b(elastic|rubber pop|lachakta pop)\b/i],
+  ["trampoline",      /\b(trampoline|double bounce)\b/i],
+  ["slam",            /\b(slam|thud|patak|drop slam)\b/i],
+  ["yo_yo",           /\b(yo ?yo|up and down letters)\b/i],
+  ["sineflow",        /\b(sine flow|flowing text|lehrata text)\b/i],
+  ["rippletex",       /\b(ripple text|water ripple)\b/i],
+  ["flagwave",        /\b(flag wave|jhanda|lehrata jhanda)\b/i],
+  ["snakecrawl",      /\b(snake crawl|crawl|saap)\b/i],
+  ["accordion",       /\b(accordion|expand compress)\b/i],
+  ["circular_orbit",  /\b(circular orbit|orbit letters|ghoomta)\b/i],
+  ["flip3d",          /\b(flip 3d|3d flip|palat letters)\b/i],
+  ["barrel_roll",     /\b(barrel roll|roll text)\b/i],
+  ["pendulum",        /\b(pendulum|swing text|jhulta)\b/i],
+  ["seesaw",          /\b(seesaw|tilt letters)\b/i],
+  ["helix_twist",     /\b(helix|twist letters)\b/i],
+  ["heartbeat",       /\b(heartbeat text|dhadkan|thump text)\b/i],
+  ["breathing",       /\b(breathing text|breath)\b/i],
+  ["spiral_zoom",     /\b(spiral zoom|swirl zoom)\b/i],
+  ["hyperdrive",      /\b(hyperdrive|warp speed text)\b/i],
+  ["popout_popin",    /\b(punch letters|pop out)\b/i],
+  ["bounceletters",   /\b(bounce letters?|jumping letters?|koodte hue|uchalte hue|bounce akshar)\b/i],
+  ["spinletters",     /\b(spin letters?|rotating letters?|ghoomte hue|twirl letters?|chakkar)\b/i],
+  ["zoomletters",     /\b(zoom letters?|scale letters?|badhte hue|bada hote hue)\b/i],
+  ["flicker",         /\b(flicker(ing)?|strobe text|jhilmil|glitch flicker)\b/i],
+  ["glowpulse",       /\b(glow pulse|breathing text|chamakte hue|glow puls(e|ing)|dhadakta glow)\b/i],
+  ["waveletters",     /\b(wave ?letters|wavy text|lehrata|lehar|lehrate)\b/i],
+  ["popletters",      /\b(pop ?letters|letters pop|pop in)\b/i],
+  ["dropletters",     /\b(drop ?letters|letters drop|girte hue)\b/i],
+  ["shakeletters",    /\b(shake ?letters|shaky text|hilte hue|kaanpte)\b/i],
+  ["vibrate",         /\b(vibrate text|buzz text)\b/i],
+  ["earthquake",      /\b(earthquake text|bhukamp)\b/i],
+  ["glitch_jitter",   /\b(glitch jitter|jitter)\b/i],
+  ["static_noise",    /\b(static noise|noise text)\b/i],
+  ["shiver",          /\b(shiver|kaanpta text)\b/i],
+  ["strobe",          /\b(strobe text|disco flash)\b/i],
+  ["sparkle_shine",   /\b(sparkle shine|shine sweep|chamkata)\b/i],
+  ["rainbow_shift",   /\b(rainbow shift|hue shift)\b/i],
+  ["fire_dance",      /\b(fire dance|flame dance)\b/i],
+  ["slide_split",     /\b(slide split|split slide)\b/i],
+  ["conveyor",        /\b(conveyor|belt)\b/i],
+  ["staircase",       /\b(staircase|seedhi)\b/i],
+  ["slide_left",      /\b(slide left|baaye se)\b/i],
+  ["slide_right",     /\b(slide right|daaye se)\b/i],
+  ["blink",           /\b(blink|blinking|flash text)\b/i],
+  ["slide",           /\b(slide in|sliding text|khisak)\b/i],
+  ["static",          /\b(static text|still text|no animation on text|seedha text)\b/i],
 ];
+
+const TEXT_STYLE_WORDS: Array<[TextStyleName, RegExp]> = [
+  ["hologram",        /\b(hologram|holo|sci-?fi)\b/i],
+  ["gold",            /\b(gold(en)?|sona|luxury|shahi)\b/i],
+  ["fire",            /\b(fire|flame|aag wala|burning)\b/i],
+  ["ice",             /\b(ice|frozen|frost|barf wala|cold)\b/i],
+  ["cyberpunk",       /\b(cyberpunk|cyber|night city)\b/i],
+  ["comic",           /\b(comic( book)?|manga|pop ?art)\b/i],
+  ["graffiti",        /\b(graffiti|street ?art|spray)\b/i],
+  ["blood_horror",    /\b(blood(y)?|horror|gothic|khoon(i)?|vampire)\b/i],
+  ["retro_synthwave", /\b(synthwave|vaporwave|80s|retro|outrun)\b/i],
+  ["glitch",          /\b(glitch(y)?|rgb split|matrix glitch)\b/i],
+  ["rainbow",         /\b(rainbow|rangeen|multi ?colo[u]?r)\b/i],
+  ["diecut_badge",    /\b(diecut|metal patch|enamel badge)\b/i],
+  ["terminal",        /\b(terminal|cmd|matrix green|console|code text)\b/i],
+  ["bollywood",       /\b(bollywood|royal|zari|marigold|desi)\b/i],
+  ["bubblegum",       /\b(bubblegum|candy|sweet|pastel)\b/i],
+  ["chrome",          /\b(chrome|metallic|silver metal)\b/i],
+  ["lavaglow",        /\b(lava ?glow|magma|volcano)\b/i],
+  ["sakura",          /\b(sakura|cherry blossom|rose petal)\b/i],
+  ["neon",            /\b(neon|glowing?|chamakta)\b/i],
+  ["gradient",        /\b(gradient|dual colo[u]?r|shade)\b/i],
+  ["shadow3d",        /\b(shadow ?3d|extrusion|depth)\b/i],
+  ["sticker",         /\b(sticker|white border|laptop sticker)\b/i],
+];
+
+const TEXT_COLOR_WORDS: Array<[string, RegExp]> = [
+  ["#ff2a2a", /\b(red|laal|lal|crimson|danger)\b/i],
+  ["#00ff66", /\b(green|hara|lime|emerald)\b/i],
+  ["#00d4ff", /\b(cyan|aqua|sky blue|aasmaani|light blue)\b/i],
+  ["#0070f3", /\b(blue|neela|nila|navy|royal blue)\b/i],
+  ["#ffd700", /\b(yellow|peela|pila|gold|golden|sona)\b/i],
+  ["#ff69b4", /\b(pink|gulabi|magenta|hot pink)\b/i],
+  ["#a855f7", /\b(purple|violet|baingani|lavender)\b/i],
+  ["#ff6b35", /\b(orange|narangi|bhagwa)\b/i],
+  ["#ffffff", /\b(white|safed)\b/i],
+  ["#1a1a1a", /\b(black|kaala|kala|dark)\b/i],
+];
+
+export interface TextComboPreset {
+  style: TextStyleName;
+  hex: string;
+  hex2: string;
+  anim: TextAnim;
+}
+
+export const DIVERSE_TEXT_COMBOS: TextComboPreset[] = [
+  { style: "neon", hex: "#00f0ff", hex2: "#ff007f", anim: "waveletters" },
+  { style: "gold", hex: "#ffd700", hex2: "#b87300", anim: "popletters" },
+  { style: "fire", hex: "#ffff33", hex2: "#ff3700", anim: "bounceletters" },
+  { style: "ice", hex: "#ffffff", hex2: "#00e5ff", anim: "glowpulse" },
+  { style: "cyberpunk", hex: "#fcee0a", hex2: "#00f0ff", anim: "slow_typewriter" },
+  { style: "comic", hex: "#ffe600", hex2: "#ff2a2a", anim: "springbounce" },
+  { style: "retro_synthwave", hex: "#ff007f", hex2: "#7928ca", anim: "typewriter" },
+  { style: "hologram", hex: "#00f0ff", hex2: "#c084fc", anim: "flicker" },
+  { style: "graffiti", hex: "#00ff66", hex2: "#ff007f", anim: "slam" },
+  { style: "rainbow", hex: "#ffffff", hex2: "#ff7700", anim: "waveletters" },
+  { style: "blood_horror", hex: "#ff2233", hex2: "#660000", anim: "glowpulse" },
+  { style: "bubblegum", hex: "#ff70a6", hex2: "#ffbe0b", anim: "elasticpop" },
+  { style: "bollywood", hex: "#ff9900", hex2: "#d90429", anim: "heartbeat" },
+  { style: "chrome", hex: "#ffffff", hex2: "#94a3b8", anim: "sparkle_shine" },
+  { style: "lavaglow", hex: "#ff5500", hex2: "#800000", anim: "fire_dance" },
+  { style: "sakura", hex: "#ffb7c5", hex2: "#831843", anim: "sineflow" },
+  { style: "terminal", hex: "#39ff14", hex2: "#003b00", anim: "slotmachine" },
+  { style: "sticker", hex: "#ffe500", hex2: "#ff0055", anim: "trampoline" },
+  { style: "sticker", hex: "#00f5d4", hex2: "#7b2cbf", anim: "yo_yo" },
+  { style: "sticker", hex: "#ffffff", hex2: "#ff6b6b", anim: "popletters" },
+  { style: "gradient", hex: "#7928ca", hex2: "#00dfd8", anim: "waveletters" },
+  { style: "gradient", hex: "#ff416c", hex2: "#ff4b2b", anim: "spinletters" },
+  { style: "shadow3d", hex: "#ff5722", hex2: "#0d1b2a", anim: "popletters" },
+  { style: "shadow3d", hex: "#00e5ff", hex2: "#00204a", anim: "bounceletters" },
+  { style: "diecut_badge", hex: "#38bdf8", hex2: "#0f172a", anim: "unfold" },
+  { style: "neon", hex: "#ff0055", hex2: "#00f0ff", anim: "pendulum" },
+  { style: "cyberpunk", hex: "#00ffcc", hex2: "#ff007f", anim: "glitch_jitter" },
+  { style: "gold", hex: "#fff3a8", hex2: "#b87300", anim: "breathing" },
+];
+
+export function getRandomTextCombo(): TextComboPreset {
+  return DIVERSE_TEXT_COMBOS[Math.floor(Math.random() * DIVERSE_TEXT_COMBOS.length)];
+}
+
+export function parseTextSpec(input: string, quotedValue: string): NonNullable<AnimSpec["text"]> {
+  const combo = getRandomTextCombo();
+  let anim: TextAnim | null = null;
+  for (const [a, re] of TEXT_ANIM_WORDS) {
+    if (re.test(input)) { anim = a; break; }
+  }
+
+  let style: TextStyleName | null = null;
+  for (const [s, re] of TEXT_STYLE_WORDS) {
+    if (re.test(input)) { style = s; break; }
+  }
+
+  let primaryColor: string | null = null;
+  const hexMatch = input.match(/#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/i);
+  if (hexMatch) {
+    primaryColor = hexMatch[0];
+  } else {
+    for (const [c, re] of TEXT_COLOR_WORDS) {
+      if (re.test(input)) { primaryColor = c; break; }
+    }
+  }
+
+  const position: NonNullable<AnimSpec["text"]>["position"] = /\b(top ?banner|banner|ribbon|header)\b/i.test(input)
+    ? "top_banner"
+    : /\b(bottom ?badge|badge|footer|lower third)\b/i.test(input)
+    ? "bottom_badge"
+    : /\b(top|upar|uper)\b/i.test(input)
+    ? "top"
+    : /\b(bottom|neeche|niche)\b/i.test(input)
+    ? "bottom"
+    : "center";
+
+  const userFont = TEXT_FONTS.find((f) => new RegExp(`\\b${f.replace(/-Regular$/, "")}\\b`, "i").test(input));
+
+  return {
+    value: quotedValue,
+    position,
+    anim: anim || combo.anim,
+    style: style || combo.style,
+    hex: primaryColor || combo.hex,
+    hex2: combo.hex2,
+    font: userFont || getRandomAniFont(),
+  };
+}
 
 export function extractQuotedText(input: string): string {
   if (!input) return "";
@@ -432,6 +610,15 @@ export function keywordSpec(input: string): AnimSpec {
       break;
     }
   }
+  if (spec.particles.type === "none") {
+    const emojiMatch = text.match(/(\p{Extended_Pictographic})/u);
+    if (emojiMatch && isEmoji(emojiMatch[1])) {
+      spec.particles = {
+        type: emojiMatch[1], count: 10, behavior: "rise", hex: "#ffffff",
+        trail: fast, glow: /\b(glow|neon|shiny|bright)\b/i.test(text), front: false,
+      };
+    }
+  }
   if (spec.particles.type !== "none") {
     let behaviorHit = false;
     for (const [behavior, re] of BEHAVIOR_WORDS) {
@@ -450,18 +637,7 @@ export function keywordSpec(input: string): AnimSpec {
   // Text overlay
   const quoted = extractQuotedText(text);
   if (quoted) {
-    let anim: TextAnim = "static";
-    for (const [a, re] of TEXT_ANIM_WORDS) if (re.test(text)) { anim = a; break; }
-    const userFont = TEXT_FONTS.find((f) => new RegExp(`\\b${f.replace(/-Regular$/, "")}\\b`, "i").test(text));
-    spec.text = {
-      value: quoted,
-      position: /\b(top|upar|uper)\b/i.test(text) ? "top" : /\b(bottom|neeche|niche)\b/i.test(text) ? "bottom" : "center",
-      anim,
-      style: /\b(sticker|badge)\b/i.test(text) ? "sticker" : /\bneon\b/i.test(text) ? "neon" : /\b(gradient)\b/i.test(text) ? "gradient" : /\b(3d|shadow)\b/i.test(text) ? "shadow3d" : "sticker",
-      hex: "#ffffff",
-      hex2: "#ff9500",
-      font: userFont || getRandomAniFont(),
-    };
+    spec.text = parseTextSpec(text, quoted);
   }
 
   return validateSpec(spec);
@@ -494,11 +670,17 @@ Schema:
 }
 
 Rules:
-- Max 3 motion layers and max 3 effects. Stack them when the user describes several things.
-- If the request matches a "style", set it AND still fill the other fields to match that vibe.
+- FAITHFULNESS IS THE HIGHEST PRIORITY: Strictly follow what the user explicitly asks for. DO NOT add unrequested backgrounds, warp/deform, color filters, or overlay effects.
+- Clean sticker transparency: Keep "scene.background": "none" unless the user explicitly asked for a background (e.g., "with speedlines", "in space", "cyber grid").
+- No accidental warp: Keep "deform.type": "none" unless the user explicitly asked for deformation (e.g., "jelly", "melt", "wobble", "wave").
+- Keep original colors: Keep "color.type": "none" unless the user asked for a color effect (e.g., "rainbow", "neon", "glitch", "gold").
+- No unwanted effects: Keep "effects": [] unless the user asked for camera shake, scanlines, or blur.
+- Only add particles if user asks for them or uses an emoji / particle word (e.g., "with fire", "hearts", "sparkles").
+- Text overlay: If user includes quoted text or asks to write text (e.g. "txt", likho, caption, name), populate the "text" object.
+  Honor requested style (${TEXT_STYLE_NAMES.join("|")}), color ("hex"), and animation (${TEXT_ANIMS.join("|")}).
+  E.g. "slowly likha hua aaye" -> "anim": "slow_typewriter". "golden text" -> "style": "gold", "hex": "#ffd700". "red color text" -> "hex": "#ff2a2a". If unspecified, choose a vibrant style and animation.
 - "fast/tez" => speed 2-3. "slow/dheere" => speed 0.5-0.8.
-- Only set "text.value" if the user explicitly asked for words on the sticker (usually quoted).
-- Prefer a background + an effect for anything that should look dramatic — flat motion looks cheap.
+- Motion: ONLY the motion(s) requested (usually 1, max 2). If user says "spin", return ONLY 1 motion: spin.
 - The user may write Hinglish: ghumao=spin, hilao=shake, aag=fire, dil=heart, tez=fast,
   dheere=slow, ulta=reverse, upar=top, lachak=jelly, pighal=melt, dhamaka=burst,
   aaina/sheesha=mirror, poora ghumao=rotate360.
@@ -507,8 +689,9 @@ Rules:
 - Always set "note" to "".
 
 Examples:
-"spin fast with fire around it" -> {"duration":2,"fps":18,"loop":"loop","style":"","motion":[{"type":"spin","speed":3,"amount":1,"direction":"cw"}],"deform":{"type":"none","amount":0,"speed":1},"color":{"type":"fire","hex":"#ff6b00","hex2":"#000000","speed":2},"scene":{"background":"radialburst","hex":"#ff6b00","speed":2},"effects":[{"type":"screenshake","amount":0.4,"speed":3}],"particles":{"type":"fire","count":13,"behavior":"rise","hex":"#ff6b00","trail":true,"glow":true,"front":false},"text":null,"note":""}
-"jelly wobble slowly" -> {"duration":2.5,"fps":20,"loop":"loop","style":"jelly","motion":[{"type":"bounce","speed":1,"amount":0.6,"direction":"cw"}],"deform":{"type":"jelly","amount":0.8,"speed":1},"color":{"type":"none","hex":"#ffffff","hex2":"#000000","speed":1},"scene":{"background":"none","hex":"#ffffff","speed":1},"effects":[],"particles":{"type":"none","count":0,"behavior":"rise","hex":"#ffffff","trail":false,"glow":false,"front":false},"text":null,"note":""}
+"spin fast with fire around it" -> {"duration":2,"fps":18,"loop":"loop","style":"","motion":[{"type":"spin","speed":2.8,"amount":0.8,"direction":"cw"}],"deform":{"type":"none","amount":0,"speed":1},"color":{"type":"none","hex":"#ffffff","hex2":"#000000","speed":1},"scene":{"background":"none","hex":"#ffffff","speed":1},"effects":[],"particles":{"type":"fire","count":11,"behavior":"orbit","hex":"#ff6b00","trail":true,"glow":true,"front":false},"text":null,"note":""}
+"\"KING\" + red color text slowly likha hua aaye" -> {"duration":2.5,"fps":18,"loop":"loop","style":"","motion":[{"type":"bounce","speed":1,"amount":0.6,"direction":"cw"}],"deform":{"type":"none","amount":0,"speed":1},"color":{"type":"none","hex":"#ffffff","hex2":"#000000","speed":1},"scene":{"background":"none","hex":"#ffffff","speed":1},"effects":[],"particles":{"type":"none","count":0,"behavior":"rise","hex":"#ffffff","trail":false,"glow":false,"front":false},"text":{"value":"KING","position":"center","anim":"slow_typewriter","style":"neon","hex":"#ff2a2a","hex2":"#ff007f","font":"Anton"},"note":""}
+"jelly wobble slowly" -> {"duration":2.5,"fps":20,"loop":"loop","style":"jelly","motion":[{"type":"bounce","speed":0.8,"amount":0.5,"direction":"cw"}],"deform":{"type":"jelly","amount":0.8,"speed":0.8},"color":{"type":"none","hex":"#ffffff","hex2":"#000000","speed":1},"scene":{"background":"none","hex":"#ffffff","speed":1},"effects":[],"particles":{"type":"none","count":0,"behavior":"rise","hex":"#ffffff","trail":false,"glow":false,"front":false},"text":null,"note":""}
 "cat opens fridge and drinks milk" -> {"duration":2,"fps":16,"loop":"loop","style":"","motion":[{"type":"float","speed":1,"amount":0.6,"direction":"up"}],"deform":{"type":"none","amount":0,"speed":1},"color":{"type":"none","hex":"#ffffff","hex2":"#000000","speed":1},"scene":{"background":"none","hex":"#ffffff","speed":1},"effects":[],"particles":{"type":"none","count":0,"behavior":"rise","hex":"#ffffff","trail":false,"glow":false,"front":false},"text":null,"note":""}`;
 
 function extractJson(raw: string): any {
@@ -547,7 +730,7 @@ export async function buildAnimSpec(input: string): Promise<{ spec: AnimSpec; so
 
   try {
     const reply = await callAIRace(
-      [PROVIDERS.groq(), PROVIDERS.cerebras()],
+      [PROVIDERS.groq("openai/gpt-oss-120b"), PROVIDERS.groq("qwen/qwen3.8-27b"), PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast")],
       [
         { role: "system", content: SYSTEM_PROMPT },
         { role: "user", content: input.slice(0, 300) },

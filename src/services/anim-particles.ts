@@ -1,5 +1,6 @@
 import type { CanvasRenderingContext2D } from "canvas";
-import { ParticleSpec, ParticleType } from "./anim-ir.js";
+import { ParticleSpec, ParticleType, PARTICLE_TYPES } from "./anim-ir.js";
+import { getEmojiPng, isEmoji } from "./emoji-atlas.js";
 
 /**
  * Particle system v2 — 23 vector shapes, 7 behaviours, optional trails and
@@ -518,12 +519,66 @@ function stateFor(behavior: ParticleSpec["behavior"], i: number, t: number): Par
   }
 }
 
+// ═══════════════════════════════
+//  Emoji sprite drawing
+// ═══════════════════════════════
+
+/** Per-animation emoji PNG cache: emoji → node-canvas Image object */
+const EMOJI_IMG_CACHE = new Map<string, any>();
+
+async function getEmojiImage(_ctx?: CanvasRenderingContext2D | null, emoji?: string): Promise<any | null> {
+  const targetEmoji = emoji ?? (_ctx as any);
+  if (!targetEmoji || typeof targetEmoji !== "string") return null;
+  const cached = EMOJI_IMG_CACHE.get(targetEmoji);
+  if (cached) return cached;
+
+  const pngBuf = await getEmojiPng(targetEmoji, 64).catch(() => null);
+  if (!pngBuf) return null;
+
+  try {
+    const { createCanvas } = await import("canvas") as any;
+    const tempCanvas = createCanvas(64, 64);
+    const tempCtx = tempCanvas.getContext("2d");
+    const img = new (await import("canvas") as any).Image();
+    await new Promise<void>((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = pngBuf;
+    });
+    if (EMOJI_IMG_CACHE.size > 80) {
+      const first = EMOJI_IMG_CACHE.keys().next().value;
+      if (first) EMOJI_IMG_CACHE.delete(first);
+    }
+    EMOJI_IMG_CACHE.set(targetEmoji, img);
+    return img;
+  } catch {
+    return null;
+  }
+}
+
+/** Checks if the particle type is an emoji (not a named type) */
+export function isEmojiParticle(type: string): boolean {
+  return !PARTICLE_TYPES.includes(type as ParticleType) && isEmoji(type);
+}
+
+/** Pre-warms and loads an emoji image into memory so frame 0 renders immediately. */
+export async function ensureEmojiParticleLoaded(type: string): Promise<void> {
+  if (!isEmojiParticle(type)) return;
+  await getEmojiImage(null, type).catch(() => {});
+}
+
 /** Behaviours where a motion trail reads well. */
 const TRAIL_STEPS = 3;
 
 export function drawParticles(ctx: CanvasRenderingContext2D, spec: ParticleSpec, t: number, front: boolean): void {
   if (spec.type === "none" || spec.count <= 0) return;
   if (spec.front !== front) return;
+
+  // Emoji particles are drawn asynchronously — fire-and-forget
+  if (isEmojiParticle(spec.type)) {
+    drawEmojiParticles(ctx, spec, t);
+    return;
+  }
 
   if (spec.glow) ctx.globalCompositeOperation = "lighter";
 
@@ -532,7 +587,6 @@ export function drawParticles(ctx: CanvasRenderingContext2D, spec: ParticleSpec,
     const steps = spec.trail ? TRAIL_STEPS : 1;
 
     for (let s = steps - 1; s >= 0; s--) {
-      // trail samples slightly earlier positions, faded and shrunk
       const tt = ((t - s * 0.035) % 1 + 1) % 1;
       const st = stateFor(spec.behavior, i, tt);
       const fade = s === 0 ? 1 : 0.32 / s;
@@ -541,9 +595,41 @@ export function drawParticles(ctx: CanvasRenderingContext2D, spec: ParticleSpec,
       ctx.globalAlpha = Math.max(0, Math.min(1, st.alpha * fade));
       ctx.translate(st.x, st.y);
       ctx.rotate(st.rot);
-      shape(ctx, spec.type, baseR * st.scale * (s === 0 ? 1 : 0.78), spec.hex);
+      shape(ctx, spec.type as ParticleType, baseR * st.scale * (s === 0 ? 1 : 0.78), spec.hex);
       ctx.restore();
     }
+  }
+
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
+}
+
+/**
+ * Emoji particle draw — synchronous stub that draws from in-memory cached Images.
+ * The first call for a new emoji may be blank (cache miss); subsequent frames show it.
+ */
+function drawEmojiParticles(ctx: CanvasRenderingContext2D, spec: ParticleSpec, t: number): void {
+  const img = EMOJI_IMG_CACHE.get(spec.type);
+  // Trigger async load for next frame
+  getEmojiImage(ctx, spec.type).catch(() => {});
+
+  if (!img) return; // first frame, cache miss — skip (show next frame)
+
+  if (spec.glow) ctx.globalCompositeOperation = "lighter";
+
+  for (let i = 0; i < spec.count; i++) {
+    const baseR = 16 + pseudo(i, 2) * 18;
+    const st = stateFor(spec.behavior, i, t);
+    const size = baseR * 2 * st.scale;
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, st.alpha));
+    ctx.translate(st.x, st.y);
+    ctx.rotate(st.rot);
+    try {
+      ctx.drawImage(img, -size / 2, -size / 2, size, size);
+    } catch {}
+    ctx.restore();
   }
 
   ctx.globalCompositeOperation = "source-over";

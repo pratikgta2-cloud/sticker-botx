@@ -400,7 +400,7 @@ export async function shrinkPackHandler(ctx: Context) {
           `🎉 <b>Mini Sticker Pack Created!</b> (${percentNum}% Scale)\n\n` +
           `📦 <b>Pack Name:</b> ${escapeHtml(title)}\n` +
           `✨ <b>Stickers:</b> ${processedStickers.length}\n` +
-          `👑 <b>Created by:</b> @${botUsername} (by @cyraxzod)\n\n` +
+          `👑 <b>Created by:</b> @${botUsername} (by @Pratik6252)\n\n` +
           `📥 <a href="${packUrl}">Add Mini Pack to Telegram</a>`,
           {
             parse_mode: "HTML",

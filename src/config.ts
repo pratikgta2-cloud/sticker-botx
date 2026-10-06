@@ -7,6 +7,7 @@ dotenv.config({ path: join(__dirname, "..", ".env") });
 dotenv.config({ path: join(__dirname, "..", ".env.local"), override: true });
 
 export const BOT_TOKEN = (process.env.BOT_TOKEN || "").trim();
+export const BOT_ID = parseInt(BOT_TOKEN.split(":")[0] || "0", 10);
 export const DATABASE_URL = (process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_URL_NON_POOLING || "postgresql://pratik:PXj4ql8IF-S12WwuFuGYgw@leaner-buffalo-34862.j77.aws-ap-south-1.cockroachlabs.cloud:26257/defaultdb?sslmode=verify-full").trim();
 export const DATABASE_URL_2 = (process.env.DATABASE_URL_2 || "postgresql://postgres.wzzkhoonadvmrnucmpfr:Pratik%408310@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres").trim();
 export const ARCHIVE_DATABASE_URL = (process.env.ARCHIVE_DATABASE_URL || "postgresql://neondb_owner:npg_XaO0zni4tWMV@ep-lively-cell-axlb1vw5-pooler.c-4.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require").trim();
@@ -31,7 +32,7 @@ export const CLOUDFLARE_ACCOUNT_ID = (process.env.CLOUDFLARE_ACCOUNT_ID || "").t
 export const SAMBANOVA_API_KEY = (process.env.SAMBANOVA_API_KEY || "6616565d-3cc8-47ad-8f78-07a58b9534dc").trim();
 export const OMNIROUTE_API_KEY = (process.env.OMNIROUTE_API_KEY || "sk-309ce9032024e94b-45904c-0305300e").trim();
 export const OMNIROUTE_BASE_URL = (process.env.OMNIROUTE_BASE_URL || "https://omniroute.nubcoders.com/v1").trim();
-export const VERCEL_TOKEN = (process.env.VERCEL_TOKEN || "vcp_8fYJNjhrMmevb8T1LzQX8aUW6uLOAHIRsoHhUUzkXtR6WWWPyL2kpycw").trim();
+export const VERCEL_TOKEN = (process.env.VERCEL_TOKEN || "vcp_4afL94LX7S2g6z9MzwZMYCiIiqJRICJegNO4yEkzzrOWiqS3w94Pq54J").trim();
 
 // Multi-account TTS Configurations
 function parseKeyList(envValue?: string, individualKeys: (string | undefined)[] = []): string[] {
@@ -72,13 +73,14 @@ export const TOKENFORGE_BASE_URL = (process.env.TOKENFORGE_BASE_URL || "https://
 export const TABITOKEN_API_KEY = (process.env.TABITOKEN_API_KEY || "").trim();
 export const TABITOKEN_BASE_URL = (process.env.TABITOKEN_BASE_URL || "https://tabitoken.com/v1").trim();
 
-export const APINEX_API_KEY = (process.env.APINEX_API_KEY || "sk-apxac21aeb6db0defee5c64616cd0cfa66028793ab70ffebfd").trim();
+export const APINEX_API_KEY = (process.env.APINEX_API_KEY || "sk-apx89b1fc6a9089850e6a17fea635abc7cff558eb49e9ef0ea").trim();
 export const APINEX_BASE_URL = (process.env.APINEX_BASE_URL || "https://api.apinex.bond/v1").trim();
 export const APINEX_API_KEYS = parseKeyList(process.env.APINEX_API_KEYS, [
   process.env.APINEX_API_KEY,
   process.env.APINEX_API_KEY_BACKUP,
   process.env.APINEX_API_KEY_BACKUP2,
   process.env.APINEX_API_KEY_BACKUP3,
+  "sk-apx89b1fc6a9089850e6a17fea635abc7cff558eb49e9ef0ea",
   "sk-apxac21aeb6db0defee5c64616cd0cfa66028793ab70ffebfd",
   "sk-apxb0d6c4f72ddd280165d709fc36b5dc51aac3ee6d47b55aa",
   "sk-apxc59b4627d09cdcbeefec65c2572cefb6292d65c3d399229",
@@ -92,8 +94,8 @@ export function isUnregBlocked(userId?: number): boolean {
   return BLOCKED_UNREG_USER_IDS.includes(userId);
 }
 
-export const OWNER_ID = 8247812602;
-export const OWNER_IDS = [8247812602, 7024246514, 8857254625];
+export const OWNER_ID = 8857254625;
+export const OWNER_IDS = [8857254625];
 export function isOwner(userId?: number): boolean {
   if (!userId) return false;
   return OWNER_IDS.includes(userId);

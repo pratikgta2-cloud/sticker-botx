@@ -101,7 +101,7 @@ export async function generateAntiRepeatResponse(
   basePromptMessages: ChatMessage[],
   aiCallConfig: { temperature: number; maxTokens: number },
   aiProvidersList: any[],
-  options?: { prioritizeFirst?: boolean }
+  options?: { prioritizeFirst?: boolean; primaryTimeoutMs?: number; raceTimeoutMs?: number }
 ): Promise<string> {
   const maxRetries = 1;
   let currentRetry = 0;
@@ -144,7 +144,8 @@ export async function generateAntiRepeatResponse(
       try {
         console.log(`[Anti-Repeat] Trying prioritized primary provider ${aiProvidersList[0].name} (${aiProvidersList[0].model})...`);
         const ctrl = new AbortController();
-        const timeout = setTimeout(() => ctrl.abort(), 18000);
+        const primaryTimeout = options?.primaryTimeoutMs || 10000;
+        const timeout = setTimeout(() => ctrl.abort(), primaryTimeout);
         try {
           rawOutput = await callAI(
             aiProvidersList[0],
@@ -169,7 +170,8 @@ export async function generateAntiRepeatResponse(
           fallbackList,
           finalMessages,
           { temperature: currentTemperature, maxTokens: aiCallConfig.maxTokens },
-          agent
+          agent,
+          options?.raceTimeoutMs || 10000
         );
       } catch {
         rawOutput = await callAIWithFallback(

@@ -1,6 +1,6 @@
 import { Context, InputFile } from "grammy";
 import { upsertUser, setLastImage, setLastEnhancedPrompt, saveGeneration } from "../db/index.js";
-import { generateImage, downloadImage } from "../services/image-gen.js";
+import { generateImage, downloadImage, checkImageNSFW } from "../services/image-gen.js";
 import { enhancePrompt } from "../services/prompt-enhancer.js";
 import { setCachedImage } from "../services/image-cache.js";
 import { afterGenKeyboard } from "../utils/keyboard.js";
@@ -29,6 +29,17 @@ export async function genHandler(ctx: Context) {
     return;
   }
 
+  const NSFW_REGEX = /\b(porn|nude|naked|sex|boobs|tits|vagina|penis|dick|pussy|nsfw|gore|blowjob|fuck|hentai|slut|whore|nangi|gandi|randi|chut|lund|gaand|gand|chudai|chod|bhosd|madarchod|behenchod|sax|chuchi)\b/i;
+  if (NSFW_REGEX.test(prompt)) {
+    await ctx.reply(
+      lang === "en" 
+        ? "❌ NSFW or inappropriate prompts are not allowed." 
+        : "❌ NSFW ya inappropriate prompts allowed nahi hain.",
+      { reply_to_message_id: replyToId }
+    );
+    return;
+  }
+
   const dbUser = await upsertUser(user.id, user.username, user.first_name);
   if (dbUser.is_active === false) {
     await ctx.reply(
@@ -50,6 +61,20 @@ export async function genHandler(ctx: Context) {
 
     // Parallel multi-model image fetch (< 1s)
     const buffer = await downloadImage(imageUrl, enhancedPrompt, disablePollinationsEnhance);
+    
+    // Check if generated image is NSFW
+    const isNSFW = await checkImageNSFW(buffer);
+    if (isNSFW) {
+      await ctx.api.editMessageText(
+        ctx.chat!.id,
+        msg.message_id,
+        lang === "en" 
+          ? "⚠️ The generated image was flagged as inappropriate and has been blocked." 
+          : "⚠️ Generate hui image inappropriate thi isliye block kar di gayi hai."
+      );
+      return;
+    }
+
     setCachedImage(user.id, buffer);
 
     const modeLabel = mode === "preserve" ? "✍️ Preserved" : "🎨 Enhanced";

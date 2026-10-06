@@ -128,8 +128,8 @@ Rules for the description:
 
   try {
     const aiProviders = [
-      PROVIDERS.groq("qwen/qwen3.8-27b"),
-      PROVIDERS.groq("openai/gpt-oss-120b"),
+      PROVIDERS.groq("llama-3.3-70b-versatile"),
+      PROVIDERS.groq("llama3-8b-8192"),
       PROVIDERS.mistral("open-mistral-nemo"),
       PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
       PROVIDERS.openrouter("nvidia/nemotron-3-super-120b-a12b:free"),

@@ -64,16 +64,16 @@ export function generateSessionId(): string {
 const REASONER_MODELS: AIProvider[] = [
   PROVIDERS.apinex("free/deepseek-v4-pro-0813"),
   PROVIDERS.apinex("free/deepseek-v4.1-flash"),
-  PROVIDERS.groq("openai/gpt-oss-120b"),
-  PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.groq("llama3-8b-8192"),
+  PROVIDERS.groq("llama-3.3-70b-versatile"),
   PROVIDERS.openrouter("nvidia/nemotron-3-super-120b-a12b:free"),
   PROVIDERS.mistral("open-mistral-nemo"),
 ];
 
 const KNOWLEDGE_MODELS: AIProvider[] = [
   PROVIDERS.apinex("free/deepseek-v4-pro-0813"),
-  PROVIDERS.groq("openai/gpt-oss-120b"),
-  PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.groq("llama3-8b-8192"),
+  PROVIDERS.groq("llama-3.3-70b-versatile"),
   PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
   PROVIDERS.mistral("open-mistral-nemo"),
   PROVIDERS.openrouter("nvidia/nemotron-3-super-120b-a12b:free"),
@@ -82,8 +82,8 @@ const KNOWLEDGE_MODELS: AIProvider[] = [
 const SYNTHESIZER_MODELS: AIProvider[] = [
   PROVIDERS.apinex("free/deepseek-v4-pro-0813"),
   PROVIDERS.apinex("free/gpt-6-luna"),
-  PROVIDERS.groq("openai/gpt-oss-120b"),
-  PROVIDERS.groq("qwen/qwen3.8-27b"),
+  PROVIDERS.groq("llama3-8b-8192"),
+  PROVIDERS.groq("llama-3.3-70b-versatile"),
   PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
   PROVIDERS.mistral("open-mistral-nemo"),
 ];
@@ -137,7 +137,9 @@ async function callFastest(
     activeProviders.map(async (p) => {
       const text = await callModelWithTimeout(p, messages, options, timeoutMs);
       if (!text || text.trim().length === 0) throw new Error(`${p.name} empty response`);
-      return { text: text.trim(), modelName: `${p.name} ${p.model.split("/").pop()}` };
+      const modelPart = p.model.split("/").pop() || "";
+      const displayModel = p.name.toLowerCase() === "apinex" ? modelPart : `${p.name} ${modelPart}`;
+      return { text: text.trim(), modelName: displayModel };
     })
   );
 }

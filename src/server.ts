@@ -59,6 +59,13 @@ async function startServer() {
     console.error("⚠️ Database connection warning:", dbErr.message);
   }
 
+  try {
+    await bot.init();
+    console.log(`✅ Bot initialized: @${bot.botInfo?.username}`);
+  } catch (err) {
+    console.error("⚠️ Bot init warning:", err);
+  }
+
   // 2. HTTP Server for Website, Live Chat Feed, Web APIs & Health Checks
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
@@ -109,7 +116,7 @@ Personality:
 - Zero robotic pleasantries ("Sure!", "As an AI..."). Drop straight into the banter!`;
 
           const chatProviders = [
-            PROVIDERS.groq("qwen/qwen3.8-27b"),
+            PROVIDERS.groq("llama-3.3-70b-versatile"),
             PROVIDERS.groq("openai/gpt-oss-20b"),
             PROVIDERS.mistral("open-mistral-nemo"),
             PROVIDERS.gemini("gemini-2.5-flash"),

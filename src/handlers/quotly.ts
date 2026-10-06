@@ -37,9 +37,6 @@ export const COLOR_MAP: Record<string, string> = {
 
 const _QUOTE_ENDPOINTS = [
   { url: "https://quote.nubcoders.com/generate", base64Ok: true },
-  { url: "http://quote-api:3000/generate", base64Ok: true },
-  { url: "http://127.0.0.1:3000/generate", base64Ok: true },
-  { url: "https://bot.lyo.su/quote/generate", base64Ok: false },
   { url: "https://quotly.ninja/api/generate", base64Ok: true },
   { url: "https://quote.lyo.su/generate", base64Ok: false },
 ];
@@ -553,7 +550,7 @@ async function generateRemoteQuoteSticker(
           "User-Agent": "TelegramBot Quotly/2.0",
         },
         body: JSON.stringify(shapedBody),
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(4000),
       });
 
       if (res.ok) {

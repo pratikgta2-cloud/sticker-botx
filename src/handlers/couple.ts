@@ -1,4 +1,5 @@
 import { Context } from "grammy";
+import { BOT_ID } from "../config.js";
 import { getCurrentCouple, saveCouple, sql } from "../db/index.js";
 import { getLangForContext } from "../utils/i18n.js";
 
@@ -117,7 +118,7 @@ async function getActiveChatMembers(chatId: number, days: number = 7) {
     const memberMap = new Map<number, { userId: number; name: string; username?: string; msgCount: number }>();
     for (const r of rows) {
       const uid = Number(r.user_id);
-      if (!uid || uid <= 0 || uid === 777000 || uid === 1087968824 || uid === 8758582365) continue;
+      if (!uid || uid <= 0 || uid === 777000 || uid === 1087968824 || uid === BOT_ID) continue;
       if (!memberMap.has(uid)) {
         memberMap.set(uid, {
           userId: uid,
@@ -263,7 +264,7 @@ export async function coupleHandler(ctx: Context) {
 
   const senderId = ctx.from!.id;
   const senderName = ctx.from!.first_name || ctx.from!.username || "Member";
-  if (!members.some((m) => m.userId === senderId) && senderId !== 8758582365) {
+  if (!members.some((m) => m.userId === senderId) && senderId !== BOT_ID) {
     members.push({ userId: senderId, name: senderName, username: ctx.from?.username, msgCount: 1 });
   }
 
@@ -271,7 +272,7 @@ export async function coupleHandler(ctx: Context) {
     try {
       const admins = await ctx.api.getChatAdministrators(chatId);
       for (const a of admins) {
-        if (!a.user.is_bot && a.user.id !== 8758582365 && !members.some((m) => m.userId === a.user.id)) {
+        if (!a.user.is_bot && a.user.id !== BOT_ID && !members.some((m) => m.userId === a.user.id)) {
           members.push({
             userId: a.user.id,
             name: a.user.first_name || a.user.username || "Admin",

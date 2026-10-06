@@ -1,7 +1,7 @@
 import { Bot, InputFile, GrammyError, HttpError, InlineKeyboard, Context } from "grammy";
 import { AsyncLocalStorage } from "async_hooks";
 import sharp from "sharp";
-import { BOT_TOKEN, OWNER_ID, isOwner } from "./config.js";
+import { BOT_TOKEN, OWNER_ID, isOwner, BOT_ID } from "./config.js";
 
 // Global Sharp performance & memory optimizations for serverless
 sharp.cache(false);
@@ -96,6 +96,7 @@ import {
   clearRulesHandler,
 } from "./handlers/group-admin.js";
 import { modPanelHandler, modPanelCallbackHandler } from "./handlers/mod-panel.js";
+import { shieldMiddleware } from "./services/anti-nuke.js";
 import { handwritingHandler, writeRegenerate, writeNewInk } from "./handlers/write.js";
 import { shipHandler } from "./handlers/ship.js";
 import { crushHandler } from "./handlers/crush.js";
@@ -135,17 +136,17 @@ import { isGameMessage } from "./utils/game-filter.js";
 
 export const bot = new Bot(BOT_TOKEN, {
   botInfo: {
-    id: 8758582365,
+    id: BOT_ID || 8758582365,
     is_bot: true,
     first_name: "Paw Paw Bot 😺 🐾",
     username: "PawPawKitten_bot",
     can_join_groups: true,
     can_read_all_group_messages: true,
-    supports_inline_queries: true,
+    supports_inline_queries: false,
     supports_guest_queries: false,
     can_connect_to_business: false,
     has_main_web_app: false,
-    has_topics_enabled: true,
+    has_topics_enabled: false,
     allows_users_to_create_topics: false,
     can_manage_bots: false,
     supports_join_request_queries: false
@@ -191,8 +192,8 @@ bot.api.config.use((prev, method, payload, signal) => {
                 if (sentText) {
                   trackDbWrite(logChatMessage(
                     chatId,
-                    8758582365,
-                    "PawPawKitten_bot",
+                    BOT_ID,
+                    bot.botInfo?.username || "bot",
                     sentText,
                     null,
                     null,
@@ -585,26 +586,28 @@ export async function isBotAdminInGroup(ctx: Context): Promise<boolean> {
   const now = Date.now();
   if (groupBotAdminCache.size > 500) {
     for (const [cid, entry] of groupBotAdminCache.entries()) {
-      if (now - entry.cachedAt > 60_000) groupBotAdminCache.delete(cid);
+      if (now - entry.cachedAt > 300_000) groupBotAdminCache.delete(cid);
     }
   }
   const cached = groupBotAdminCache.get(chatId);
 
-  // If cached and valid (60s for true, 10s for false so promotion is quickly recognized)
-  const ttl = cached?.isAdmin ? 60_000 : 10_000;
+  // If cached and valid (5 min for true, 30s for false so promotion is quickly recognized)
+  const ttl = cached?.isAdmin ? 300_000 : 30_000;
   if (cached && now - cached.cachedAt < ttl) {
     return cached.isAdmin;
   }
 
   try {
-    const botId = ctx.me?.id || 8758582365;
+    const botId = ctx.me?.id || BOT_ID;
     const member = await ctx.api.getChatMember(chatId, botId);
     const isAdmin = member.status === "administrator" || member.status === "creator";
     groupBotAdminCache.set(chatId, { isAdmin, cachedAt: now });
     return isAdmin;
   } catch (err: any) {
     console.error(`[AdminCheck] Failed to check admin status in ${chatId}:`, err?.message);
-    return cached?.isAdmin ?? false;
+    // FAIL-OPEN: If Telegram API check fails (rate limit, chat not found, etc.),
+    // NEVER falsely claim the bot is not admin. Return true or cached status to avoid spamming the group!
+    return cached?.isAdmin ?? true;
   }
 }
 
@@ -615,12 +618,12 @@ async function sendMakeBotAdminAlert(ctx: Context) {
   const now = Date.now();
   if (lastAdminWarningTimestamp.size > 500) {
     for (const [cid, ts] of lastAdminWarningTimestamp.entries()) {
-      if (now - ts > 60_000) lastAdminWarningTimestamp.delete(cid);
+      if (now - ts > 300_000) lastAdminWarningTimestamp.delete(cid);
     }
   }
   const lastSent = lastAdminWarningTimestamp.get(chatId) || 0;
-  // Anti-spam warning cooldown: at most once every 6 seconds per group
-  if (now - lastSent < 6000) return;
+  // Anti-spam warning cooldown: at most once every 5 minutes per group
+  if (now - lastSent < 300_000) return;
   lastAdminWarningTimestamp.set(chatId, now);
 
   const botUsername = ctx.me?.username || "PawPawKitten_bot";
@@ -635,7 +638,7 @@ async function sendMakeBotAdminAlert(ctx: Context) {
 
   const kb = new InlineKeyboard()
     .url("➕ Make Bot Admin", promoteUrl)
-    .url("🆘 Live Support", "https://t.me/cyraxzod");
+    .url("🆘 Live Support", "https://t.me/Pratik6252");
 
   try {
     await ctx.reply(warningText, {
@@ -678,7 +681,7 @@ bot.on("my_chat_member", async (ctx) => {
 
         const kb = new InlineKeyboard()
           .text("❓ View Commands (/help)", "cat:settings")
-          .url("🆘 Support", "https://t.me/cyraxzod");
+          .url("🆘 Support", "https://t.me/Pratik6252");
 
         await ctx.reply(welcomeAdminMsg, {
           parse_mode: "HTML",
@@ -1061,14 +1064,14 @@ bot.use(async (ctx, next) => {
   }
 
   // Owner bypass for testing
-  if (ctx.from?.id === OWNER_ID) {
+  if (isOwner(ctx.from?.id)) {
     await next();
     return;
   }
 
   const text = ctx.message?.text || ctx.message?.caption || "";
   const botUsername = ctx.me?.username || "PawPawKitten_bot";
-  const botId = ctx.me?.id || 8758582365;
+  const botId = ctx.me?.id || BOT_ID;
 
   const isCommand = text.startsWith("/");
   const isMentioned = text.toLowerCase().includes(`@${botUsername.toLowerCase()}`);
@@ -1077,8 +1080,8 @@ bot.use(async (ctx, next) => {
   const isYoutube = Boolean(extractYoutubeUrl(text));
   const isNote = text.startsWith("#");
 
-  // If user invokes the bot in any way in a group
-  if (isCommand || isMentioned || isReplyToBot || isInsta || isYoutube || isNote) {
+  // If user invokes a bot command or tool in a group
+  if (isCommand || isInsta || isYoutube || isNote) {
     // Exempt /rem command from admin checks (bot can always delete its own messages)
     if (isCommand && text.toLowerCase().startsWith("/rem")) {
       await next();
@@ -1094,6 +1097,9 @@ bot.use(async (ctx, next) => {
 
   await next();
 });
+
+// Group Shield Security Engine (Anti-Flood, Link Scanner & Mass Invites)
+bot.use(shieldMiddleware);
 
 bot.command(["yt", "shorts", "ytdl", "ytshorts"], async (ctx) => {
   const match = ctx.match ? ctx.match.trim() : undefined;
@@ -1171,7 +1177,7 @@ bot.command("help", async (ctx) => {
     `  • <code>/mms &lt;text&gt;</code> — Bottom caption meme text on photo\n` +
     `  • <code>/meme</code> — AI generated meme punchlines from chat\n\n` +
     `🗣️ <b>AI CHAT & NEURAL BRAIN</b>\n` +
-    `  • <code>/gpt &lt;msg&gt;</code> — Multi-Model AI Council & Visualizer (Cerebras + Gemini + SambaNova + Flux)\n` +
+    `  • <code>/gpt &lt;msg&gt;</code> — Highly Capable Unrestricted AI Assistant (GPT-6 Luna)\n` +
     `  • <code>/solve [question]</code> — 🧩 Game & puzzle solver from photo or text\n` +
     `  • <code>/chatmode [mode]</code> — Switch among 21 AI personas\n` +
     `  • <code>/chatmode on|off</code> — Toggle automatic group reply (Admin)\n` +
@@ -1272,7 +1278,7 @@ bot.command("help", async (ctx) => {
   const inlineBrowseKb = new InlineKeyboard()
     .switchInlineCurrent("🔍 Search & Use Commands Inline", "")
     .row()
-    .url("🆘 Live Support", "https://t.me/cyraxzod");
+    .url("🆘 Live Support", "https://t.me/Pratik6252");
 
   await sendHelpMsg(helpPart1);
   await sendHelpMsg(helpPart2);
@@ -1320,7 +1326,7 @@ bot.command("stats", statsHandler);
 bot.command("support", supportTicketHandler);
 bot.command(["sg", "history", "namehistory", "names"], historyHandler);
 
-bot.command("mod", modPanelHandler);
+bot.command(["mod", "shield", "sheild", "moderation", "adminpanel", "modpanel"], modPanelHandler);
 
 // ═══════════════════════════════════════
 //  COMMANDS — Rose Bot Admin Suite

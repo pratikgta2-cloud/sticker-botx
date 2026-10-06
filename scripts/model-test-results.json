@@ -2,31 +2,31 @@
   {
     "model": "free/gpt-6-luna",
     "success": false,
-    "dur": 889,
+    "dur": 946,
     "error": "{\"error\":{\"message\":\"Daily check-in required to use free models. Please visit https://apinex.bond/airdrop?tab=quests to check in.\",\"type\":\"billing_error\",\"param\":null,\"code\":null}}"
   },
   {
     "model": "free/glm-5.3-flash",
     "success": false,
-    "dur": 829,
+    "dur": 842,
     "error": "{\"error\":{\"message\":\"Daily check-in required to use free models. Please visit https://apinex.bond/airdrop?tab=quests to check in.\",\"type\":\"billing_error\",\"param\":null,\"code\":null}}"
   },
   {
     "model": "free/deepseek-v4.1-flash",
     "success": false,
-    "dur": 853,
+    "dur": 699,
     "error": "{\"error\":{\"message\":\"Daily check-in required to use free models. Please visit https://apinex.bond/airdrop?tab=quests to check in.\",\"type\":\"billing_error\",\"param\":null,\"code\":null}}"
   },
   {
     "model": "free/deepseek-v4-pro-0813",
     "success": false,
-    "dur": 838,
+    "dur": 1030,
     "error": "{\"error\":{\"message\":\"Daily check-in required to use free models. Please visit https://apinex.bond/airdrop?tab=quests to check in.\",\"type\":\"billing_error\",\"param\":null,\"code\":null}}"
   },
   {
     "model": "free/mimo-v2.6-pro",
     "success": false,
-    "dur": 712,
+    "dur": 841,
     "error": "{\"error\":{\"message\":\"Daily check-in required to use free models. Please visit https://apinex.bond/airdrop?tab=quests to check in.\",\"type\":\"billing_error\",\"param\":null,\"code\":null}}"
   }
 ]

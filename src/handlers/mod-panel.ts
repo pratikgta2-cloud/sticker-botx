@@ -1,6 +1,7 @@
 import { Context, InlineKeyboard } from "grammy";
 import { isGroupAdmin } from "./group-admin.js";
 import { sql, logGroupEvent } from "../db/index.js";
+import { invalidateGroupSettingsCache } from "../services/anti-nuke.js";
 
 interface BasicGroupSettings {
   slowModeSeconds: number;
@@ -132,7 +133,26 @@ function getNotesKeyboard(targetUserId?: number, targetMsgId?: number): InlineKe
 export async function modPanelHandler(ctx: Context) {
   const replyToId = ctx.message?.reply_to_message?.message_id || ctx.message?.message_id;
   if (!ctx.chat || ctx.chat.type === "private") {
-    await ctx.reply("🛡️ `/mod` command sirf group chats mein use hota hai!", { reply_to_message_id: replyToId });
+    const botUsername = ctx.me?.username || "PawPawKitten_bot";
+    const addUrl = `https://t.me/${botUsername}?startgroup=true&admin=change_info+restrict_members+delete_messages+pin_messages`;
+    const kb = new InlineKeyboard()
+      .url("➕ Add Paw Paw to Group as Admin", addUrl)
+      .row()
+      .text("⬅️ Main Menu", "menu:back");
+
+    await ctx.reply(
+      `🛡️ *GROUP SHIELD & MODERATION SUITE*\n` +
+      `━━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `Paw Paw Bot features an enterprise-grade automated Shield and Admin Toolkit for Telegram groups:\n\n` +
+      `🌊 *Anti-Flood:* Auto-restricts spammers (>5 msgs in 10s)\n` +
+      `🔗 *Link Scanner:* Auto-deletes scam, phishing & crypto links\n` +
+      `📨 *Anti-Invite:* Blocks mass Telegram joinchat/invite links\n` +
+      `🐌 *Slow Mode:* Native customizable slow mode delay\n` +
+      `🔨 *Admin Toolkit:* /ban, /mute, /kick, /warn, /pin, /purge, /del\n` +
+      `📝 *Notes & Rules:* /save, /notes, /rules, /setrules\n\n` +
+      `👉 *How to use:* Add Paw Paw Bot to your group as an administrator and send \`/mod\` or \`/shield\`!`,
+      { parse_mode: "Markdown", reply_markup: kb, reply_to_message_id: replyToId }
+    );
     return;
   }
 
@@ -165,10 +185,27 @@ export async function modPanelCallbackHandler(ctx: Context) {
   if (!data || !data.startsWith("mod")) return;
 
   if (!ctx.chat || ctx.chat.type === "private") {
-    await ctx.answerCallbackQuery({
-      text: "🛡️ Mod Panel sirf group chats mein use hota hai!",
-      show_alert: true,
-    }).catch(() => {});
+    const botUsername = ctx.me?.username || "PawPawKitten_bot";
+    const addUrl = `https://t.me/${botUsername}?startgroup=true&admin=change_info+restrict_members+delete_messages+pin_messages`;
+    const kb = new InlineKeyboard()
+      .url("➕ Add Paw Paw to Group as Admin", addUrl)
+      .row()
+      .text("⬅️ Main Menu", "menu:back");
+
+    await ctx.editMessageText(
+      `🛡️ *GROUP SHIELD & MODERATION SUITE*\n` +
+      `━━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `Paw Paw Bot features an enterprise-grade automated Shield and Admin Toolkit for Telegram groups:\n\n` +
+      `🌊 *Anti-Flood:* Auto-restricts spammers (>5 msgs in 10s)\n` +
+      `🔗 *Link Scanner:* Auto-deletes scam, phishing & crypto links\n` +
+      `📨 *Anti-Invite:* Blocks mass Telegram joinchat/invite links\n` +
+      `🐌 *Slow Mode:* Native customizable slow mode delay\n` +
+      `🔨 *Admin Toolkit:* /ban, /mute, /kick, /warn, /pin, /purge, /del\n` +
+      `📝 *Notes & Rules:* /save, /notes, /rules, /setrules\n\n` +
+      `👉 *How to use:* Add Paw Paw to your group as an administrator and send \`/mod\` or \`/shield\`!`,
+      { parse_mode: "Markdown", reply_markup: kb }
+    ).catch(() => {});
+    await ctx.answerCallbackQuery().catch(() => {});
     return;
   }
 
@@ -428,6 +465,7 @@ export async function modPanelCallbackHandler(ctx: Context) {
             VALUES (${chatId}, ${newVal})
             ON CONFLICT (chat_id) DO UPDATE SET flood_protection_enabled = ${newVal}, updated_at = now()
           `;
+          invalidateGroupSettingsCache(chatId);
           await ctx.answerCallbackQuery({ text: `🌊 Anti-Flood set to ${newVal ? "ON 🟢" : "OFF 🔴"}` });
         } else if (feature === "massdelete") {
           const newVal = !current.massDeleteProtection;
@@ -436,6 +474,7 @@ export async function modPanelCallbackHandler(ctx: Context) {
             VALUES (${chatId}, ${newVal})
             ON CONFLICT (chat_id) DO UPDATE SET mass_delete_protection = ${newVal}, updated_at = now()
           `;
+          invalidateGroupSettingsCache(chatId);
           await ctx.answerCallbackQuery({ text: `🗑️ Anti-Delete set to ${newVal ? "ON 🟢" : "OFF 🔴"}` });
         } else if (feature === "massinvite") {
           const newVal = !current.massInviteProtection;
@@ -444,6 +483,7 @@ export async function modPanelCallbackHandler(ctx: Context) {
             VALUES (${chatId}, ${newVal})
             ON CONFLICT (chat_id) DO UPDATE SET mass_invite_protection = ${newVal}, updated_at = now()
           `;
+          invalidateGroupSettingsCache(chatId);
           await ctx.answerCallbackQuery({ text: `📨 Anti-Invite set to ${newVal ? "ON 🟢" : "OFF 🔴"}` });
         } else if (feature === "linkscan") {
           const newVal = !current.linkScannerEnabled;
@@ -452,6 +492,7 @@ export async function modPanelCallbackHandler(ctx: Context) {
             VALUES (${chatId}, ${newVal})
             ON CONFLICT (chat_id) DO UPDATE SET link_scanner_enabled = ${newVal}, updated_at = now()
           `;
+          invalidateGroupSettingsCache(chatId);
           await ctx.answerCallbackQuery({ text: `🔗 Link Scanner set to ${newVal ? "ON 🟢" : "OFF 🔴"}` });
         }
 
@@ -486,6 +527,13 @@ export async function modPanelCallbackHandler(ctx: Context) {
         VALUES (${chatId}, ${seconds})
         ON CONFLICT (chat_id) DO UPDATE SET slow_mode_seconds = ${seconds}, updated_at = now()
       `;
+      invalidateGroupSettingsCache(chatId);
+
+      // Enforce natively in Telegram supergroup
+      await (ctx.api.raw as any).setChatSlowModeDelay({ chat_id: chatId, slow_mode_delay: seconds }).catch((err: any) => {
+        console.warn("[setChatSlowModeDelay error]:", err?.message || err);
+      });
+
       const kb = await getSettingsKeyboard(chatId, targetUserId, targetMsgId)();
       const s = await getGroupModSettings(chatId);
       const slowLabel = s.slowModeSeconds === 0 ? "OFF" : `${s.slowModeSeconds}s`;

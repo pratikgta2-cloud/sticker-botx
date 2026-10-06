@@ -39,25 +39,10 @@ export async function rmbgHandler(ctx: Context) {
 
   const startTime = Date.now();
 
-  // Live timer status message: 1s, 2s, 3s...
-  const statusMsg = await ctx.reply(`✂️ *Removing background...* \`0s\``, {
+  const statusMsg = await ctx.reply(`✂️ *Removing background... Please wait...*`, {
     parse_mode: "Markdown",
     reply_to_message_id: replyToId,
   });
-
-  const timer = setInterval(() => {
-    const sec = Math.floor((Date.now() - startTime) / 1000);
-    ctx.api
-      .editMessageText(
-        ctx.chat!.id,
-        statusMsg.message_id,
-        `✂️ *Removing background...* \`${sec}s\``,
-        { parse_mode: "Markdown" }
-      )
-      .catch(() => {});
-  }, 1000);
-
-  const stopTimer = () => clearInterval(timer);
 
   try {
     const result = await removeBackground(mediaBuffer, model);
@@ -74,13 +59,11 @@ export async function rmbgHandler(ctx: Context) {
       });
     }
 
-    stopTimer();
     try {
       await ctx.api.deleteMessage(ctx.chat!.id, statusMsg.message_id);
     } catch {}
   } catch (err: any) {
     console.error("[RMBG] Background removal error:", err);
-    stopTimer();
     try {
       await ctx.api.editMessageText(
         ctx.chat!.id,

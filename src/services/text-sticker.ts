@@ -576,7 +576,7 @@ function drawDecorations(ctx: any, size: number, color: string, specific?: strin
 // 75+ STYLE TYPES — ALL TRANSPARENT BACKGROUND
 // ═══════════════════════════════════════════════════════════════
 
-type StyleType =
+export type StyleType =
   | "classic" | "extrude3d" | "extrude3d_v2" | "rainbow" | "neon_glow" | "chrome"
   | "liquid_gold" | "shadow3d" | "diecut" | "diecut_badge" | "retro_shadow" | "fire" | "fire_inferno_v2" | "ice"
   | "gold_foil" | "double_outline" | "comic_pop" | "gradient_stroke"
@@ -593,9 +593,16 @@ type StyleType =
   | "fireworks_spark" | "retro_synthwave" | "lava_lamp" | "metallic_silver"
   | "kawaii_pastel" | "cosmic_nebula" | "graffiti_tag" | "pop_art_dots"
   | "golden_glow" | "frozen_frost" | "midnight_cyber" | "cutout_newspaper"
-  | "origami_folded" | "chunky_3d" | "soft_cloud" | "retro_tv" | "candy_cane";
+  | "origami_folded" | "chunky_3d" | "soft_cloud" | "retro_tv" | "candy_cane"
+  // ─── NEW TXT 2.0 STYLES ───
+  | "hologram" | "liquid_chrome_v2" | "embroidery" | "graffiti_spray" | "newspaper_clip"
+  | "typewriter" | "stamp" | "ransom_note" | "chalk_board" | "woodburn"
+  | "neon_sign_v2" | "terminal" | "blueprint" | "manga_scream" | "bollywood_poster"
+  | "desi_truck" | "mosaic" | "smoke_text" | "diamond_plate" | "stained_glass"
+  | "aurora" | "sand_writing" | "ice_cream_drip" | "pixel_retro" | "circuit_board"
+  | "vaporwave_v2" | "gold_foil_v2" | "neon_3d" | "sakura_text" | "lava_glow";
 
-const STYLE_LABELS: StyleType[] = [
+export const STYLE_LABELS: StyleType[] = [
   "classic", "extrude3d", "extrude3d_v2", "rainbow", "neon_glow", "chrome",
   "liquid_gold", "shadow3d", "diecut", "diecut_badge", "retro_shadow", "fire", "fire_inferno_v2", "ice",
   "gold_foil", "double_outline", "comic_pop", "gradient_stroke",
@@ -613,9 +620,16 @@ const STYLE_LABELS: StyleType[] = [
   "kawaii_pastel", "cosmic_nebula", "graffiti_tag", "pop_art_dots",
   "golden_glow", "frozen_frost", "midnight_cyber", "cutout_newspaper",
   "origami_folded", "chunky_3d", "soft_cloud", "retro_tv", "candy_cane",
+  // ─── NEW TXT 2.0 STYLES ───
+  "hologram", "liquid_chrome_v2", "embroidery", "graffiti_spray", "newspaper_clip",
+  "typewriter", "stamp", "ransom_note", "chalk_board", "woodburn",
+  "neon_sign_v2", "terminal", "blueprint", "manga_scream", "bollywood_poster",
+  "desi_truck", "mosaic", "smoke_text", "diamond_plate", "stained_glass",
+  "aurora", "sand_writing", "ice_cream_drip", "pixel_retro", "circuit_board",
+  "vaporwave_v2", "gold_foil_v2", "neon_3d", "sakura_text", "lava_glow",
 ];
 
-function pickStyle(): StyleType {
+export function pickStyle(): StyleType {
   return random(STYLE_LABELS);
 }
 
@@ -1409,6 +1423,345 @@ function renderLine(
       ctx.fillText(line, 0, y);
       break;
     }
+    // ─── NEW TXT 2.0 STYLES ───────────────────────────────────────────────
+
+    case "hologram": {
+      // Blue-cyan scanline hologram with RGB shift
+      const hg = ctx.createLinearGradient(0, y - fontSize * 0.6, 0, y + fontSize * 0.6);
+      hg.addColorStop(0, "#00ffe0"); hg.addColorStop(0.4, "#0088ff"); hg.addColorStop(1, "#cc00ff");
+      ctx.strokeStyle = "rgba(0,200,255,0.5)"; ctx.lineWidth = lwThick; ctx.lineJoin = "round"; ctx.strokeText(line, 0, y);
+      ctx.fillStyle = hg; ctx.fillText(line, 0, y);
+      // Scanline overlay
+      ctx.fillStyle = "rgba(0,255,200,0.12)";
+      for (let sl = Math.floor(y - fontSize * 0.6); sl < y + fontSize * 0.6; sl += 4) {
+        ctx.fillRect(-maxTextWidth / 2, sl, maxTextWidth, 2);
+      }
+      ctx.shadowColor = "#00ffe0"; ctx.shadowBlur = 20; ctx.fillStyle = hg; ctx.fillText(line, 0, y);
+      ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+      break;
+    }
+    case "liquid_chrome_v2": {
+      // Mercury-like flowing chrome with full-spectrum rainbow reflection
+      const cg = ctx.createLinearGradient(0, y - fontSize * 0.7, 0, y + fontSize * 0.7);
+      cg.addColorStop(0, "#1a1a1a"); cg.addColorStop(0.12, "#888");
+      cg.addColorStop(0.22, "#eee"); cg.addColorStop(0.3, "#fff");
+      cg.addColorStop(0.35, "rgba(255,100,100,0.8)"); cg.addColorStop(0.45, "rgba(255,255,0,0.8)");
+      cg.addColorStop(0.55, "rgba(0,255,180,0.8)"); cg.addColorStop(0.65, "rgba(0,100,255,0.8)");
+      cg.addColorStop(0.75, "#ddd"); cg.addColorStop(0.88, "#999"); cg.addColorStop(1, "#333");
+      ctx.strokeStyle = "#222"; ctx.lineWidth = lwThick; ctx.lineJoin = "round"; ctx.strokeText(line, 0, y);
+      ctx.fillStyle = cg; ctx.fillText(line, 0, y);
+      break;
+    }
+    case "embroidery": {
+      // Stitched look: thick multi-pass strokes in alternating colors
+      const eColors = [fillColor, darkenColor(fillColor, 0.3), lightenColor(fillColor, 0.4)];
+      for (let ep = 0; ep < 3; ep++) {
+        ctx.strokeStyle = eColors[ep % eColors.length];
+        ctx.lineWidth = Math.max(3, fontSize / 18) * (3 - ep) * 0.7;
+        ctx.lineJoin = "round"; ctx.lineCap = "round";
+        ctx.setLineDash([fontSize * 0.1, fontSize * 0.04]);
+        ctx.strokeText(line, ep * 0.8, y + ep * 0.6);
+      }
+      ctx.setLineDash([]);
+      ctx.fillStyle = fillColor; ctx.fillText(line, 0, y);
+      break;
+    }
+    case "graffiti_spray": {
+      // Street art spray paint: fuzzy edges + colour bleed
+      const gc = gradientPair ? gradientPair[0] : fillColor;
+      for (let gs = 0; gs < 6; gs++) {
+        const ox = (Math.random() - 0.5) * fontSize * 0.12;
+        const oy = (Math.random() - 0.5) * fontSize * 0.12;
+        ctx.globalAlpha = 0.12;
+        ctx.fillStyle = darkenColor(gc, 0.5); ctx.fillText(line, ox, y + oy);
+      }
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = "#000"; ctx.lineWidth = lw; ctx.lineJoin = "round"; ctx.strokeText(line, 0, y);
+      if (gradientPair) {
+        const g = ctx.createLinearGradient(-maxTextWidth / 2, y - fontSize, maxTextWidth / 2, y + fontSize);
+        g.addColorStop(0, gradientPair[0]); g.addColorStop(1, gradientPair[1]);
+        ctx.fillStyle = g;
+      } else { ctx.fillStyle = gc; }
+      ctx.fillText(line, 0, y);
+      break;
+    }
+    case "newspaper_clip": {
+      // Old newspaper clipping: black, thin, serif feel
+      ctx.shadowColor = "rgba(0,0,0,0.5)"; ctx.shadowBlur = 4; ctx.shadowOffsetX = 1; ctx.shadowOffsetY = 1;
+      ctx.strokeStyle = "#1a1a1a"; ctx.lineWidth = Math.max(1.5, fontSize / 40); ctx.lineJoin = "round"; ctx.strokeText(line, 0, y);
+      ctx.fillStyle = "#0d0d0d"; ctx.fillText(line, 0, y);
+      ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+      break;
+    }
+    case "typewriter": {
+      // Monospace inked typewriter
+      const tRgb = hexToRgb("#1a0a00");
+      ctx.strokeStyle = `rgba(${tRgb.r},${tRgb.g},${tRgb.b},0.4)`; ctx.lineWidth = Math.max(2, fontSize / 22); ctx.strokeText(line, 0, y);
+      ctx.fillStyle = "#1a0a00"; ctx.fillText(line, 0, y);
+      // Inky smudge on a few chars
+      ctx.fillStyle = "rgba(10,0,0,0.08)"; ctx.fillText(line, 1, y + 1);
+      break;
+    }
+    case "stamp": {
+      // Bold ink stamp: slightly rotated, double outline
+      ctx.strokeStyle = "#CC0000"; ctx.lineWidth = Math.max(6, fontSize / 8); ctx.lineJoin = "round"; ctx.strokeText(line, 0, y);
+      ctx.strokeStyle = "#FF3333"; ctx.lineWidth = Math.max(3, fontSize / 16); ctx.strokeText(line, 0, y);
+      const stRgb = hexToRgb("#CC0000");
+      ctx.fillStyle = `rgba(${stRgb.r},${stRgb.g},${stRgb.b},0.9)`; ctx.fillText(line, 0, y);
+      break;
+    }
+    case "ransom_note": {
+      // Cut-from-magazine look: each char could be different but we approximate
+      ctx.strokeStyle = "#000"; ctx.lineWidth = Math.max(5, fontSize / 10); ctx.lineJoin = "round"; ctx.strokeText(line, 0, y);
+      const rnColors = ["#ff2020","#0080ff","#00cc44","#ffcc00","#ff6600","#ff00ff"];
+      const rnG = ctx.createLinearGradient(-maxTextWidth / 2, y, maxTextWidth / 2, y);
+      rnG.addColorStop(0, rnColors[0]); rnG.addColorStop(0.33, rnColors[2]);
+      rnG.addColorStop(0.66, rnColors[3]); rnG.addColorStop(1, rnColors[1]);
+      ctx.fillStyle = rnG; ctx.fillText(line, 0, y);
+      break;
+    }
+    case "chalk_board": {
+      // Chalk on slate: rough white strokes
+      ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = lwThick * 1.5; ctx.lineJoin = "round"; ctx.strokeText(line, 0, y);
+      ctx.strokeStyle = "rgba(255,255,255,0.6)"; ctx.lineWidth = lw; ctx.strokeText(line, 0, y);
+      ctx.fillStyle = "rgba(255,255,255,0.92)"; ctx.fillText(line, 0, y);
+      break;
+    }
+    case "woodburn": {
+      // Pyrography / wood carving: dark brown multi-depth
+      const depth = Math.max(6, fontSize / 14);
+      for (let d = depth; d >= 1; d--) {
+        const t = d / depth;
+        ctx.fillStyle = `rgba(${Math.round(60 + 40 * t)},${Math.round(25 + 15 * t)},5,${0.8 - t * 0.3})`;
+        ctx.fillText(line, d * 0.7, y + d * 0.7);
+      }
+      ctx.fillStyle = "#3e1a00"; ctx.fillText(line, 0, y);
+      break;
+    }
+    case "neon_sign_v2": {
+      // Tube neon with flicker & warm glow halo
+      const nc = gradientPair ? gradientPair[0] : "#ff3aff";
+      const nRgb = hexToRgb(nc);
+      ctx.shadowColor = nc; ctx.shadowBlur = 60; ctx.globalAlpha = 0.7;
+      ctx.fillStyle = `rgba(${nRgb.r},${nRgb.g},${nRgb.b},0.3)`; ctx.fillText(line, 0, y);
+      ctx.shadowBlur = 30; ctx.globalAlpha = 0.9; ctx.fillText(line, 0, y);
+      ctx.shadowBlur = 12; ctx.globalAlpha = 1;
+      ctx.strokeStyle = darkenColor(nc, 0.2); ctx.lineWidth = Math.max(2, fontSize / 30); ctx.strokeText(line, 0, y);
+      ctx.fillStyle = "#fff"; ctx.fillText(line, 0, y);
+      ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+      break;
+    }
+    case "terminal": {
+      // Green-on-black terminal / console text
+      ctx.fillStyle = "rgba(0,255,80,0.12)"; ctx.fillText(line, 2, y + 2);
+      ctx.strokeStyle = "#003300"; ctx.lineWidth = lw; ctx.strokeText(line, 0, y);
+      ctx.shadowColor = "#00ff50"; ctx.shadowBlur = 10;
+      ctx.fillStyle = "#00ff50"; ctx.fillText(line, 0, y);
+      ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+      break;
+    }
+    case "blueprint": {
+      // Technical drawing on blueprint: white on blue
+      ctx.strokeStyle = "#1a3a7a"; ctx.lineWidth = lwThick; ctx.strokeText(line, 0, y);
+      ctx.strokeStyle = "rgba(255,255,255,0.6)"; ctx.lineWidth = Math.max(1, fontSize / 40);
+      ctx.setLineDash([fontSize * 0.08, fontSize * 0.04]);
+      ctx.strokeText(line, 0, y); ctx.setLineDash([]);
+      ctx.fillStyle = "#ffffff"; ctx.fillText(line, 0, y);
+      break;
+    }
+    case "manga_scream": {
+      // Manga bold impact with dramatic thickness
+      for (let ms = 5; ms >= 1; ms--) {
+        ctx.strokeStyle = ms > 3 ? "#000" : "#fff";
+        ctx.lineWidth = Math.max(ms * 4, fontSize / 6 * ms);
+        ctx.lineJoin = "round"; ctx.strokeText(line, 0, y);
+      }
+      ctx.fillStyle = fillColor || "#ff2020"; ctx.fillText(line, 0, y);
+      break;
+    }
+    case "bollywood_poster": {
+      // Film poster: gold + deep red with bold depth
+      const bDepth = Math.max(8, fontSize / 10);
+      for (let d = bDepth; d >= 1; d--) {
+        ctx.fillStyle = lerpColor("#cc0000", "#7a0000", d / bDepth);
+        ctx.fillText(line, d, y + d);
+      }
+      const bg = ctx.createLinearGradient(0, y - fontSize * 0.6, 0, y + fontSize * 0.6);
+      bg.addColorStop(0, "#ffd700"); bg.addColorStop(0.4, "#fff176"); bg.addColorStop(1, "#ff8f00");
+      ctx.strokeStyle = "#7a0000"; ctx.lineWidth = lw; ctx.strokeText(line, 0, y);
+      ctx.fillStyle = bg; ctx.fillText(line, 0, y);
+      break;
+    }
+    case "desi_truck": {
+      // Pakistani truck art: multi-colour border + vivid fill
+      const tcols = ["#ff0000","#00cc00","#0000ff","#ff9900","#ff00ff"];
+      for (let ti = 4; ti >= 0; ti--) {
+        ctx.strokeStyle = tcols[ti % tcols.length];
+        ctx.lineWidth = Math.max(2, (5 - ti) * fontSize / 30);
+        ctx.lineJoin = "round"; ctx.strokeText(line, 0, y);
+      }
+      ctx.fillStyle = "#ffffff"; ctx.fillText(line, 0, y);
+      break;
+    }
+    case "mosaic": {
+      // Tiled mosaic: hard-edge gradient fill
+      const mg = ctx.createLinearGradient(-maxTextWidth / 2, y - fontSize * 0.6, maxTextWidth / 2, y + fontSize * 0.6);
+      mg.addColorStop(0, "#e040fb"); mg.addColorStop(0.25, "#2979ff"); mg.addColorStop(0.5, "#00e676");
+      mg.addColorStop(0.75, "#ffea00"); mg.addColorStop(1, "#ff3d00");
+      ctx.strokeStyle = "#111"; ctx.lineWidth = Math.max(3, fontSize / 20); ctx.lineJoin = "round"; ctx.strokeText(line, 0, y);
+      ctx.fillStyle = mg; ctx.fillText(line, 0, y);
+      break;
+    }
+    case "smoke_text": {
+      // Soft dissolving smoke
+      for (let sm = 5; sm >= 1; sm--) {
+        ctx.globalAlpha = 0.08 * sm;
+        ctx.fillStyle = "#aaaaaa";
+        ctx.fillText(line, (Math.random() - 0.5) * sm * 4, y - sm * 3);
+      }
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = "rgba(180,180,180,0.4)"; ctx.lineWidth = lw; ctx.strokeText(line, 0, y);
+      ctx.fillStyle = "rgba(220,220,220,0.9)"; ctx.fillText(line, 0, y);
+      break;
+    }
+    case "diamond_plate": {
+      // Industrial silver embossed look
+      const dpG = ctx.createLinearGradient(0, y - fontSize * 0.6, 0, y + fontSize * 0.6);
+      dpG.addColorStop(0, "#aaa"); dpG.addColorStop(0.15, "#fff");
+      dpG.addColorStop(0.35, "#ccc"); dpG.addColorStop(0.55, "#888");
+      dpG.addColorStop(0.75, "#bbb"); dpG.addColorStop(1, "#555");
+      ctx.strokeStyle = "#222"; ctx.lineWidth = lwThick; ctx.strokeText(line, 0, y);
+      ctx.fillStyle = dpG; ctx.fillText(line, 0, y);
+      ctx.strokeStyle = "rgba(255,255,255,0.3)"; ctx.lineWidth = 1.5; ctx.strokeText(line, -1, y - 1);
+      break;
+    }
+    case "stained_glass": {
+      // Stained glass: segmented rainbow, dark outline
+      const sgStops = ["#ff0000","#ff8800","#ffff00","#00cc00","#0066ff","#8800ff"];
+      const sgG = ctx.createLinearGradient(-maxTextWidth / 2, y, maxTextWidth / 2, y);
+      sgStops.forEach((c, i) => sgG.addColorStop(i / (sgStops.length - 1), c));
+      ctx.strokeStyle = "#000"; ctx.lineWidth = Math.max(4, fontSize / 14); ctx.lineJoin = "round"; ctx.strokeText(line, 0, y);
+      ctx.fillStyle = sgG; ctx.fillText(line, 0, y);
+      ctx.strokeStyle = "rgba(255,255,255,0.25)"; ctx.lineWidth = 1; ctx.strokeText(line, 0, y);
+      break;
+    }
+    case "aurora": {
+      // Northern lights flowing gradient
+      const aG = ctx.createLinearGradient(-maxTextWidth / 2, y - fontSize, maxTextWidth / 2, y + fontSize);
+      aG.addColorStop(0, "#00ff87"); aG.addColorStop(0.3, "#60efff");
+      aG.addColorStop(0.6, "#9b59ff"); aG.addColorStop(1, "#00ff87");
+      ctx.shadowColor = "#00ff87"; ctx.shadowBlur = 30;
+      ctx.strokeStyle = "rgba(0,80,60,0.5)"; ctx.lineWidth = lw; ctx.strokeText(line, 0, y);
+      ctx.fillStyle = aG; ctx.fillText(line, 0, y);
+      ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+      break;
+    }
+    case "sand_writing": {
+      // Beach sand warm texture
+      const swG = ctx.createLinearGradient(0, y - fontSize * 0.5, 0, y + fontSize * 0.5);
+      swG.addColorStop(0, "#e8d5a3"); swG.addColorStop(0.5, "#c8a870"); swG.addColorStop(1, "#a07840");
+      ctx.strokeStyle = "#6b4c1e"; ctx.lineWidth = lwThick; ctx.lineJoin = "round"; ctx.strokeText(line, 0, y);
+      ctx.fillStyle = swG; ctx.fillText(line, 0, y);
+      // Sandy noise dots
+      ctx.fillStyle = "rgba(100,70,20,0.12)";
+      for (let sd = 0; sd < 8; sd++) {
+        ctx.beginPath();
+        ctx.arc(Math.random() * maxTextWidth - maxTextWidth / 2, y + (Math.random() - 0.5) * fontSize * 0.8, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+    case "ice_cream_drip": {
+      // Pastel dripping ice cream
+      const icColors: [string, string][] = [["#ff9de2","#b3e8ff"],["#ffe0b2","#fff9c4"],["#c8e6c9","#e1bee7"]];
+      const [icC1, icC2] = icColors[Math.floor(Math.random() * icColors.length)];
+      const icG = ctx.createLinearGradient(0, y - fontSize * 0.6, 0, y + fontSize * 0.6);
+      icG.addColorStop(0, icC1); icG.addColorStop(1, icC2);
+      ctx.strokeStyle = darkenColor(icC1, 0.3); ctx.lineWidth = lwThick; ctx.lineJoin = "round"; ctx.strokeText(line, 0, y);
+      ctx.fillStyle = icG; ctx.fillText(line, 0, y);
+      ctx.shadowColor = icC1; ctx.shadowBlur = 15; ctx.fillText(line, 0, y);
+      ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+      break;
+    }
+    case "pixel_retro": {
+      // 8-bit pixel: hard edges, high contrast
+      ctx.imageSmoothingEnabled = false;
+      ctx.strokeStyle = "#000"; ctx.lineWidth = Math.max(5, fontSize / 12); ctx.lineJoin = "miter"; ctx.strokeText(line, 0, y);
+      const prG = ctx.createLinearGradient(0, y - fontSize * 0.6, 0, y + fontSize * 0.4);
+      prG.addColorStop(0, "#00ff00"); prG.addColorStop(1, "#006600");
+      ctx.fillStyle = prG; ctx.fillText(line, 0, y);
+      break;
+    }
+    case "circuit_board": {
+      // PCB trace: green glowing on dark
+      ctx.strokeStyle = "#004400"; ctx.lineWidth = lwThick; ctx.strokeText(line, 0, y);
+      ctx.shadowColor = "#00ff44"; ctx.shadowBlur = 18;
+      ctx.strokeStyle = "#00cc33"; ctx.lineWidth = lw; ctx.strokeText(line, 0, y);
+      ctx.fillStyle = "#00ff44"; ctx.fillText(line, 0, y);
+      ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+      break;
+    }
+    case "vaporwave_v2": {
+      // Retrowave pink-blue grid aesthetic
+      const vG = ctx.createLinearGradient(-maxTextWidth / 2, y - fontSize * 0.6, maxTextWidth / 2, y + fontSize * 0.6);
+      vG.addColorStop(0, "#ff71ce"); vG.addColorStop(0.4, "#b967ff"); vG.addColorStop(1, "#01cdfe");
+      ctx.strokeStyle = "#5a0066"; ctx.lineWidth = lwThick; ctx.lineJoin = "round"; ctx.strokeText(line, 0, y);
+      ctx.fillStyle = vG; ctx.fillText(line, 0, y);
+      ctx.shadowColor = "#ff71ce"; ctx.shadowBlur = 20; ctx.fillText(line, 0, y);
+      ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+      break;
+    }
+    case "gold_foil_v2": {
+      // Embossed raised gold foil
+      const gfDepth = Math.max(5, fontSize / 16);
+      for (let gd = gfDepth; gd >= 1; gd--) {
+        ctx.fillStyle = lerpColor("#7a5200", "#3d2800", gd / gfDepth);
+        ctx.fillText(line, gd * 0.5, y + gd * 0.5);
+      }
+      const gfG = ctx.createLinearGradient(0, y - fontSize * 0.6, 0, y + fontSize * 0.6);
+      gfG.addColorStop(0, "#ffe566"); gfG.addColorStop(0.2, "#fffacd");
+      gfG.addColorStop(0.4, "#ffd700"); gfG.addColorStop(0.6, "#fffacd");
+      gfG.addColorStop(0.8, "#ffc200"); gfG.addColorStop(1, "#b8860b");
+      ctx.fillStyle = gfG; ctx.fillText(line, 0, y);
+      ctx.strokeStyle = "rgba(255,255,255,0.4)"; ctx.lineWidth = 1.5; ctx.strokeText(line, -0.5, y - 0.5);
+      break;
+    }
+    case "neon_3d": {
+      // Coloured 3D extrude + neon glow
+      const n3dColor = gradientPair ? gradientPair[0] : fillColor;
+      const n3dDepth = Math.max(8, fontSize / 12);
+      for (let d = n3dDepth; d >= 1; d--) {
+        ctx.fillStyle = darkenColor(n3dColor, 0.5 + (d / n3dDepth) * 0.3);
+        ctx.fillText(line, d, y + d);
+      }
+      ctx.shadowColor = n3dColor; ctx.shadowBlur = 25;
+      ctx.strokeStyle = darkenColor(n3dColor, 0.3); ctx.lineWidth = lw; ctx.strokeText(line, 0, y);
+      ctx.fillStyle = n3dColor; ctx.fillText(line, 0, y);
+      ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+      break;
+    }
+    case "sakura_text": {
+      // Cherry blossom pink flowing gradient
+      const skG = ctx.createLinearGradient(-maxTextWidth / 2, y - fontSize, maxTextWidth / 2, y + fontSize);
+      skG.addColorStop(0, "#ffb7c5"); skG.addColorStop(0.3, "#ff85a1");
+      skG.addColorStop(0.7, "#fce4ec"); skG.addColorStop(1, "#f48fb1");
+      ctx.strokeStyle = "#c2185b"; ctx.lineWidth = lw; ctx.lineJoin = "round"; ctx.strokeText(line, 0, y);
+      ctx.shadowColor = "#ff85a1"; ctx.shadowBlur = 15;
+      ctx.fillStyle = skG; ctx.fillText(line, 0, y);
+      ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+      break;
+    }
+    case "lava_glow": {
+      // Molten lava rising glow from bottom
+      const lvG = ctx.createLinearGradient(0, y + fontSize * 0.6, 0, y - fontSize * 0.6);
+      lvG.addColorStop(0, "#ff1a00"); lvG.addColorStop(0.3, "#ff6a00");
+      lvG.addColorStop(0.6, "#ff9d00"); lvG.addColorStop(1, "#ffee00");
+      ctx.strokeStyle = "#5a0000"; ctx.lineWidth = lwThick; ctx.lineJoin = "round"; ctx.strokeText(line, 0, y);
+      ctx.shadowColor = "#ff6a00"; ctx.shadowBlur = 30;
+      ctx.fillStyle = lvG; ctx.fillText(line, 0, y);
+      ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+      break;
+    }
   }
 }
 
@@ -1554,7 +1907,11 @@ export function getFontCount(): number {
 export async function generateTextStickerPack(text: string, count = 4): Promise<Buffer[]> {
   const packStyles: StyleType[] = [
     "extrude3d_v2", "liquid_gold", "fire_inferno_v2", "chromatic_glitch",
-    "neon_glow", "comic_pop", "diecut_badge", "kawaii_pastel", "rainbow"
+    "neon_glow", "comic_pop", "diecut_badge", "kawaii_pastel", "rainbow",
+    "hologram", "bollywood_poster", "desi_truck", "circuit_board",
+    "ice_cream_drip", "smoke_text", "embroidery", "manga_scream",
+    "neon_3d", "stamp", "gold_foil_v2", "liquid_chrome_v2", "stained_glass",
+    "aurora", "sand_writing", "lava_glow", "typewriter", "ransom_note"
   ];
   const selected = [...packStyles].sort(() => Math.random() - 0.5).slice(0, count);
   const results = await Promise.all(

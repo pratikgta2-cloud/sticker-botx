@@ -451,22 +451,22 @@ export async function runFullMigrations(db: any = sql) {
       pacifier_enabled BOOLEAN DEFAULT TRUE,
       natural_rules TEXT DEFAULT '',
       slow_mode_seconds INT DEFAULT 0,
-      flood_protection_enabled BOOLEAN DEFAULT TRUE,
+      flood_protection_enabled BOOLEAN DEFAULT FALSE,
       flood_threshold INT DEFAULT 5,
-      mass_delete_protection BOOLEAN DEFAULT TRUE,
-      mass_invite_protection BOOLEAN DEFAULT TRUE,
-      link_scanner_enabled BOOLEAN DEFAULT TRUE,
+      mass_delete_protection BOOLEAN DEFAULT FALSE,
+      mass_invite_protection BOOLEAN DEFAULT FALSE,
+      link_scanner_enabled BOOLEAN DEFAULT FALSE,
       link_whitelist TEXT[] DEFAULT '{}',
       updated_at TIMESTAMPTZ DEFAULT now()
     )
   `;
 
   await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS slow_mode_seconds INT DEFAULT 0`.catch(() => { });
-  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS flood_protection_enabled BOOLEAN DEFAULT TRUE`.catch(() => { });
+  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS flood_protection_enabled BOOLEAN DEFAULT FALSE`.catch(() => { });
   await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS flood_threshold INT DEFAULT 5`.catch(() => { });
-  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS mass_delete_protection BOOLEAN DEFAULT TRUE`.catch(() => { });
-  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS mass_invite_protection BOOLEAN DEFAULT TRUE`.catch(() => { });
-  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS link_scanner_enabled BOOLEAN DEFAULT TRUE`.catch(() => { });
+  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS mass_delete_protection BOOLEAN DEFAULT FALSE`.catch(() => { });
+  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS mass_invite_protection BOOLEAN DEFAULT FALSE`.catch(() => { });
+  await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS link_scanner_enabled BOOLEAN DEFAULT FALSE`.catch(() => { });
   await db`ALTER TABLE group_ai_moderation ADD COLUMN IF NOT EXISTS link_whitelist TEXT[] DEFAULT '{}'`.catch(() => { });
 
   await db`

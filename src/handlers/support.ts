@@ -9,7 +9,7 @@ export async function supportTicketHandler(ctx: Context) {
   const lang = await getLangForContext(ctx);
 
   if (!issueText) {
-    const kb = new InlineKeyboard().url("💬 Chat with Owner @cyraxzod", "https://t.me/cyraxzod");
+    const kb = new InlineKeyboard().url("💬 Chat with Owner @Pratik6252", "https://t.me/Pratik6252");
     if (lang === "en") {
       await ctx.reply(
         `🆘 *ADMIN SUPPORT & LIVE TICKET* 🐾\n` +
@@ -18,7 +18,7 @@ export async function supportTicketHandler(ctx: Context) {
         `Examples:\n` +
         `• \`/support Sticker is not generating\`\n` +
         `• \`/support Need help configuring group AI\`\n\n` +
-        `💬 Or click the button below to message owner @cyraxzod directly!`,
+        `💬 Or click the button below to message owner @Pratik6252 directly!`,
         { parse_mode: "Markdown", reply_markup: kb, reply_to_message_id: replyToId }
       );
     } else {
@@ -29,7 +29,7 @@ export async function supportTicketHandler(ctx: Context) {
         `Examples:\n` +
         `• \`/support Sticker generate nahi ho raha\`\n` +
         `• \`/support Group me AI settings set up karna hai\`\n\n` +
-        `💬 Or click the button below to message owner @cyraxzod directly!`,
+        `💬 Or click the button below to message owner @Pratik6252 directly!`,
         { parse_mode: "Markdown", reply_markup: kb, reply_to_message_id: replyToId }
       );
     }

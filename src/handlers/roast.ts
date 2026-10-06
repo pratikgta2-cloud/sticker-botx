@@ -6,7 +6,7 @@ import { ChatMessage as AiChatMessage, isAIRefusal } from "../services/ai-client
 import { ROAST_SYSTEM, roastProviders } from "../services/fun-ai.js";
 import { pickRoastGenre, describeGenre } from "../services/roast-genres.js";
 import { getUserMessagesFromDb } from "../db/index.js";
-import { filterProfanityAndToxicity } from "../utils/text-sanitizer.js";
+import { filterProfanityAndToxicity, stripToolCallsAndReasoning } from "../utils/text-sanitizer.js";
 import { isOwner } from "../config.js";
 
 function escapeHtml(text: string): string {
@@ -19,8 +19,8 @@ function escapeHtml(text: string): string {
 function formatRoastForTelegram(rawRoast: string): string {
   if (!rawRoast) return "";
 
-  // 1. Remove reasoning / chain-of-thought blocks
-  let text = rawRoast.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  // 1. Remove reasoning / thought blocks and leaked tool calls
+  let text = stripToolCallsAndReasoning(rawRoast);
 
   // 1b. Remove markdown headers or roleplay title banners at start (e.g., "AUTOPSY REPORT: ...", "BREAKING NEWS: ...")
   text = text.replace(/^(?:#{1,6}\s+.*|\*{0,2}(?:BREAKING NEWS|AUTOPSY REPORT|POLICE FIR|NEWS BULLETIN|CASE REPORT|REPORT CARD)[^\n]*\*{0,2})\n+/i, "");

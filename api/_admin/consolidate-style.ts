@@ -6,7 +6,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const authHeader = req.headers['authorization'];
   const urlKey = req.query.key;
   
-  if (urlKey !== 'Pratik8901' && urlKey !== 'cyraxzod' && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (urlKey !== 'Pratik8901' && urlKey !== 'Pratik6252' && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     return res.status(401).json({ error: "Unauthorized" });
   }
 

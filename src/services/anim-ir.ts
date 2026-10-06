@@ -46,13 +46,43 @@ export type ParticleBehavior =
   | "rise" | "fall" | "burst" | "orbit" | "swirl" | "fountain" | "drift";
 
 export type TextAnim =
-  | "static" | "typewriter" | "blink" | "slide" | "popletters" | "waveletters" | "dropletters" | "shakeletters";
+  // Reveals & Flow (8)
+  | "static" | "typewriter" | "slow_typewriter" | "fast_typewriter"
+  | "unfold" | "slotmachine" | "curtain_reveal" | "fade_cascade"
+  // Bounces & Elastic (8)
+  | "bounceletters" | "popletters" | "dropletters" | "springbounce"
+  | "elasticpop" | "trampoline" | "slam" | "yo_yo"
+  // Waves & Harmonic (7)
+  | "waveletters" | "sineflow" | "rippletex" | "flagwave"
+  | "snakecrawl" | "accordion" | "circular_orbit"
+  // Spins & Rotations (6)
+  | "spinletters" | "flip3d" | "barrel_roll" | "pendulum"
+  | "seesaw" | "helix_twist"
+  // Zooms & Dimensional Scales (6)
+  | "zoomletters" | "heartbeat" | "breathing" | "spiral_zoom"
+  | "hyperdrive" | "popout_popin"
+  // Shakes & Glitches (6)
+  | "shakeletters" | "vibrate" | "earthquake" | "glitch_jitter"
+  | "static_noise" | "shiver"
+  // Luminous & Color Dynamics (6)
+  | "glowpulse" | "flicker" | "strobe" | "sparkle_shine"
+  | "rainbow_shift" | "fire_dance"
+  // Slides & Entrances (7)
+  | "slide" | "blink" | "slide_left" | "slide_right"
+  | "slide_split" | "conveyor" | "staircase";
 
-export type TextStyleName = "outline" | "neon" | "gradient" | "shadow3d" | "sticker";
+export type TextStyleName =
+  | "outline" | "neon" | "gradient" | "shadow3d" | "sticker"
+  | "hologram" | "gold" | "fire" | "ice" | "cyberpunk"
+  | "comic" | "graffiti" | "blood_horror" | "retro_synthwave" | "glitch"
+  | "rainbow" | "diecut_badge" | "terminal" | "bollywood" | "bubblegum"
+  | "chrome" | "lavaglow" | "sakura";
 
 export type Direction = "cw" | "ccw" | "left" | "right" | "up" | "down";
 
 export type LoopMode = "loop" | "pingpong";
+
+export type QualityTier = "normal" | "fast" | "hd" | "ultra";
 
 export const MOTION_TYPES: MotionType[] = ["spin", "zoom", "shake", "bounce", "slide", "swing", "flip", "float", "pulse", "punch", "drop", "popin", "sway", "orbit", "heartbeat", "vibrate", "tumble", "mirror", "rotate360"];
 export const DEFORM_TYPES: DeformType[] = ["none", "squash", "jelly", "wave", "twist", "tilt3d", "liquid", "bulge", "ripple", "melt", "squeeze"];
@@ -61,8 +91,31 @@ export const BACKGROUND_TYPES: BackgroundType[] = ["none", "speedlines", "radial
 export const EFFECT_TYPES: EffectType[] = ["screenshake", "flashframes", "motionblur", "chromatic", "impactring", "scanlines", "zoomlines", "freezeflash"];
 export const PARTICLE_TYPES: ParticleType[] = ["none", "heart", "star", "fire", "sparkle", "snow", "money", "bubble", "petal", "lightning", "skull", "note", "leaf", "ember", "diamond", "poop", "bone", "cross", "ring", "teardrop", "cloud", "crown", "kiss", "zzz", "matrix", "sakura", "atom", "firework", "feather"];
 export const PARTICLE_BEHAVIORS: ParticleBehavior[] = ["rise", "fall", "burst", "orbit", "swirl", "fountain", "drift"];
-export const TEXT_ANIMS: TextAnim[] = ["static", "typewriter", "blink", "slide", "popletters", "waveletters", "dropletters", "shakeletters"];
-export const TEXT_STYLE_NAMES: TextStyleName[] = ["outline", "neon", "gradient", "shadow3d", "sticker"];
+export const TEXT_ANIMS: TextAnim[] = [
+  "static", "typewriter", "slow_typewriter", "fast_typewriter",
+  "unfold", "slotmachine", "curtain_reveal", "fade_cascade",
+  "bounceletters", "popletters", "dropletters", "springbounce",
+  "elasticpop", "trampoline", "slam", "yo_yo",
+  "waveletters", "sineflow", "rippletex", "flagwave",
+  "snakecrawl", "accordion", "circular_orbit",
+  "spinletters", "flip3d", "barrel_roll", "pendulum",
+  "seesaw", "helix_twist",
+  "zoomletters", "heartbeat", "breathing", "spiral_zoom",
+  "hyperdrive", "popout_popin",
+  "shakeletters", "vibrate", "earthquake", "glitch_jitter",
+  "static_noise", "shiver",
+  "glowpulse", "flicker", "strobe", "sparkle_shine",
+  "rainbow_shift", "fire_dance",
+  "slide", "blink", "slide_left", "slide_right",
+  "slide_split", "conveyor", "staircase",
+];
+export const TEXT_STYLE_NAMES: TextStyleName[] = [
+  "outline", "neon", "gradient", "shadow3d", "sticker",
+  "hologram", "gold", "fire", "ice", "cyberpunk",
+  "comic", "graffiti", "blood_horror", "retro_synthwave", "glitch",
+  "rainbow", "diecut_badge", "terminal", "bollywood", "bubblegum",
+  "chrome", "lavaglow", "sakura"
+];
 export const DIRECTIONS: Direction[] = ["cw", "ccw", "left", "right", "up", "down"];
 
 // ═══════════════════════════════════════
@@ -295,7 +348,8 @@ export interface EffectSpec {
 }
 
 export interface ParticleSpec {
-  type: ParticleType;
+  /** Named type ("heart", "star" etc.) or any emoji string ("🔥", "🏀") for atlas sprites. */
+  type: ParticleType | string;
   count: number;
   behavior: ParticleBehavior;
   hex: string;
@@ -306,12 +360,13 @@ export interface ParticleSpec {
 
 export interface TextSpec {
   value: string;
-  position: "top" | "bottom" | "center";
+  position: "top" | "bottom" | "center" | "top_banner" | "bottom_badge";
   anim: TextAnim;
   style: TextStyleName;
   hex: string;
   hex2: string;
   font: string;
+  yOffset?: number; // Smart pixel placement to keep text safely outside subject bounds
 }
 
 /**
@@ -330,6 +385,8 @@ export interface AnimSpec {
   effects: EffectSpec[];     // max 3
   particles: ParticleSpec;
   text: TextSpec | null;
+  /** Render quality tier — affects fps, resolution, and encoding. */
+  quality: QualityTier;
   /** Set when the request needed content the renderer cannot draw. */
   note: string;
 }

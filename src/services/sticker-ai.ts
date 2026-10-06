@@ -32,6 +32,13 @@ const AVAILABLE_STYLES = [
   "kawaii_pastel", "cosmic_nebula", "graffiti_tag", "pop_art_dots",
   "golden_glow", "frozen_frost", "midnight_cyber", "cutout_newspaper",
   "origami_folded", "chunky_3d", "soft_cloud", "retro_tv", "candy_cane",
+  // ─── NEW TXT 2.0 STYLES ───
+  "hologram", "liquid_chrome_v2", "embroidery", "graffiti_spray", "newspaper_clip",
+  "typewriter", "stamp", "ransom_note", "chalk_board", "woodburn",
+  "neon_sign_v2", "terminal", "blueprint", "manga_scream", "bollywood_poster",
+  "desi_truck", "mosaic", "smoke_text", "diamond_plate", "stained_glass",
+  "aurora", "sand_writing", "ice_cream_drip", "pixel_retro", "circuit_board",
+  "vaporwave_v2", "gold_foil_v2", "neon_3d", "sakura_text", "lava_glow",
 ];
 
 const AVAILABLE_FONTS = [
@@ -82,9 +89,9 @@ const AVAILABLE_DECORATIONS = [
 
 const STICKER_AI_PROVIDERS = [
   PROVIDERS.groq("qwen/qwen3.8-27b"),
-  PROVIDERS.groq("groq/compound-mini"),
+  PROVIDERS.groq("openai/gpt-oss-120b"),
   PROVIDERS.cloudflare("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
-  PROVIDERS.openrouter("nex-agi/nex-n2.5-mini:free"),
+  PROVIDERS.openrouter("nvidia/nemotron-3-super-120b-a12b:free"),
 ];
 
 const SYSTEM_PROMPT = `You are a text sticker designer AI. Given text for a Telegram sticker, analyze the mood, meaning, and language to pick the PERFECT visual design.
@@ -101,12 +108,14 @@ Rules:
 - mood: single word describing feeling
 
 Design guidelines:
-- Love / Romance / Wholesome → candy, bubblegum, pastel_soft, kawaii_pastel + hearts + pink/red/purple + Pacifico/Lobster
-- Angry / Fierce / Savage Roast → fire_inferno_v2, lava, blood, graffiti + lightning + red/orange + Bangers/BlackOpsOne
-- Cool / Chill / Swag → ice, chrome, liquid_gold, vapor_wave + sparkles + cyan/gold/blue + Comfortaa/Orbitron
-- Meme / Funny / Indian Banter → comic_pop, extrude3d_v2, diecut_badge + sprinkles + bright yellow/green/cyan + LuckiestGuy/Bangers
-- Tech / Gaming / Glitch → chromatic_glitch, matrix_hacker, neon_glow, cyberpunk_glitch + crosses/lightning + neon colors + PressStart2P/Orbitron
-- Luxury / King / Flex → liquid_gold, gold_foil, chrome + diamonds + gold/white + AbrilFatface/Cinzel-Bold
+- Love / Romance / Wholesome → candy, bubblegum, pastel_soft, kawaii_pastel, sakura_text + hearts + pink/red/purple + Pacifico/Lobster
+- Angry / Fierce / Savage Roast → fire_inferno_v2, lava, blood, manga_scream, lava_glow + lightning + red/orange + Bangers/BlackOpsOne
+- Cool / Chill / Swag → ice, chrome, liquid_gold, liquid_chrome_v2, vaporwave_v2 + sparkles + cyan/gold/blue + Comfortaa/Orbitron
+- Meme / Funny / Indian Banter → comic_pop, extrude3d_v2, diecut_badge, desi_truck, bollywood_poster + sprinkles + bright yellow/green/cyan + LuckiestGuy/Bangers
+- Tech / Gaming / Glitch → hologram, circuit_board, terminal, chromatic_glitch, matrix_hacker, neon_3d, pixel_retro + crosses/lightning + neon colors + PressStart2P/Orbitron
+- Luxury / King / Flex → gold_foil_v2, liquid_gold, diamond_plate, neon_sign_v2 + diamonds + gold/white + AbrilFatface/Cinzel-Bold
+- Vintage / Retro / Mystery → typewriter, stamp, ransom_note, newspaper_clip, chalk_board, woodburn + sepia/dark/white + AmaticSC-Bold/Special
+- Nature / Mystical → aurora, stained_glass, smoke_text, sand_writing, ice_cream_drip + vibrant gradient + Caveat/Sacramento
 - Hindi / Devanagari text → use Hindi-supporting fonts like Modak, Kalam-Bold, Baloo2-Regular, Chonburi, Mogra, Lalezar`;
 
 /**
@@ -126,7 +135,12 @@ export async function analyzeTextForSticker(text: string): Promise<StickerDesign
       "dreamy cosmic nebula space vibe",
       "vibrant colorful rainbow fiesta",
       "savage dark gothic horror vibe",
-      "clean die-cut sticker badge aesthetic"
+      "clean die-cut sticker badge aesthetic",
+      "sci-fi glowing hologram and circuit board vibe",
+      "retro vintage typewriter and ransom note detective style",
+      "colorful desi truck art and bollywood retro poster",
+      "ethereal aurora borealis and stained glass glow",
+      "street graffiti spray art and dripping urban vibe"
     ];
     const randomMood = creativeMoods[Math.floor(Math.random() * creativeMoods.length)];
 

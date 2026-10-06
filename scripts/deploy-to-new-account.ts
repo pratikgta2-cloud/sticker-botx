@@ -1,8 +1,8 @@
 import * as fs from "fs";
 import { execSync } from "child_process";
 
-const TOKEN = process.env.VERCEL_TOKEN || "vcp_8fYJNjhrMmevb8T1LzQX8aUW6uLOAHIRsoHhUUzkXtR6WWWPyL2kpycw";
-const PROJECT_NAME = "sticker-bot";
+const TOKEN = "vcp_4afL94LX7S2g6z9MzwZMYCiIiqJRICJegNO4yEkzzrOWiqS3w94Pq54J";
+const PROJECT_NAME = "sticker-botx";
 
 async function main() {
   console.log("=========================================");
@@ -160,7 +160,7 @@ async function main() {
   const botToken = envsMap.get("BOT_TOKEN");
   if (!botToken) throw new Error("BOT_TOKEN is missing!");
 
-  const primaryDomain = "https://sticker-bot-rose.vercel.app";
+  const primaryDomain = "https://sticker-botx.vercel.app";
   const webhookUrl = `${primaryDomain}/api/webhook`;
   const secretToken = botToken.replace(":", "_");
 

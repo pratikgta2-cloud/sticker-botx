@@ -284,7 +284,7 @@ export async function emojiKangHandler(ctx: Context) {
               ctx,
               statusMsg.message_id,
               `✅ **${added} Premium Emoji(s) Kanged!**\n\n` +
-              `👑 **Pack by:** @${botUsername} (by @cyraxzod)\n` +
+              `👑 **Pack by:** @${botUsername} (by @Pratik6252)\n` +
               `📥 [Add Sticker Pack](${packUrl})`,
               replyToId
             );
@@ -333,7 +333,7 @@ export async function emojiKangHandler(ctx: Context) {
             ctx,
             statusMsg.message_id,
             `✅ **1 Premium Emoji Kanged!**\n\n` +
-            `👑 **Pack by:** @${botUsername} (by @cyraxzod)\n` +
+            `👑 **Pack by:** @${botUsername} (by @Pratik6252)\n` +
             `📥 [Add Sticker Pack](${packUrl})`,
             replyToId
           );
