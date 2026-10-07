@@ -2295,9 +2295,10 @@
                 <div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap">
                     <span style="font-weight:800;font-size:1rem;color:var(--cyan)">🗄️ Database:</span>
                     <select class="sel" id="db-select" style="font-weight:700;font-size:.9rem;background:#181028;color:#fff;border-color:var(--cyan);padding:.4rem .8rem" onchange="loadDB()">
-                        <option value="1">🟢 Primary DB (CockroachDB Serverless)</option>
-                        <option value="2">🟢 Secondary DB (Supabase Mirror)</option>
-                        <option value="3">🔒 Archive DB (Neon Historical Copy - Read Only)</option>
+                        <option value="all" selected>🟢 Master Database (All Clusters Unified)</option>
+                        <option value="1">CockroachDB Primary</option>
+                        <option value="2">Supabase Secondary Mirror</option>
+                        <option value="3">Neon Archive DB (Read-Only)</option>
                     </select>
                 </div>
                 <button class="btn btn-s btn-c" id="db-refresh-btn" onclick="loadDB()">🔄 Refresh Tables</button>
@@ -4558,7 +4559,7 @@
                 btn.disabled = true;
                 btn.textContent = '⏳ Loading...';
             }
-            var db = $('db-select') ? $('db-select').value : '1';
+            var db = $('db-select') ? $('db-select').value : 'all';
             $('db-tables').innerHTML = '<div class="loading" style="grid-column:1/-1">Fetching database tables...</div>';
             fetch('/api/admin/db-query?key=' + KEY + '&action=tables&db=' + db).then(function(r) {
                 return r.json();
@@ -4568,10 +4569,12 @@
                     btn.textContent = '🔄 Refresh Tables';
                 }
                 if (d.error) return $('db-tables').innerHTML = '<div style="color:var(--pink);padding:1rem;grid-column:1/-1">❌ Error: ' + esc(d.error) + '</div>';
+                var isUnified = (String(d.db) === 'all' || String(d.db) === 'master');
                 var isArch = (String(d.db) === '3' || String(d.db) === 'archive');
-                var dbLabel = isArch ? 'Neon Archive DB (Read-Only)' : (String(d.db) === '2' ? 'Supabase Secondary Mirror' : 'CockroachDB Primary');
+                var dbLabel = isUnified ? 'Master DB (Unified Cluster)' : (isArch ? 'Neon Archive DB (Read-Only)' : (String(d.db) === '2' ? 'Supabase Secondary Mirror' : 'CockroachDB Primary'));
                 var badgeClass = isArch ? 'badge-r' : 'badge-g';
-                $('db-info').innerHTML = '<span class="badge ' + badgeClass + '">' + dbLabel + '</span> • <b>' + (d.tables ? d.tables.length : 0) + '</b> tables';
+                var totalRowStr = d.totalRows ? ' • <b>' + d.totalRows.toLocaleString() + '</b> total records' : '';
+                $('db-info').innerHTML = '<span class="badge ' + badgeClass + '">' + dbLabel + '</span> • <b>' + (d.tables ? d.tables.length : 0) + '</b> tables' + totalRowStr;
                 var h = '';
                 (d.tables || []).forEach(function(t) {
                     h += '<div class="c" style="cursor:pointer" onclick="viewTable(\'' + t.name + '\')">' +
