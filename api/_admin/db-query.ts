@@ -1,5 +1,5 @@
 import { VercelRequest, VercelResponse } from "@vercel/node";
-import { sql, getSql2, getSqlArchive } from "../../src/db/index.js";
+import { sql, getSql2, getSqlArchive, getAllReadDbs } from "../../src/db/index.js";
 
 const BLOCKED_DDL = /\b(DROP DATABASE|DROP TABLE|TRUNCATE TABLE|ALTER TABLE|GRANT|REVOKE)\b/i;
 
@@ -34,6 +34,82 @@ async function getTables(source: any) {
     return { name: safe, count: cnt[0]?.count || 0, primaryKey: pkColumn, columns: cols };
   }));
   return tables;
+}
+
+function guessPrimaryKey(tableName: string): string {
+  if (tableName === "group_settings" || tableName === "group_metadata" || tableName === "group_moods" || tableName === "group_rules" || tableName === "group_locks") {
+    return "chat_id";
+  }
+  if (tableName === "bot_sent_messages") return "chat_id";
+  return "id";
+}
+
+let cachedUnifiedTables: any = null;
+let lastUnifiedFetchTime = 0;
+
+async function getUnifiedTables() {
+  if (cachedUnifiedTables && (Date.now() - lastUnifiedFetchTime < 30000)) {
+    return cachedUnifiedTables;
+  }
+
+  // 1. Get primary tables and counts from New CockroachDB
+  const primaryTables = await sql`
+    SELECT table_name FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+    ORDER BY table_name
+  `;
+
+  const tableMap = new Map<string, { name: string; count: number; primaryKey: string; columns: any[] }>();
+
+  await Promise.all(
+    primaryTables.map(async (t: any) => {
+      const safe = t.table_name;
+      const [cnt] = await sql`SELECT COUNT(*)::integer as count FROM ${sql(safe)}`.catch(() => [{ count: 0 }]);
+      tableMap.set(safe, {
+        name: safe,
+        count: Number(cnt?.count || 0),
+        primaryKey: guessPrimaryKey(safe),
+        columns: []
+      });
+    })
+  );
+
+  // 2. Multi-DB tables that hold data in secondary (Supabase) / archive (Neon) clusters
+  const multiDbTables = [
+    "chat_messages", "user_memory", "user_learning_insights", "group_memory",
+    "command_logs", "bot_sent_messages", "user_name_history", "message_counts",
+    "generations", "user_chats", "daily_couple_log", "processed_updates",
+    "broadcast_logs", "extracted_links", "user_threads", "bot_response_log",
+    "group_settings", "group_metadata"
+  ];
+
+  const s2 = getSql2();
+  const arc = getSqlArchive();
+
+  const addSecondaryCounts = async (db: any) => {
+    if (!db) return;
+    for (const t of multiDbTables) {
+      try {
+        const [cnt] = await db`SELECT COUNT(*)::integer as count FROM ${db(t)}`.catch(() => [{ count: 0 }]);
+        const num = Number(cnt?.count || 0);
+        if (num > 0) {
+          const item = tableMap.get(t);
+          if (item) {
+            item.count += num;
+          } else {
+            tableMap.set(t, { name: t, count: num, primaryKey: guessPrimaryKey(t), columns: [] });
+          }
+        }
+      } catch { }
+    }
+  };
+
+  await Promise.allSettled([addSecondaryCounts(s2), addSecondaryCounts(arc)]);
+
+  const result = Array.from(tableMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+  cachedUnifiedTables = result;
+  lastUnifiedFetchTime = Date.now();
+  return result;
 }
 
 async function viewTable(source: any, table: string, limit: number, offset: number) {
@@ -119,6 +195,47 @@ async function viewTable(source: any, table: string, limit: number, offset: numb
   return { rows, total: totalArr[0]?.total || 0, columns: cols, primaryKey };
 }
 
+async function viewUnifiedTable(table: string, limit: number, offset: number) {
+  const safe = table.replace(/[^a-zA-Z0-9_]/g, "");
+  if (safe !== table) return { error: "Invalid table name" };
+
+  const dbs = getAllReadDbs();
+  let totalCount = 0;
+  const allRows: any[] = [];
+  const seenPks = new Set<string>();
+  let columns: any[] = [];
+  let primaryKey = 'id';
+
+  for (const db of dbs) {
+    try {
+      const res = await viewTable(db, safe, limit, 0);
+      if (res && !res.error) {
+        totalCount += (res.total || 0);
+        if (columns.length === 0 && res.columns) {
+          columns = res.columns;
+          primaryKey = res.primaryKey || 'id';
+        }
+        if (res.rows && Array.isArray(res.rows)) {
+          for (const row of res.rows) {
+            const pkVal = String(row[primaryKey] !== undefined ? row[primaryKey] : JSON.stringify(row));
+            if (!seenPks.has(pkVal)) {
+              seenPks.add(pkVal);
+              allRows.push(row);
+            }
+          }
+        }
+      }
+    } catch { }
+  }
+
+  return {
+    rows: allRows.slice(offset, offset + limit),
+    total: totalCount,
+    columns,
+    primaryKey
+  };
+}
+
 async function execQuery(source: any, rawSql: string) {
   if (BLOCKED_DDL.test(rawSql)) return { error: "DDL operations (DROP/TRUNCATE) are restricted" };
   const rows = await source.unsafe(rawSql);
@@ -129,16 +246,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const key = req.query.key || req.body?.key;
   if (key !== "Pratik8901" && key !== "Pratik6252") return res.status(401).json({ error: "Unauthorized" });
 
-  const rawDb = String(req.query.db || req.body?.db || "1");
+  const rawDb = String(req.query.db || req.body?.db || "all");
+  const isUnified = (rawDb === "all" || rawDb === "master");
+
   let source: any = sql;
   let isReadOnly = false;
-  if (rawDb === "2" || rawDb === "supabase") {
-    source = getSql2();
-  } else if (rawDb === "3" || rawDb === "archive" || rawDb === "neon") {
-    source = getSqlArchive();
-    isReadOnly = true;
+  if (!isUnified) {
+    if (rawDb === "2" || rawDb === "supabase") {
+      source = getSql2();
+    } else if (rawDb === "3" || rawDb === "archive" || rawDb === "neon") {
+      source = getSqlArchive();
+      isReadOnly = true;
+    }
+    if (!source) return res.status(400).json({ error: `Database ${rawDb} not available` });
   }
-  if (!source) return res.status(400).json({ error: `Database ${rawDb} not available` });
 
   try {
     const action = req.query.action || req.body?.action || "";
@@ -148,6 +269,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (action === "tables") {
+      if (isUnified) {
+        const tables = await getUnifiedTables();
+        const totalRows = tables.reduce((acc: number, t: any) => acc + (Number(t.count) || 0), 0);
+        return res.status(200).json({ tables, db: "all", totalRows, dbName: "Master Database (All Clusters Unified)" });
+      }
       const tables = await getTables(source);
       return res.status(200).json({ tables, db: rawDb });
     }
@@ -156,6 +282,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const table = String(req.query.table || "");
       const limit = Math.min(parseInt(String(req.query.limit || 100), 10), 500);
       const offset = Math.max(parseInt(String(req.query.offset || 0), 10), 0);
+      if (isUnified) {
+        const result = await viewUnifiedTable(table, limit, offset);
+        return res.status(200).json({ ...result, db: "all" });
+      }
       const result = await viewTable(source, table, limit, offset);
       return res.status(200).json({ ...result, db: rawDb });
     }
@@ -168,8 +298,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const cols = Object.keys(data);
       if (cols.length === 0) return res.status(400).json({ error: "No columns provided" });
 
-      const result = await source`
-        INSERT INTO ${source(safeTable)} ${source(data)}
+      // Inserts always go strictly to the new primary database
+      const targetDb = sql;
+      const result = await targetDb`
+        INSERT INTO ${targetDb(safeTable)} ${targetDb(data)}
         RETURNING *
       `;
       return res.status(200).json({ success: true, inserted: result[0] });
@@ -182,12 +314,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       if (!safeTable || !data || primaryValue === undefined) return res.status(400).json({ error: "Invalid update payload" });
 
-      const result = await source`
+      let result = await source`
         UPDATE ${source(safeTable)}
         SET ${source(data)}
         WHERE ${source(safePk)} = ${primaryValue}
         RETURNING *
       `;
+      if (result.length === 0 && isUnified) {
+        const s2 = getSql2();
+        if (s2) {
+          result = await s2`
+            UPDATE ${s2(safeTable)}
+            SET ${s2(data)}
+            WHERE ${s2(safePk)} = ${primaryValue}
+            RETURNING *
+          `.catch(() => []);
+        }
+      }
       return res.status(200).json({ success: true, updated: result[0] });
     }
 
@@ -198,11 +341,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       if (!safeTable || primaryValue === undefined) return res.status(400).json({ error: "Invalid delete payload" });
 
-      const result = await source`
+      let result = await source`
         DELETE FROM ${source(safeTable)}
         WHERE ${source(safePk)} = ${primaryValue}
         RETURNING *
       `;
+      if (result.length === 0 && isUnified) {
+        const s2 = getSql2();
+        if (s2) {
+          result = await s2`
+            DELETE FROM ${s2(safeTable)}
+            WHERE ${s2(safePk)} = ${primaryValue}
+            RETURNING *
+          `.catch(() => []);
+        }
+      }
       return res.status(200).json({ success: true, deletedCount: result.length });
     }
 

@@ -46,12 +46,8 @@ export function getSqlOldCockroach() {
 }
 
 export function getAllDbs() {
-  const dbs = [sql];
-  try {
-    const s2 = getSql2();
-    if (s2) dbs.push(s2);
-  } catch { }
-  return dbs;
+  // New records are written ONLY to the primary DB (no dual-writing or duplication)
+  return [sql];
 }
 
 export function getAllReadDbs() {
@@ -64,18 +60,21 @@ export function getAllReadDbs() {
     const arc = getSqlArchive();
     if (arc) dbs.push(arc);
   } catch { }
-  try {
-    const oldCr = getSqlOldCockroach();
-    if (oldCr) dbs.push(oldCr);
-  } catch { }
   return dbs;
 }
 
 export async function writeAll<T>(fn: (db: any) => Promise<T>): Promise<T | null> {
-  const dbs = getAllDbs();
-  const results = await Promise.allSettled(dbs.map((db) => fn(db).catch(() => null)));
-  const success = results.find((r) => r.status === "fulfilled" && (r as PromiseFulfilledResult<any>).value !== null);
-  return success ? (success as PromiseFulfilledResult<any>).value : null;
+  // Direct single write to primary database with safe fallback on error
+  try {
+    return await fn(sql);
+  } catch (err: any) {
+    console.error("[DB-WRITE-PRIMARY-ERR]:", err?.message || err);
+    try {
+      const s2 = getSql2();
+      if (s2) return await fn(s2);
+    } catch { }
+    return null;
+  }
 }
 
 let hasInitRun = false;
@@ -698,13 +697,14 @@ export async function incrementMessageCount(
 export async function getLeaderboard(chatId: number, date: string, limit = 10) {
   for (const db of getAllReadDbs()) {
     try {
-      return await db`
+      const rows = await db`
         SELECT telegram_id, username, first_name, daily_count, total_count
         FROM message_counts
         WHERE chat_id = ${chatId} AND count_date = ${date}
         ORDER BY daily_count DESC
         LIMIT ${limit}
       `;
+      if (rows && rows.length > 0) return rows;
     } catch { }
   }
   return [];
@@ -1331,46 +1331,58 @@ export async function fetchChatHistoryFromDb(chatId: number, count = 150) {
  * Oldest-first, so prompts read chronologically.
  */
 export async function getUserMessagesFromDb(chatId: number, userId: number, limit = 100): Promise<string[]> {
-  try {
-    const rows = await sql`
-      SELECT message FROM chat_messages
-      WHERE group_id = ${chatId} AND user_id = ${userId} AND is_from_bot = FALSE
-        AND message IS NOT NULL AND message != ''
-        AND message NOT LIKE '/%' AND message NOT LIKE '[%'
-      ORDER BY id DESC
-      LIMIT ${limit}
-    `;
-    return rows.map((r: any) => r.message as string).reverse();
-  } catch (err) {
-    console.error("[DB] getUserMessagesFromDb error:", err);
-    return [];
+  const collected: string[] = [];
+  const seen = new Set<string>();
+
+  for (const db of getAllReadDbs()) {
+    try {
+      const rows = await db`
+        SELECT message FROM chat_messages
+        WHERE group_id = ${chatId} AND user_id = ${userId} AND is_from_bot = FALSE
+          AND message IS NOT NULL AND message != ''
+          AND message NOT LIKE '/%' AND message NOT LIKE '[%'
+        ORDER BY id DESC
+        LIMIT ${limit}
+      `;
+      for (const r of rows) {
+        const msg = String(r.message || "").trim();
+        if (msg && !seen.has(msg)) {
+          seen.add(msg);
+          collected.push(msg);
+        }
+        if (collected.length >= limit) break;
+      }
+      if (collected.length >= limit) break;
+    } catch { }
   }
+  return collected.reverse();
 }
 
 /** One message row by its Telegram message id — used to recover reply context. */
 export async function getMessageByTgId(groupId: number, telegramMsgId: number) {
-  try {
-    const rows = await sql`
-      SELECT user_id, first_name, username, message, reply_to, reply_to_msg_id, reply_to_name
-      FROM chat_messages
-      WHERE group_id = ${groupId} AND telegram_msg_id = ${telegramMsgId} AND is_from_bot = FALSE
-      ORDER BY id DESC
-      LIMIT 1
-    `;
-    if (rows.length === 0) return null;
-    const r: any = rows[0];
-    return {
-      userId: Number(r.user_id),
-      name: r.first_name || r.username || "Member",
-      text: r.message as string,
-      replyToMsgId: r.reply_to_msg_id ? Number(r.reply_to_msg_id) : undefined,
-      replyToName: (r.reply_to_name as string) || undefined,
-      replyToText: (r.reply_to as string) || undefined,
-    };
-  } catch (err) {
-    console.error("[DB] getMessageByTgId error:", err);
-    return null;
+  for (const db of getAllReadDbs()) {
+    try {
+      const rows = await db`
+        SELECT user_id, first_name, username, message, reply_to, reply_to_msg_id, reply_to_name
+        FROM chat_messages
+        WHERE group_id = ${groupId} AND telegram_msg_id = ${telegramMsgId} AND is_from_bot = FALSE
+        ORDER BY id DESC
+        LIMIT 1
+      `;
+      if (rows.length > 0) {
+        const r: any = rows[0];
+        return {
+          userId: Number(r.user_id),
+          name: r.first_name || r.username || "Member",
+          text: r.message as string,
+          replyToMsgId: r.reply_to_msg_id ? Number(r.reply_to_msg_id) : undefined,
+          replyToName: (r.reply_to_name as string) || undefined,
+          replyToText: (r.reply_to as string) || undefined,
+        };
+      }
+    } catch { }
   }
+  return null;
 }
 
 
@@ -1896,18 +1908,32 @@ export async function logChatMessage(
 }
 
 export async function getRecentChatMessages(groupId: number, limit = 100) {
-  try {
-    return await sql`
-      SELECT user_id, username, first_name, message, created_at
-      FROM chat_messages
-      WHERE group_id = ${groupId}
-      ORDER BY id DESC
-      LIMIT ${limit}
-    `;
-  } catch (err) {
-    console.error("[DB-LOG] Get recent messages error:", err);
-    return [];
+  const collected: any[] = [];
+  const seenKeys = new Set<string>();
+
+  for (const db of getAllReadDbs()) {
+    try {
+      const rows = await db`
+        SELECT user_id, username, first_name, message, created_at
+        FROM chat_messages
+        WHERE group_id = ${groupId}
+        ORDER BY id DESC
+        LIMIT ${limit}
+      `;
+      for (const r of rows) {
+        const key = `${r.user_id}:${r.message}:${r.created_at}`;
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          collected.push(r);
+        }
+        if (collected.length >= limit) break;
+      }
+      if (collected.length >= limit) break;
+    } catch (err) {
+      // continue to next DB
+    }
   }
+  return collected.slice(0, limit);
 }
 
 export async function getGroupStyle(groupId: number) {
@@ -2024,7 +2050,7 @@ export async function logBotSentMessage(chatId: number, messageId: number) {
 }
 
 export async function getBotSentMessages(chatId: number, limit = 100): Promise<number[]> {
-  for (const db of getAllDbs()) {
+  for (const db of getAllReadDbs()) {
     try {
       const rows = await db`
         SELECT message_id
@@ -2043,7 +2069,7 @@ export async function getBotSentMessages(chatId: number, limit = 100): Promise<n
 
 /** Read bot's own messages logged in chat_messages (is_from_bot = TRUE) — backfills /rem history. */
 export async function getBotMessageIdsFromChatMessages(chatId: number, limit = 100): Promise<number[]> {
-  for (const db of getAllDbs()) {
+  for (const db of getAllReadDbs()) {
     try {
       const rows = await db`
         SELECT telegram_msg_id

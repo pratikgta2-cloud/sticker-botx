@@ -23,9 +23,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json(cachedUsersData);
   }
 
+  const userMap = new Map<number, any>();
+  const groupMap = new Map<number, any>();
+
   for (const db of getAllReadDbs()) {
     try {
-      const [users, groups] = await Promise.all([
+      const [dbUsers, dbGroups] = await Promise.all([
         db`
           SELECT id, telegram_id, username, first_name, is_active, created_at
           FROM users
@@ -49,18 +52,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         `.catch(() => [])
       ]);
 
-      if (users.length > 0 || groups.length > 0) {
-        cachedUsersData = {
-          users,
-          groups,
-          timestamp: Date.now()
-        };
-        lastUsersFetchTime = Date.now();
-        return res.status(200).json(cachedUsersData);
+      for (const u of dbUsers) {
+        const tid = Number(u.telegram_id);
+        if (tid && !userMap.has(tid)) {
+          userMap.set(tid, u);
+        }
+      }
+
+      for (const g of dbGroups) {
+        const cid = Number(g.chat_id);
+        if (cid && !groupMap.has(cid)) {
+          groupMap.set(cid, g);
+        }
       }
     } catch (err: any) {
       console.error("Users API error on db:", err);
     }
+  }
+
+  const users = Array.from(userMap.values());
+  const groups = Array.from(groupMap.values());
+
+  if (users.length > 0 || groups.length > 0) {
+    cachedUsersData = {
+      users,
+      groups,
+      timestamp: Date.now()
+    };
+    lastUsersFetchTime = Date.now();
+    return res.status(200).json(cachedUsersData);
   }
 
   return res.status(200).json({
