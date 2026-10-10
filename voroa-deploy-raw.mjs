@@ -1,5 +1,5 @@
 async function main() {
-  const token = "voroa_cat_h6ffGFIbEVZHjR9ndYDbrUrTWJ8vZV95MhK0v5d4Vic";
+  const token = "voroa_cat_ZAMk6Ha4pB5eYaoQbbSv8DnM2qa4tasuQwSZYGz6zfc";
   
   const rpc = {
     jsonrpc: '2.0',
