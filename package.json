@@ -33,12 +33,12 @@
     "runes": "^0.4.3",
     "sharp": "^0.35.3",
     "snapsave-media-downloader": "^2.4.0",
-    "telegram": "^2.26.22"
+    "telegram": "^2.26.22",
+    "tsx": "^4.23.0",
+    "typescript": "^6.0.3"
   },
   "devDependencies": {
     "@types/node": "^26.1.1",
-    "@vercel/node": "^5.8.22",
-    "tsx": "^4.23.0",
-    "typescript": "^6.0.3"
+    "@vercel/node": "^5.8.22"
   }
 }
