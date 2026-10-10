@@ -160,7 +160,7 @@ async function main() {
   const botToken = envsMap.get("BOT_TOKEN");
   if (!botToken) throw new Error("BOT_TOKEN is missing!");
 
-  const primaryDomain = "https://sticker-botx.vercel.app";
+  const primaryDomain = "https://getvoroa.com/docs";
   const webhookUrl = `${primaryDomain}/api/webhook`;
   const secretToken = botToken.replace(":", "_");
 

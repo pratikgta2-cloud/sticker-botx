@@ -16,6 +16,22 @@
   ],
   "rewrites": [
     {
+      "source": "/docs/admin",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/docs/live-chat",
+      "destination": "/live-chat.html"
+    },
+    {
+      "source": "/docs/api/admin/:endpoint*",
+      "destination": "/api/admin.ts?endpoint=:endpoint*"
+    },
+    {
+      "source": "/docs/api/:match*",
+      "destination": "/api/:match*"
+    },
+    {
       "source": "/admin",
       "destination": "/admin.html"
     },
