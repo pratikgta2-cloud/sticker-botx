@@ -4,7 +4,7 @@
       "type": "sse",
       "url": "https://api.getvoroa.com/mcp",
       "headers": {
-        "Authorization": "Bearer voroa_cat_ZAMk6Ha4pB5eYaoQbbSv8DnM2qa4tasuQwSZYGz6zfc"
+        "Authorization": "Bearer voroa_cat_h6ffGFIbEVZHjR9ndYDbrUrTWJ8vZV95MhK0v5d4Vic"
       }
     }
   }
