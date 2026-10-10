@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "voroa": {
+      "type": "sse",
+      "url": "https://api.getvoroa.com/mcp",
+      "headers": {
+        "Authorization": "Bearer voroa_cat_ZAMk6Ha4pB5eYaoQbbSv8DnM2qa4tasuQwSZYGz6zfc"
+      }
+    }
+  }
+}
