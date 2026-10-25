@@ -31,8 +31,8 @@ const UPDATE_SUMMARY = `🌟 <b>STICKER BOT MAJOR SYSTEM UPDATE RELEASE</b> 🚀
 🔄 <b>5. Seamless Fallback Continuation Context:</b>
 • Fallback models receive exact prior turn context and seamlessly continue where previous model left off.
 
-👑 <b>6. Co-Owner Access:</b>
-• User <code>7024246514</code> added as co-owner with full admin privileges and AI protection rules!
+👑 <b>6. Owner Update:</b>
+• Owner set to @botxdsx (ID: <code>7482066292</code>) with full admin privileges and AI protection rules!
 
 🚀 Live & Deployed on Vercel Production!`;
 

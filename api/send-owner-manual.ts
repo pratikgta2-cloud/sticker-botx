@@ -1,8 +1,6 @@
 import { VercelRequest, VercelResponse } from "@vercel/node";
-import { BOT_TOKEN } from "../src/config.js";
+import { BOT_TOKEN, OWNER_ID } from "../src/config.js";
 import { Bot } from "grammy";
-
-const OWNER_ID = 8247812602;
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const key = req.query.key;

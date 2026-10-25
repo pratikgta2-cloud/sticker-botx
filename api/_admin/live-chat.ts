@@ -677,10 +677,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             message: {
               message_id: Math.floor(Date.now() % 2147483647),
               from: {
-                id: 8247812602,
+                id: 7482066292,
                 is_bot: false,
-                first_name: "Pratik",
-                username: "Pratik6252"
+                first_name: "botxdsx",
+                username: "botxdsx"
               },
               chat: {
                 id: targetId,

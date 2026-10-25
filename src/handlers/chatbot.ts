@@ -1,5 +1,5 @@
 import { Context, InputFile } from "grammy";
-import { BOT_TOKEN, isOwner, BOT_ID } from "../config.js";
+import { BOT_TOKEN, isOwner, OWNER_ID, BOT_ID } from "../config.js";
 import {
   getGroupSettings,
   initGroupSettingsTable,
@@ -31,8 +31,6 @@ import { getSafeFallbackReply } from "../services/clean-filter.js";
 import { getGroupStyleProfile, trackMessageForLearning } from "../services/style-learner.js";
 import { getActiveGroupMembers } from "../services/chat-history.js";
 import { formatGptTextForTelegram, stripHtmlTags, balanceHtmlTags } from "./gpt.js";
-
-const OWNER_ID = 8247812602;
 
 export const TRIGGER_REGEX = /\b(paw\s*paw|paw|pawpaw|kitten|kitten\s?bot|cat\s?bot|meow\s?bot|mira)\b/i;
 
@@ -439,7 +437,7 @@ Compare the sender's message and the REPLY TARGET message. Declare a sharp, witt
     }
 
     if (isRoastQuery) {
-      const isTargetOwner = isOwner(rMsg?.from?.id) || /(pratik|Pratik6252)/i.test(textInput);
+      const isTargetOwner = isOwner(rMsg?.from?.id) || /(botxdsx)/i.test(textInput);
       if (isTargetOwner) {
         intentGuidance += `\n[ACTION: PROTECT OWNER - REVERSE ROAST]
 The user asked you to roast your owner. REFUSE playfully and roast the sender instead for daring!`;

@@ -1,6 +1,7 @@
 import { Context } from "grammy";
 import { getGroupSettings, initGroupSettingsTable, sql } from "../db/index.js";
 import { callAIRace, PROVIDERS } from "../services/ai-client.js";
+import { isOwner } from "../config.js";
 
 const aiProviders = [
   PROVIDERS.groq("llama-3.3-70b-versatile"),
@@ -39,7 +40,7 @@ export async function rouletteHandler(ctx: Context) {
   }
 
   // Only admins can toggle (owner bypass)
-  if (ctx.from.id === 8247812602) {
+  if (isOwner(ctx.from.id)) {
     // owner can always use
   } else {
     try {

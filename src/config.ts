@@ -94,8 +94,10 @@ export function isUnregBlocked(userId?: number): boolean {
   return BLOCKED_UNREG_USER_IDS.includes(userId);
 }
 
-export const OWNER_ID = 8857254625;
-export const OWNER_IDS = [8857254625];
+export const OWNER_ID = Number(process.env.OWNER_ID || "7482066292");
+export const OWNER_IDS = process.env.OWNER_IDS
+  ? process.env.OWNER_IDS.split(",").map((s) => Number(s.trim())).filter(Boolean)
+  : [7482066292];
 export function isOwner(userId?: number): boolean {
   if (!userId) return false;
   return OWNER_IDS.includes(userId);

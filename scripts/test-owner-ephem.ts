@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 dotenv.config();
 
 const BOT_TOKEN = process.env.BOT_TOKEN;
-const OWNER_ID = 8247812602;
+const OWNER_ID = 7482066292;
 
 async function test() {
   console.log("Sending ephemeral test to OWNER_ID:", OWNER_ID);

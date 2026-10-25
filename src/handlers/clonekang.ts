@@ -52,7 +52,7 @@ function isPeerIdError(err: any): boolean {
 
 function getErrorMessage(err: any): string {
   if (isNotWhitelistedError(err)) {
-    return "Bot ko sticker set banane ka permission nahi hai!\nOwner ko contact karo: @Pratik6252";
+    return "Bot ko sticker set banane ka permission nahi hai!\nOwner ko contact karo: @botxdsx";
   }
   if (isPeerIdError(err)) {
     return "Pehle bot ko private chat me /start karo, phir group me /clonekang use karo!\n\n👉 /start in private chat with bot";
@@ -247,7 +247,7 @@ export async function cloneKangHandler(ctx: Context) {
         await ctx.reply(
           `🎉 **Sticker pack cloned successfully!**\n` +
           `Cloned **${stickersToClone.length}** stickers in **${format.toUpperCase()}** format.\n` +
-          `👑 **Created by:** @${botUsername} (by @Pratik6252)\n\n` +
+          `👑 **Created by:** @${botUsername} (by @botxdsx)\n\n` +
           `📥 [Add Cloned Pack](${packUrl})`,
           {
             parse_mode: "Markdown",

@@ -23,7 +23,7 @@ async function test() {
             chat_id: g.chat_id,
             text: "🧪 Ephemeral Admin Test",
             ephemeral_message_parameters: {
-              receiver_user_id: 8247812602
+              receiver_user_id: 7482066292
             }
           })
         });

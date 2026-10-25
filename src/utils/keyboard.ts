@@ -25,7 +25,7 @@ export function mainMenuKeyboard(userId?: number) {
     .text("🧠 Psycho", "cat:psycho")
     .text("⚙️ Settings & Help", "cat:settings")
     .row()
-    .url("🆘 Live Support", "https://t.me/Pratik6252");
+    .url("🆘 Live Support", "https://t.me/botxdsx");
 
   if (isOwner(userId)) {
     kb.row().text("👑 Admin Panel", "menu:admin");
@@ -263,7 +263,7 @@ export function settingsMenuKeyboard() {
     .text("🤖 Chatbot Mode", "menu:chatmode")
     .text("➕ Add to Group", "menu:addgroup")
     .row()
-    .url("💬 Contact Support", "https://t.me/Pratik6252")
+    .url("💬 Contact Support", "https://t.me/botxdsx")
     .row()
     .text("❓ All Commands", "menu:help")
     .row()

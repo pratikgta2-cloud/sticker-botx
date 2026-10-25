@@ -2,8 +2,6 @@ import { Context, InlineKeyboard } from "grammy";
 import { getUserStats, getAllUsers, getAllGroupChats, getUserChats, getUserByUsername, setActive, saveBroadcastLog, getBroadcastRecipientsForDelete, markBroadcastLogDeleted } from "../db/index.js";
 import { callAIRace, PROVIDERS } from "../services/ai-client.js";
 
-const OWNER_ID = 8857254625;
-
 export const BROADCAST_MESSAGE =
   `🐱 _*Paw Paw Bot is here!*_ 🐾\n\n` +
   `Hey! Here are the *top features* to supercharge your chats:\n\n` +
@@ -24,7 +22,7 @@ export const BROADCAST_MESSAGE =
   `Add me to your group chats & promote me to admin to unlock all features! 🐾\n\n` +
   `👉 [Add Paw Paw Bot to Group](https://t.me/PawPawKitten_bot?startgroup=true)`;
 
-import { isOwner, OWNER_IDS } from "../config.js";
+import { isOwner, OWNER_IDS, OWNER_ID } from "../config.js";
 
 export function isAdmin(userId?: number): boolean {
   return isOwner(userId);
@@ -938,8 +936,8 @@ export async function sendUpdateHandler(ctx: Context) {
 🔄 <b>5. Seamless Fallback Continuation Context:</b>
 • Fallback models receive exact prior turn context and seamlessly continue where previous model left off.
 
-👑 <b>6. Co-Owner Access:</b>
-• User <code>7024246514</code> added as co-owner with full admin privileges and AI protection rules!
+👑 <b>6. Owner Update:</b>
+• Owner set to @botxdsx (ID: <code>7482066292</code>) with full admin privileges and AI protection rules!
 
 🚀 Live & Deployed on Vercel Production!`;
 

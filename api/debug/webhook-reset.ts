@@ -1,5 +1,5 @@
 import { VercelRequest, VercelResponse } from "@vercel/node";
-import { BOT_TOKEN } from "../../src/config.js";
+import { BOT_TOKEN, OWNER_ID } from "../../src/config.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const action = req.query.action as string;
@@ -49,7 +49,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        chat_id: 8247812602,
+        chat_id: OWNER_ID,
         text: "🐾 <b>Paw Paw Bot Diagnostic Ping!</b>\nTelegram API send test is working! 🚀",
         parse_mode: "HTML",
       }),

@@ -2,6 +2,7 @@ import { Context } from "grammy";
 import { sql } from "../db/index.js";
 import { generateEchoRewrite } from "../services/echo-engine.js";
 import { getLangForContext } from "../utils/i18n.js";
+import { isOwner } from "../config.js";
 
 const echoCooldowns = new Map<number, number>();
 
@@ -85,7 +86,7 @@ export async function echoHandler(ctx: Context) {
   const lang = await getLangForContext(ctx);
 
   // 1. Cooldown check (Owner bypass)
-  const isOwnerUser = requesterId === 8247812602;
+  const isOwnerUser = isOwner(requesterId);
   if (!isOwnerUser && isEchoOnCooldown(requesterId)) {
     const remainingSecs = Math.ceil((2 * 60 * 1000 - (Date.now() - (echoCooldowns.get(requesterId) || 0))) / 1000);
     await ctx.reply(
